@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import torch
 import torch.linalg as tl
 from torch.utils.data import DataLoader, random_split
@@ -223,6 +225,24 @@ def gen_mask_from_basis(
     d = basis.shape[1]
     alpha = torch.randn((d, snapshots), generator=rng, dtype=dtype, device=basis.device)
     c = (basis @ alpha).reshape(snapshots, n, n)
+    if scale:
+        max_per_mask = c.abs().amax(dim=(1, 2), keepdim=True) + 1e-12
+        c = c * (torch.pi / max_per_mask) * 0.9
+    return c
+
+
+def gen_random_gaussian_masks(
+    rng: torch.Generator,
+    n: int,
+    snapshots: int,
+    dtype,
+    device,
+    scale: bool = True,
+) -> torch.Tensor:
+    """
+    Pixel-wise Gaussian random phase masks.
+    """
+    c = torch.randn((snapshots, n, n), generator=rng, dtype=dtype, device=device)
     if scale:
         max_per_mask = c.abs().amax(dim=(1, 2), keepdim=True) + 1e-12
         c = c * (torch.pi / max_per_mask) * 0.9

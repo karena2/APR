@@ -1,6 +1,12 @@
-import argparse
-from typing import Callable, Dict, Tuple
+from __future__ import annotations
 
+import argparse
+import csv
+from datetime import datetime
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Tuple
+
+import matplotlib.pyplot as plt
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 from tqdm.auto import tqdm
@@ -11,6 +17,7 @@ from utils import (
     dct2_lowfreq_basis,
     fft2c,
     fisher_update_c1_dataset,
+    gen_random_gaussian_masks,
     gen_mask_from_basis,
     get_dataset,
     get_dtypes,
@@ -18,6 +25,18 @@ from utils import (
     phase_psnr,
     wrap_to_pi,
 )
+
+
+METHOD_PRETTY_NAMES = {
+    "wf": "WF",
+    "twf": "TWF",
+    "median-twf": "Median-TWF",
+    "taf": "TAF",
+    "raf": "RAF",
+    "rwf": "RWF",
+    "itwf": "ITWF",
+    "prime": "PRIME",
+}
 
 
 class Y1FourierSensing:
@@ -32,101 +51,235 @@ class Y1FourierSensing:
         self.phase = torch.exp(1j * self.c1_imgs.to(cdtype)).unsqueeze(0)
         self.phase_conj = self.phase.conj()
 
-    def measure(self, x: torch.Tensor, snr_db: float | None = None) -> torch.Tensor:
-        """Forward sensing: y1 = |F(exp(i*c1) * x)|^2."""
+    def forward_field(self, x: torch.Tensor) -> torch.Tensor:
         bsz = x.shape[0]
         x_img = x.reshape(bsz, 1, self.n, self.n).to(device=self.device, dtype=self.cdtype)
-        u1 = fft2c(x_img * self.phase)
+        return fft2c(x_img * self.phase)
+
+    def measure(self, x: torch.Tensor, snr_db: float | None = None) -> torch.Tensor:
+        u1 = self.forward_field(x)
         y1 = (u1.abs() ** 2).to(self.dtype)
         return add_awgn_from_snr(y1, snr_db)
 
-    def gradient(self, x: torch.Tensor, y1: torch.Tensor) -> torch.Tensor:
-        """
-        Wirtinger gradient term in x-domain for y1 data term:
-        g = E_s[exp(-i*c1_s) * ifft((|u_s|^2 - y_s) * u_s)].
-        """
-        bsz = x.shape[0]
-        x_img = x.reshape(bsz, 1, self.n, self.n)
-        u1 = fft2c(x_img * self.phase)
-        e1 = (u1.conj() * u1).real - y1
-        tmp = ifft2c(e1.to(self.cdtype) * u1)
+    def backproject(self, z: torch.Tensor) -> torch.Tensor:
+        bsz = z.shape[0]
+        tmp = ifft2c(z.to(self.cdtype))
         return (self.phase_conj * tmp).mean(dim=1).reshape(bsz, -1)
 
+    def observation(self, x: torch.Tensor, y1: torch.Tensor, eps: float = 1e-8) -> Dict[str, torch.Tensor]:
+        u = self.forward_field(x)
+        abs_u = u.abs()
+        residual_int = (abs_u ** 2) - y1
+        sqrt_y = torch.sqrt(y1.clamp_min(0.0) + eps)
+        residual_amp = abs_u - sqrt_y
+        return {
+            "u": u,
+            "abs_u": abs_u,
+            "residual_int": residual_int,
+            "residual_amp": residual_amp,
+            "sqrt_y": sqrt_y,
+        }
 
-PhaseUpdateFn = Callable[
-    [torch.Tensor, torch.Tensor, torch.Tensor, float, Dict[str, torch.Tensor]],
+
+MethodFn = Callable[
+    [Dict[str, torch.Tensor], Y1FourierSensing, Dict[str, torch.Tensor], Dict[str, float], Optional[torch.Generator]],
     Tuple[torch.Tensor, Dict[str, torch.Tensor]],
 ]
 
 
-def pwgd_update(
-    phi: torch.Tensor,
-    x: torch.Tensor,
-    grad: torch.Tensor,
-    lr: float,
+def _batch_mean_threshold(values: torch.Tensor, alpha: float) -> torch.Tensor:
+    return alpha * values.mean(dim=(1, 2, 3), keepdim=True)
+
+
+def _batch_median_threshold(values: torch.Tensor, alpha: float) -> torch.Tensor:
+    med = values.reshape(values.shape[0], -1).median(dim=1).values
+    return alpha * med.view(-1, 1, 1, 1)
+
+
+def wf_gradient(
+    obs: Dict[str, torch.Tensor],
+    sensing: Y1FourierSensing,
     state: Dict[str, torch.Tensor],
+    cfg: Dict[str, float],
+    generator: torch.Generator | None,
 ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
-    """Baseline projected Wirtinger phase update."""
-    phase_grad = (grad * x.conj()).imag
-    phi = wrap_to_pi(phi - lr * phase_grad)
-    return phi, state
+    del cfg, generator
+    z = obs["residual_int"].to(sensing.cdtype) * obs["u"]
+    grad = sensing.backproject(z)
+    return grad, state
 
 
-def normalized_update(
-    phi: torch.Tensor,
-    x: torch.Tensor,
-    grad: torch.Tensor,
-    lr: float,
+def twf_gradient(
+    obs: Dict[str, torch.Tensor],
+    sensing: Y1FourierSensing,
     state: Dict[str, torch.Tensor],
+    cfg: Dict[str, float],
+    generator: torch.Generator | None,
 ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
-    """Scale-invariant phase update to reduce sensitivity to gradient magnitude."""
-    phase_grad = (grad * x.conj()).imag
-    scale = phase_grad.abs().mean(dim=1, keepdim=True).clamp_min(1e-8)
-    phi = wrap_to_pi(phi - lr * (phase_grad / scale))
-    return phi, state
+    del generator
+    abs_r = obs["residual_int"].abs()
+    tau = _batch_mean_threshold(abs_r, cfg["twf_alpha"])
+    mask = (abs_r <= tau).to(obs["residual_int"].dtype)
+    z = (mask * obs["residual_int"]).to(sensing.cdtype) * obs["u"]
+    grad = sensing.backproject(z)
+    return grad, state
 
 
-def momentum_update(
-    phi: torch.Tensor,
-    x: torch.Tensor,
-    grad: torch.Tensor,
-    lr: float,
+def median_twf_gradient(
+    obs: Dict[str, torch.Tensor],
+    sensing: Y1FourierSensing,
     state: Dict[str, torch.Tensor],
+    cfg: Dict[str, float],
+    generator: torch.Generator | None,
 ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
-    """Momentum update that is still independent from the sensing operator."""
-    beta = 0.9
-    phase_grad = (grad * x.conj()).imag
-    velocity = state.get("velocity")
-    if velocity is None:
-        velocity = torch.zeros_like(phi)
-    velocity = beta * velocity + (1.0 - beta) * phase_grad
-    phi = wrap_to_pi(phi - lr * velocity)
-    state["velocity"] = velocity
-    return phi, state
+    del generator
+    abs_r = obs["residual_int"].abs()
+    tau = _batch_median_threshold(abs_r, cfg["median_twf_alpha"])
+    mask = (abs_r <= tau).to(obs["residual_int"].dtype)
+    z = (mask * obs["residual_int"]).to(sensing.cdtype) * obs["u"]
+    grad = sensing.backproject(z)
+    return grad, state
 
 
-RECON_METHODS: Dict[str, PhaseUpdateFn] = {
-    "pwgd": pwgd_update,
-    "normalized": normalized_update,
-    "momentum": momentum_update,
+def taf_gradient(
+    obs: Dict[str, torch.Tensor],
+    sensing: Y1FourierSensing,
+    state: Dict[str, torch.Tensor],
+    cfg: Dict[str, float],
+    generator: torch.Generator | None,
+) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
+    del generator
+    abs_u = obs["abs_u"]
+    mask = (abs_u >= cfg["taf_alpha"] * obs["sqrt_y"]).to(abs_u.dtype)
+    direction = obs["u"] / (abs_u + cfg["eps"])
+    z = (mask * obs["residual_amp"]).to(sensing.cdtype) * direction
+    grad = sensing.backproject(z)
+    return grad, state
+
+
+def raf_gradient(
+    obs: Dict[str, torch.Tensor],
+    sensing: Y1FourierSensing,
+    state: Dict[str, torch.Tensor],
+    cfg: Dict[str, float],
+    generator: torch.Generator | None,
+) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
+    del generator
+    abs_u = obs["abs_u"]
+    mask = (abs_u >= cfg["taf_alpha"] * obs["sqrt_y"]).to(abs_u.dtype)
+    weights = abs_u / (abs_u + cfg["raf_beta"])
+    direction = obs["u"] / (abs_u + cfg["eps"])
+    z = (mask * weights * obs["residual_amp"]).to(sensing.cdtype) * direction
+    grad = sensing.backproject(z)
+    return grad, state
+
+
+def rwf_gradient(
+    obs: Dict[str, torch.Tensor],
+    sensing: Y1FourierSensing,
+    state: Dict[str, torch.Tensor],
+    cfg: Dict[str, float],
+    generator: torch.Generator | None,
+) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
+    del generator
+    r = obs["residual_int"]
+    smooth_sign = r / torch.sqrt(r * r + cfg["rwf_eps"] ** 2)
+    rho_prime = r + 0.5 * cfg["rwf_eps"] * smooth_sign
+    z = rho_prime.to(sensing.cdtype) * obs["u"]
+    grad = sensing.backproject(z)
+    return grad, state
+
+
+def itwf_gradient(
+    obs: Dict[str, torch.Tensor],
+    sensing: Y1FourierSensing,
+    state: Dict[str, torch.Tensor],
+    cfg: Dict[str, float],
+    generator: torch.Generator | None,
+) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
+    abs_r = obs["residual_int"].abs()
+    tau = _batch_mean_threshold(abs_r, cfg["itwf_alpha"])
+    trunc = (abs_r <= tau).to(obs["residual_int"].dtype)
+
+    keep_prob = cfg["itwf_keep_prob"]
+    if generator is None:
+        rand = torch.rand(abs_r.shape, device=abs_r.device, dtype=abs_r.dtype)
+    else:
+        rand = torch.rand(abs_r.shape, device=abs_r.device, dtype=abs_r.dtype, generator=generator)
+    stoch = (rand < keep_prob).to(abs_r.dtype) / max(keep_prob, 1e-8)
+
+    z = (trunc * stoch * obs["residual_int"]).to(sensing.cdtype) * obs["u"]
+    grad = sensing.backproject(z)
+    return grad, state
+
+
+def prime_gradient(
+    obs: Dict[str, torch.Tensor],
+    sensing: Y1FourierSensing,
+    state: Dict[str, torch.Tensor],
+    cfg: Dict[str, float],
+    generator: torch.Generator | None,
+) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
+    del generator
+    abs_u = obs["abs_u"]
+    weights = abs_u / (abs_u + cfg["prime_beta"])
+    z = (weights * obs["residual_int"]).to(sensing.cdtype) * obs["u"]
+    grad = sensing.backproject(z)
+
+    h_scalar = (weights * (abs_u ** 2)).mean(dim=(1, 2, 3), keepdim=True).reshape(-1, 1)
+    h_scalar = h_scalar.clamp_min(cfg["prime_eps"])
+    grad = grad / h_scalar
+    state["last_h_scalar"] = h_scalar
+    return grad, state
+
+
+RECON_METHODS: Dict[str, MethodFn] = {
+    "wf": wf_gradient,
+    "twf": twf_gradient,
+    "median-twf": median_twf_gradient,
+    "taf": taf_gradient,
+    "raf": raf_gradient,
+    "rwf": rwf_gradient,
+    "itwf": itwf_gradient,
+    "prime": prime_gradient,
 }
 
 
-def reconstruct_phase_only(
+def _default_method_list() -> List[str]:
+    return list(RECON_METHODS.keys())
+
+
+def _loss_from_obs(obs: Dict[str, torch.Tensor]) -> float:
+    return float((0.5 * (obs["residual_int"] ** 2).mean()).item())
+
+
+def _psnr_from_x(x: torch.Tensor, x_true_flat: torch.Tensor) -> float:
+    psnr_val = phase_psnr(x, x_true_flat, reduce="mean")
+    return float(psnr_val)
+
+
+def _make_generator(seed: int, device: torch.device) -> torch.Generator:
+    if device.type == "cuda":
+        g = torch.Generator(device=device)
+    else:
+        g = torch.Generator()
+    g.manual_seed(seed)
+    return g
+
+
+def reconstruct_with_history(
     y1: torch.Tensor,
     sensing: Y1FourierSensing,
-    method_fn: PhaseUpdateFn,
-    iters: int = 600,
-    lr: float = 0.05,
+    method_name: str,
+    method_cfg: Dict[str, float],
+    iters: int,
+    lr: float,
+    seed: int,
     x0: torch.Tensor | None = None,
-    log_stride: int = 0,
     x_true: torch.Tensor | None = None,
-) -> torch.Tensor:
-    """
-    Generic reconstruction loop decoupled from sensing:
-      - sensing provides gradient(x, y)
-      - method_fn defines update(phi, x, grad, lr, state)
-    """
+    show_progress: bool = False,
+) -> Tuple[torch.Tensor, Dict[str, List[float]]]:
+    method_fn = RECON_METHODS[method_name]
     bsz, _, n, _ = y1.shape
     n2 = n * n
     dtype = y1.dtype
@@ -140,39 +293,359 @@ def reconstruct_phase_only(
         x = (x0 / (x0.abs() + 1e-12)).to(device=device, dtype=cdtype).reshape(bsz, n2)
         phi = torch.angle(x).to(dtype=dtype)
 
+    x_true_flat = None if x_true is None else x_true.reshape(bsz, n2).to(device=device, dtype=cdtype)
+    rng = _make_generator(seed, device)
     state: Dict[str, torch.Tensor] = {}
-    for it in range(iters):
-        grad = sensing.gradient(x, y1)
-        phi, state = method_fn(phi, x, grad, lr, state)
-        x = torch.exp(1j * phi.to(cdtype))
 
-        if x_true is not None and log_stride > 0 and ((it + 1) % log_stride == 0 or it == iters - 1):
-            phase_psnr(x, x_true.reshape(bsz, n2), reduce="mean", return_aligned=True)
+    obs = sensing.observation(x, y1, eps=method_cfg["eps"])
+    history = {
+        "iter": [0.0],
+        "loss": [_loss_from_obs(obs)],
+        "psnr": [_psnr_from_x(x, x_true_flat) if x_true_flat is not None else float("nan")],
+    }
+
+    step_iter = range(1, iters + 1)
+    if show_progress:
+        step_iter = tqdm(step_iter, total=iters, desc=METHOD_PRETTY_NAMES[method_name], leave=False)
+
+    for step in step_iter:
+        grad, state = method_fn(obs, sensing, state, method_cfg, rng)
+        phase_grad = (grad * x.conj()).imag
+        phi = wrap_to_pi(phi - lr * phase_grad)
+        x = torch.exp(1j * phi.to(cdtype))
+        obs = sensing.observation(x, y1, eps=method_cfg["eps"])
+
+        history["iter"].append(float(step))
+        history["loss"].append(_loss_from_obs(obs))
+        if x_true_flat is not None:
+            history["psnr"].append(_psnr_from_x(x, x_true_flat))
+        else:
+            history["psnr"].append(float("nan"))
+
+    return x, history
+
+
+def reconstruct_phase_only(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    method_name: str,
+    method_cfg: Dict[str, float],
+    iters: int,
+    lr: float,
+    seed: int,
+    x0: torch.Tensor | None = None,
+) -> torch.Tensor:
+    method_fn = RECON_METHODS[method_name]
+    bsz, _, n, _ = y1.shape
+    n2 = n * n
+    dtype = y1.dtype
+    cdtype = sensing.cdtype
+    device = y1.device
+
+    if x0 is None:
+        phi = torch.zeros(bsz, n2, dtype=dtype, device=device)
+        x = torch.exp(1j * phi.to(cdtype))
+    else:
+        x = (x0 / (x0.abs() + 1e-12)).to(device=device, dtype=cdtype).reshape(bsz, n2)
+        phi = torch.angle(x).to(dtype=dtype)
+
+    rng = _make_generator(seed, device)
+    state: Dict[str, torch.Tensor] = {}
+    obs = sensing.observation(x, y1, eps=method_cfg["eps"])
+
+    for _ in range(iters):
+        grad, state = method_fn(obs, sensing, state, method_cfg, rng)
+        phase_grad = (grad * x.conj()).imag
+        phi = wrap_to_pi(phi - lr * phase_grad)
+        x = torch.exp(1j * phi.to(cdtype))
+        obs = sensing.observation(x, y1, eps=method_cfg["eps"])
 
     return x
 
 
+def _plot_curves(
+    curves: Dict[str, Dict[str, List[float]]],
+    key: str,
+    ylabel: str,
+    output_path: Path,
+    logy: bool = False,
+):
+    plt.figure(figsize=(10, 6))
+    for method_name, history in curves.items():
+        plt.plot(history["iter"], history[key], label=METHOD_PRETTY_NAMES[method_name], linewidth=1.8)
+    plt.xlabel("Iteration")
+    plt.ylabel(ylabel)
+    if logy:
+        plt.yscale("log")
+    plt.grid(True, alpha=0.3)
+    plt.legend(ncol=2, fontsize=9)
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=180)
+    plt.close()
+
+
+def _write_curves_csv(curves: Dict[str, Dict[str, List[float]]], output_dir: Path):
+    for method_name, history in curves.items():
+        path = output_dir / f"curve_{method_name}.csv"
+        with path.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["iteration", "phase_psnr_db", "loss"])
+            for it, psnr_val, loss_val in zip(history["iter"], history["psnr"], history["loss"]):
+                writer.writerow([it, psnr_val, loss_val])
+
+
+def _build_summary(curves: Dict[str, Dict[str, List[float]]]) -> List[Dict[str, float | str]]:
+    rows: List[Dict[str, float | str]] = []
+    for method_name, history in curves.items():
+        psnr_vals = history["psnr"]
+        loss_vals = history["loss"]
+        best_idx = max(range(len(psnr_vals)), key=lambda i: psnr_vals[i])
+        min_loss = min(loss_vals)
+        rows.append(
+            {
+                "method": method_name,
+                "method_pretty": METHOD_PRETTY_NAMES[method_name],
+                "final_psnr_db": psnr_vals[-1],
+                "best_psnr_db": psnr_vals[best_idx],
+                "iter_best_psnr": history["iter"][best_idx],
+                "final_loss": loss_vals[-1],
+                "min_loss": min_loss,
+            }
+        )
+    rows.sort(key=lambda r: float(r["final_psnr_db"]), reverse=True)
+    return rows
+
+
+def _write_summary_csv(summary_rows: List[Dict[str, float | str]], output_path: Path):
+    fieldnames = [
+        "method",
+        "method_pretty",
+        "final_psnr_db",
+        "best_psnr_db",
+        "iter_best_psnr",
+        "final_loss",
+        "min_loss",
+    ]
+    with output_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in summary_rows:
+            writer.writerow(row)
+
+
+def _write_report(
+    output_path: Path,
+    summary_rows: List[Dict[str, float | str]],
+    args: argparse.Namespace,
+    output_dir: Path,
+):
+    best_psnr = summary_rows[0]
+    best_loss = min(summary_rows, key=lambda r: float(r["final_loss"]))
+
+    lines = [
+        "# Reconstruction Methods Benchmark",
+        "",
+        f"- Dataset: `{args.dataset}`",
+        f"- Image size: `{args.n}x{args.n}`",
+        f"- y1 snapshots: `{args.snap_y1}`",
+        f"- Coded aperture design: `{args.coded_aperture_design}`",
+        (
+            f"- Fisher steps: `{args.fisher_steps}`"
+            if args.coded_aperture_design == "fisher"
+            else "- Fisher steps: `N/A (random masks)`"
+        ),
+        f"- Reconstruction iterations: `{args.recon_iters}`",
+        f"- Curve samples: `{args.curve_samples}`",
+        f"- Noise level (SNR): `{args.snr_db} dB`",
+        "",
+        "## Ranking by Final Phase PSNR",
+        "",
+        "| Rank | Method | Final PSNR (dB) | Best PSNR (dB) | Iter@Best | Final Loss |",
+        "|---|---|---:|---:|---:|---:|",
+    ]
+    for idx, row in enumerate(summary_rows, start=1):
+        lines.append(
+            f"| {idx} | {row['method_pretty']} | {float(row['final_psnr_db']):.4f} | "
+            f"{float(row['best_psnr_db']):.4f} | {float(row['iter_best_psnr']):.0f} | "
+            f"{float(row['final_loss']):.6e} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## Conclusion",
+            "",
+            f"- Best by final Phase PSNR: **{best_psnr['method_pretty']}** ({float(best_psnr['final_psnr_db']):.4f} dB).",
+            f"- Best by final loss: **{best_loss['method_pretty']}** ({float(best_loss['final_loss']):.6e}).",
+            "",
+            "## Artifacts",
+            "",
+            f"- Accuracy curve: `{(output_dir / 'accuracy_vs_iterations.png').as_posix()}`",
+            f"- Loss curve: `{(output_dir / 'loss_vs_iterations.png').as_posix()}`",
+            f"- Curves CSV: `curve_<method>.csv`",
+            f"- Summary CSV: `{(output_dir / 'summary.csv').as_posix()}`",
+        ]
+    )
+
+    output_path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def build_method_cfg(args: argparse.Namespace) -> Dict[str, float]:
+    return {
+        "eps": args.eps,
+        "twf_alpha": args.twf_alpha,
+        "median_twf_alpha": args.median_twf_alpha,
+        "taf_alpha": args.taf_alpha,
+        "raf_beta": args.raf_beta,
+        "rwf_eps": args.rwf_eps,
+        "itwf_alpha": args.itwf_alpha,
+        "itwf_keep_prob": args.itwf_keep_prob,
+        "prime_beta": args.prime_beta,
+        "prime_eps": args.prime_eps,
+    }
+
+
+def evaluate_single_method(
+    sensing: Y1FourierSensing,
+    test_x: torch.Tensor,
+    method_name: str,
+    method_cfg: Dict[str, float],
+    args: argparse.Namespace,
+    device: torch.device,
+    cdtype,
+):
+    test_ds = TensorDataset(test_x)
+    test_dl = DataLoader(test_ds, batch_size=args.batch_size, shuffle=False)
+
+    total_psnr = 0.0
+    total_count = 0
+
+    pbar = tqdm(test_dl, desc=f"Full test ({METHOD_PRETTY_NAMES[method_name]})", leave=False)
+    for batch_idx, (xb_cpu,) in enumerate(pbar):
+        xb = xb_cpu.to(device=device, dtype=cdtype)
+        bsz = xb.shape[0]
+        y1 = sensing.measure(xb, snr_db=args.snr_db)
+        xh = reconstruct_phase_only(
+            y1,
+            sensing,
+            method_name=method_name,
+            method_cfg=method_cfg,
+            iters=args.recon_iters,
+            lr=args.recon_lr,
+            seed=args.seed + 1000 + batch_idx,
+        )
+        psnr_batch = phase_psnr(xh, xb.reshape(bsz, args.n * args.n), reduce="mean")
+        total_psnr += float(psnr_batch) * bsz
+        total_count += bsz
+        pbar.set_postfix(psnr=f"{float(psnr_batch):.2f}")
+
+    avg_psnr = total_psnr / max(total_count, 1)
+    print(f"Full-test phase PSNR ({METHOD_PRETTY_NAMES[method_name]}): {avg_psnr:.4f} dB")
+
+
+def run_comparison(
+    sensing: Y1FourierSensing,
+    test_x: torch.Tensor,
+    method_names: List[str],
+    method_cfg: Dict[str, float],
+    args: argparse.Namespace,
+    device: torch.device,
+    cdtype,
+) -> Tuple[List[Dict[str, float | str]], Path]:
+    curve_count = min(args.curve_samples, test_x.shape[0])
+    x_curve = test_x[:curve_count].to(device=device, dtype=cdtype)
+    y_curve = sensing.measure(x_curve, snr_db=args.snr_db)
+    x0 = torch.exp(1j * torch.zeros(curve_count, args.n * args.n, dtype=test_x.real.dtype, device=device).to(cdtype))
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_dir = Path(args.results_dir) / f"run_{timestamp}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    curves: Dict[str, Dict[str, List[float]]] = {}
+    for idx, method_name in enumerate(method_names):
+        print(f"Running {METHOD_PRETTY_NAMES[method_name]}...")
+        _, history = reconstruct_with_history(
+            y_curve,
+            sensing,
+            method_name=method_name,
+            method_cfg=method_cfg,
+            iters=args.recon_iters,
+            lr=args.recon_lr,
+            seed=args.seed + idx,
+            x0=x0,
+            x_true=x_curve.reshape(curve_count, args.n * args.n),
+            show_progress=False,
+        )
+        curves[method_name] = history
+
+    _plot_curves(curves, key="psnr", ylabel="Phase PSNR (dB)", output_path=output_dir / "accuracy_vs_iterations.png")
+    _plot_curves(
+        curves,
+        key="loss",
+        ylabel="Intensity Loss",
+        output_path=output_dir / "loss_vs_iterations.png",
+        logy=True,
+    )
+    _write_curves_csv(curves, output_dir)
+
+    summary_rows = _build_summary(curves)
+    _write_summary_csv(summary_rows, output_dir / "summary.csv")
+    _write_report(output_dir / "report.md", summary_rows, args, output_dir)
+
+    best = summary_rows[0]
+    print(
+        f"Best method by final PSNR: {best['method_pretty']} "
+        f"({float(best['final_psnr_db']):.4f} dB). Results: {output_dir}"
+    )
+    return summary_rows, output_dir
+
+
 def build_argparser():
-    parser = argparse.ArgumentParser(description="Y1-only phase retrieval on STL10 96x96 with Fisher masks.")
+    parser = argparse.ArgumentParser(description="Y1-only phase retrieval with multiple reconstruction methods.")
     parser.add_argument("--dataset", type=str, default="STL10", choices=["STL10"])
-    parser.add_argument("--n", type=int, default=96, help="Image side length. STL10 config uses 96.")
+    parser.add_argument("--n", type=int, default=96, help="Image side length. STL10 default is 96.")
     parser.add_argument("--snap-y1", type=int, default=3, help="Number of y1 phase masks.")
+    parser.add_argument(
+        "--coded-aperture-design",
+        type=str,
+        default="random_gaussian",
+        choices=["fisher", "random_dct", "random_gaussian"],
+        help="Design for y1 coded apertures.",
+    )
     parser.add_argument("--kx", type=int, default=8, help="DCT subspace size in x for mask design.")
     parser.add_argument("--ky", type=int, default=8, help="DCT subspace size in y for mask design.")
-    parser.add_argument("--fisher-steps", type=int, default=120, help="Fisher update steps.")
+    parser.add_argument("--fisher-steps", type=int, default=120, help="Fisher update steps for y1 mask design.")
     parser.add_argument("--fisher-lr", type=float, default=0.05, help="Fisher update learning rate.")
-    parser.add_argument("--fisher-smooth", type=float, default=0.8, help="Gaussian smoothing in Fisher update.")
-    parser.add_argument("--recon-iters", type=int, default=600, help="Reconstruction iterations.")
+    parser.add_argument("--fisher-smooth", type=float, default=0.8, help="Gaussian smoothing in Fisher updates.")
+
+    parser.add_argument("--recon-iters", type=int, default=1000, help="Reconstruction iterations for each method.")
     parser.add_argument("--recon-lr", type=float, default=0.05, help="Reconstruction step size.")
-    parser.add_argument("--recon-method", type=str, default="pwgd", choices=sorted(RECON_METHODS.keys()))
+    parser.add_argument("--recon-method", type=str, default="wf", choices=sorted(RECON_METHODS.keys()))
+
+    parser.add_argument("--methods", nargs="+", default=_default_method_list(), choices=sorted(RECON_METHODS.keys()))
+    parser.add_argument("--curve-samples", type=int, default=64, help="Number of test samples used for curves.")
+    parser.add_argument("--run-comparison", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--run-full-test", action=argparse.BooleanOptionalAction, default=False)
+
     parser.add_argument("--snr-db", type=float, default=30.0, help="Measurement SNR for y1.")
-    parser.add_argument("--log-stride", type=int, default=100, help="Stride for optional recon PSNR tracking.")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--n-train", type=int, default=20000, help="STL10 train samples used for Fisher.")
-    parser.add_argument("--n-test", type=int, default=5000, help="STL10 test samples used for evaluation.")
+    parser.add_argument("--n-train", type=int, default=20000, help="Training samples used for Fisher masks.")
+    parser.add_argument("--n-test", type=int, default=5000, help="Test samples loaded from STL10.")
     parser.add_argument("--data-dir", type=str, default="./data")
+    parser.add_argument("--results-dir", type=str, default="./results/reconstruction_methods")
+
+    parser.add_argument("--eps", type=float, default=1e-8)
+    parser.add_argument("--twf-alpha", type=float, default=2.5)
+    parser.add_argument("--median-twf-alpha", type=float, default=2.0)
+    parser.add_argument("--taf-alpha", type=float, default=0.2)
+    parser.add_argument("--raf-beta", type=float, default=0.5)
+    parser.add_argument("--rwf-eps", type=float, default=1e-3)
+    parser.add_argument("--itwf-alpha", type=float, default=2.5)
+    parser.add_argument("--itwf-keep-prob", type=float, default=0.2)
+    parser.add_argument("--prime-beta", type=float, default=0.5)
+    parser.add_argument("--prime-eps", type=float, default=1e-3)
     return parser
 
 
@@ -180,8 +653,11 @@ def main(args):
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dtype, cdtype = get_dtypes(args.precision)
+    method_cfg = build_method_cfg(args)
 
-    print(f"Dataset: {args.dataset} | n={args.n} | method={args.recon_method}")
+    print(f"Dataset: {args.dataset} | n={args.n} | y1 snapshots={args.snap_y1}")
+    print(f"Coded aperture design: {args.coded_aperture_design}")
+    print(f"Device: {device}")
     _, _, _, _, _, _, testloader, trainloader, _ = get_dataset(
         args.dataset,
         args.data_dir,
@@ -192,62 +668,68 @@ def main(args):
         force_gray=True,
     )
 
-    train_x = collect_phase_only_from_loader(trainloader, args.n_train, "cpu", cdtype)
     test_x = collect_phase_only_from_loader(testloader, args.n_test, "cpu", cdtype)
 
-    basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
     g = torch.Generator(device=device)
     g.manual_seed(args.seed)
-    c1_init = gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
 
-    print("Designing y1 masks with Fisher surrogate...")
-    c1 = fisher_update_c1_dataset(
-        c1_init,
-        train_x,
-        steps=args.fisher_steps,
-        lr=args.fisher_lr,
-        sigma=args.fisher_smooth,
-        batch_size=args.batch_size,
-    )
+    if args.coded_aperture_design == "fisher":
+        basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
+        c1_init = gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
+        train_x = collect_phase_only_from_loader(trainloader, args.n_train, "cpu", cdtype)
+        print("Designing y1 masks with Fisher surrogate...")
+        c1 = fisher_update_c1_dataset(
+            c1_init,
+            train_x,
+            steps=args.fisher_steps,
+            lr=args.fisher_lr,
+            sigma=args.fisher_smooth,
+            batch_size=args.batch_size,
+        )
+    elif args.coded_aperture_design == "random_dct":
+        basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
+        c1 = gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
+        print("Using random DCT y1 coded apertures (no Fisher update).")
+    elif args.coded_aperture_design == "random_gaussian":
+        c1 = gen_random_gaussian_masks(
+            rng=g,
+            n=args.n,
+            snapshots=args.snap_y1,
+            dtype=dtype,
+            device=device,
+        ).to(device=device, dtype=dtype)
+        print("Using random Gaussian y1 coded apertures (no Fisher update).")
+    else:
+        raise ValueError(f"Unknown coded-aperture design: {args.coded_aperture_design}")
+
     sensing = Y1FourierSensing(c1, dtype, cdtype, device)
 
-    method_fn = RECON_METHODS[args.recon_method]
-    test_ds = TensorDataset(test_x)
-    test_dl = DataLoader(test_ds, batch_size=args.batch_size, shuffle=False)
-
-    total_psnr = 0.0
-    total_count = 0
-
-    pbar = tqdm(test_dl, desc="Testing", leave=False)
-    for (xb,) in pbar:
-        xb = xb.to(device=device, dtype=cdtype)
-        bsz = xb.shape[0]
-        y1 = sensing.measure(xb, snr_db=args.snr_db)
-        xh = reconstruct_phase_only(
-            y1,
-            sensing,
-            method_fn=method_fn,
-            iters=args.recon_iters,
-            lr=args.recon_lr,
-            log_stride=args.log_stride,
-            x_true=xb.reshape(bsz, args.n * args.n),
+    summary_rows = None
+    if args.run_comparison:
+        summary_rows, out_dir = run_comparison(
+            sensing=sensing,
+            test_x=test_x,
+            method_names=args.methods,
+            method_cfg=method_cfg,
+            args=args,
+            device=device,
+            cdtype=cdtype,
         )
+        print(f"Comparison report: {(out_dir / 'report.md').as_posix()}")
 
-        psnr_batch, _, err = phase_psnr(
-            xh,
-            xb.reshape(bsz, args.n * args.n),
-            reduce="mean",
-            return_aligned=True,
-            return_error=True,
+    if args.run_full_test:
+        method_to_run = args.recon_method
+        if method_to_run == "wf" and summary_rows is not None:
+            method_to_run = str(summary_rows[0]["method"])
+        evaluate_single_method(
+            sensing=sensing,
+            test_x=test_x,
+            method_name=method_to_run,
+            method_cfg=method_cfg,
+            args=args,
+            device=device,
+            cdtype=cdtype,
         )
-        psnr_batch_f = float(psnr_batch)
-        mse_phase = float((err ** 2).mean().item())
-        total_psnr += psnr_batch_f * bsz
-        total_count += bsz
-        pbar.set_postfix(psnr=f"{psnr_batch_f:.2f}", mse=f"{mse_phase:.3e}")
-
-    avg_psnr = total_psnr / max(total_count, 1)
-    print(f"{args.dataset} phase PSNR: {avg_psnr:.2f} dB")
 
 
 if __name__ == "__main__":
