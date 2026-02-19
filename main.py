@@ -19,10 +19,10 @@ from utils import (
     fisher_update_c1_dataset,
     gen_random_gaussian_masks,
     gen_mask_from_basis,
+    global_phase_psnr,
     get_dataset,
     get_dtypes,
     ifft2c,
-    phase_psnr,
     wrap_to_pi,
 )
 
@@ -254,7 +254,7 @@ def _loss_from_obs(obs: Dict[str, torch.Tensor]) -> float:
 
 
 def _psnr_from_x(x: torch.Tensor, x_true_flat: torch.Tensor) -> float:
-    psnr_val = phase_psnr(x, x_true_flat, reduce="mean")
+    psnr_val = global_phase_psnr(x, x_true_flat, reduce="mean")
     return float(psnr_val)
 
 
@@ -389,7 +389,7 @@ def _write_curves_csv(curves: Dict[str, Dict[str, List[float]]], output_dir: Pat
         path = output_dir / f"curve_{method_name}.csv"
         with path.open("w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
-            writer.writerow(["iteration", "phase_psnr_db", "loss"])
+            writer.writerow(["iteration", "global_phase_psnr_db", "loss"])
             for it, psnr_val, loss_val in zip(history["iter"], history["psnr"], history["loss"]):
                 writer.writerow([it, psnr_val, loss_val])
 
@@ -458,9 +458,9 @@ def _write_report(
         f"- Curve samples: `{args.curve_samples}`",
         f"- Noise level (SNR): `{args.snr_db} dB`",
         "",
-        "## Ranking by Final Phase PSNR",
+        "## Ranking by Final Global-Phase PSNR",
         "",
-        "| Rank | Method | Final PSNR (dB) | Best PSNR (dB) | Iter@Best | Final Loss |",
+        "| Rank | Method | Final Global-Phase PSNR (dB) | Best Global-Phase PSNR (dB) | Iter@Best | Final Loss |",
         "|---|---|---:|---:|---:|---:|",
     ]
     for idx, row in enumerate(summary_rows, start=1):
@@ -475,12 +475,12 @@ def _write_report(
             "",
             "## Conclusion",
             "",
-            f"- Best by final Phase PSNR: **{best_psnr['method_pretty']}** ({float(best_psnr['final_psnr_db']):.4f} dB).",
+            f"- Best by final Global-Phase PSNR: **{best_psnr['method_pretty']}** ({float(best_psnr['final_psnr_db']):.4f} dB).",
             f"- Best by final loss: **{best_loss['method_pretty']}** ({float(best_loss['final_loss']):.6e}).",
             "",
             "## Artifacts",
             "",
-            f"- Accuracy curve: `{(output_dir / 'accuracy_vs_iterations.png').as_posix()}`",
+            f"- Global-phase PSNR curve: `{(output_dir / 'accuracy_vs_iterations.png').as_posix()}`",
             f"- Loss curve: `{(output_dir / 'loss_vs_iterations.png').as_posix()}`",
             f"- Curves CSV: `curve_<method>.csv`",
             f"- Summary CSV: `{(output_dir / 'summary.csv').as_posix()}`",
@@ -534,13 +534,13 @@ def evaluate_single_method(
             lr=args.recon_lr,
             seed=args.seed + 1000 + batch_idx,
         )
-        psnr_batch = phase_psnr(xh, xb.reshape(bsz, args.n * args.n), reduce="mean")
+        psnr_batch = global_phase_psnr(xh, xb.reshape(bsz, args.n * args.n), reduce="mean")
         total_psnr += float(psnr_batch) * bsz
         total_count += bsz
         pbar.set_postfix(psnr=f"{float(psnr_batch):.2f}")
 
     avg_psnr = total_psnr / max(total_count, 1)
-    print(f"Full-test phase PSNR ({METHOD_PRETTY_NAMES[method_name]}): {avg_psnr:.4f} dB")
+    print(f"Full-test global-phase PSNR ({METHOD_PRETTY_NAMES[method_name]}): {avg_psnr:.4f} dB")
 
 
 def run_comparison(
@@ -578,7 +578,12 @@ def run_comparison(
         )
         curves[method_name] = history
 
-    _plot_curves(curves, key="psnr", ylabel="Phase PSNR (dB)", output_path=output_dir / "accuracy_vs_iterations.png")
+    _plot_curves(
+        curves,
+        key="psnr",
+        ylabel="Global-Phase PSNR (dB)",
+        output_path=output_dir / "accuracy_vs_iterations.png",
+    )
     _plot_curves(
         curves,
         key="loss",
@@ -605,13 +610,7 @@ def build_argparser():
     parser.add_argument("--dataset", type=str, default="STL10", choices=["STL10"])
     parser.add_argument("--n", type=int, default=96, help="Image side length. STL10 default is 96.")
     parser.add_argument("--snap-y1", type=int, default=3, help="Number of y1 phase masks.")
-    parser.add_argument(
-        "--coded-aperture-design",
-        type=str,
-        default="random_gaussian",
-        choices=["fisher", "random_dct", "random_gaussian"],
-        help="Design for y1 coded apertures.",
-    )
+    parser.add_argument("--coded-aperture-design", type=str, default="random_gaussian", choices=["fisher", "random_dct", "random_gaussian"], help="Design for y1 coded apertures.",)
     parser.add_argument("--kx", type=int, default=8, help="DCT subspace size in x for mask design.")
     parser.add_argument("--ky", type=int, default=8, help="DCT subspace size in y for mask design.")
     parser.add_argument("--fisher-steps", type=int, default=120, help="Fisher update steps for y1 mask design.")
@@ -619,7 +618,7 @@ def build_argparser():
     parser.add_argument("--fisher-smooth", type=float, default=0.8, help="Gaussian smoothing in Fisher updates.")
 
     parser.add_argument("--recon-iters", type=int, default=1000, help="Reconstruction iterations for each method.")
-    parser.add_argument("--recon-lr", type=float, default=0.05, help="Reconstruction step size.")
+    parser.add_argument("--recon-lr", type=float, default=0.0005, help="Reconstruction step size.")
     parser.add_argument("--recon-method", type=str, default="wf", choices=sorted(RECON_METHODS.keys()))
 
     parser.add_argument("--methods", nargs="+", default=_default_method_list(), choices=sorted(RECON_METHODS.keys()))

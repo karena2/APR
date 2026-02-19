@@ -157,6 +157,23 @@ def phase_psnr(
     return psnr_out, aligned, err_out
 
 
+def global_phase_psnr(
+    xh: torch.Tensor,
+    xt: torch.Tensor,
+    reduce: str = "mean",
+    return_aligned: bool = False,
+    return_error: bool = False,
+):
+    """Explicit alias for global-phase-aligned PSNR."""
+    return phase_psnr(
+        xh=xh,
+        xt=xt,
+        reduce=reduce,
+        return_aligned=return_aligned,
+        return_error=return_error,
+    )
+
+
 def get_dtypes(precision: int):
     if precision == 64:
         return torch.float64, torch.complex128
