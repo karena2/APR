@@ -38,6 +38,26 @@ METHOD_PRETTY_NAMES = {
     "prime": "PRIME",
 }
 
+INIT_PRETTY_NAMES = {
+    "none": "No Init (Zero Phase)",
+    "standard_spectral": "Standard Spectral",
+    "truncated_spectral": "Truncated Spectral",
+    "weighted_spectral": "Weighted Spectral",
+    "opi": "Orthogonality-Promoting",
+    "null": "Null",
+    "truncated_power": "Truncated Power",
+    "phaselift_warm": "PhaseLift Warm (Surrogate)",
+    "phasemax_warm": "PhaseMax Warm",
+    "alternating_projection": "Alternating Projection",
+    "amp": "AMP Warm",
+    "learned": "Learned Warm (Surrogate)",
+}
+
+INIT_SURROGATE_NOTES = {
+    "phaselift_warm": "Uses truncated spectral surrogate instead of SDP PhaseLift (intractable for n=96).",
+    "learned": "Uses weighted spectral surrogate because no trained initialization network is provided.",
+}
+
 
 class Y1FourierSensing:
     """y1-only Fourier sensing model with multiple phase masks."""
@@ -85,6 +105,7 @@ MethodFn = Callable[
     [Dict[str, torch.Tensor], Y1FourierSensing, Dict[str, torch.Tensor], Dict[str, float], Optional[torch.Generator]],
     Tuple[torch.Tensor, Dict[str, torch.Tensor]],
 ]
+InitFn = Callable[[torch.Tensor, Y1FourierSensing, Dict[str, float], int], Optional[torch.Tensor]]
 
 
 def _batch_mean_threshold(values: torch.Tensor, alpha: float) -> torch.Tensor:
@@ -249,6 +270,23 @@ def _default_method_list() -> List[str]:
     return list(RECON_METHODS.keys())
 
 
+def _default_init_list() -> List[str]:
+    return [
+        "none",
+        "standard_spectral",
+        "truncated_spectral",
+        "weighted_spectral",
+        "opi",
+        "null",
+        "truncated_power",
+        "phaselift_warm",
+        "phasemax_warm",
+        "alternating_projection",
+        "amp",
+        "learned",
+    ]
+
+
 def _loss_from_obs(obs: Dict[str, torch.Tensor]) -> float:
     return float((0.5 * (obs["residual_int"] ** 2).mean()).item())
 
@@ -265,6 +303,293 @@ def _make_generator(seed: int, device: torch.device) -> torch.Generator:
         g = torch.Generator()
     g.manual_seed(seed)
     return g
+
+
+def _random_unit_complex(
+    bsz: int,
+    n2: int,
+    dtype,
+    cdtype,
+    device: torch.device,
+    generator: torch.Generator,
+) -> torch.Tensor:
+    phase = 2.0 * torch.pi * torch.rand((bsz, n2), dtype=dtype, device=device, generator=generator)
+    return torch.exp(1j * phase.to(cdtype))
+
+
+def _normalize_batch_vectors(x: torch.Tensor, eps: float = 1e-12) -> torch.Tensor:
+    return x / (torch.linalg.norm(x, dim=1, keepdim=True) + eps)
+
+
+def _mask_by_truncation_alpha(y1: torch.Tensor, alpha: float) -> torch.Tensor:
+    y_bar = y1.mean(dim=(1, 2, 3), keepdim=True)
+    return (y1 <= alpha * y_bar).to(y1.dtype)
+
+
+def _mask_by_small_quantile(y1: torch.Tensor, rho: float) -> torch.Tensor:
+    rho = float(max(0.0, min(1.0, rho)))
+    flat = y1.reshape(y1.shape[0], -1)
+    q = torch.quantile(flat, q=rho, dim=1, keepdim=True)
+    return (flat <= q).reshape_as(y1).to(y1.dtype)
+
+
+def _hard_threshold_batch(x: torch.Tensor, keep_ratio: float) -> torch.Tensor:
+    keep_ratio = float(max(0.0, min(1.0, keep_ratio)))
+    if keep_ratio >= 1.0:
+        return x
+    bsz, n2 = x.shape
+    k = max(1, int(round(keep_ratio * n2)))
+    mag = x.abs()
+    thresh = torch.topk(mag, k=k, dim=1).values[:, -1].unsqueeze(1)
+    return x * (mag >= thresh)
+
+
+def _spectral_power_init(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    iters: int,
+    seed: int,
+    eps: float,
+    weight: Optional[torch.Tensor] = None,
+    mask: Optional[torch.Tensor] = None,
+) -> torch.Tensor:
+    bsz, _, n, _ = y1.shape
+    n2 = n * n
+    g = _make_generator(seed, y1.device)
+    x = _random_unit_complex(bsz, n2, sensing.dtype, sensing.cdtype, y1.device, g)
+
+    coeff = y1 if weight is None else weight
+    if mask is not None:
+        coeff = coeff * mask.to(coeff.dtype)
+    coeff_c = coeff.to(sensing.cdtype)
+
+    for _ in range(max(1, iters)):
+        u = sensing.forward_field(x)
+        x = sensing.backproject(coeff_c * u)
+        x = _normalize_batch_vectors(x, eps=eps)
+    return x
+
+
+def init_none(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    del y1, sensing, cfg, seed
+    return None
+
+
+def init_standard_spectral(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    return _spectral_power_init(
+        y1=y1,
+        sensing=sensing,
+        iters=int(cfg["init_power_iters"]),
+        seed=seed,
+        eps=cfg["init_eps"],
+    )
+
+
+def init_truncated_spectral(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    mask = _mask_by_truncation_alpha(y1, alpha=cfg["init_trunc_alpha"])
+    return _spectral_power_init(
+        y1=y1,
+        sensing=sensing,
+        iters=int(cfg["init_power_iters"]),
+        seed=seed,
+        eps=cfg["init_eps"],
+        mask=mask,
+    )
+
+
+def init_weighted_spectral(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    weight = y1 / (y1 + cfg["init_eps"])
+    return _spectral_power_init(
+        y1=y1,
+        sensing=sensing,
+        iters=int(cfg["init_power_iters"]),
+        seed=seed,
+        eps=cfg["init_eps"],
+        weight=weight,
+    )
+
+
+def init_opi(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    bsz, _, n, _ = y1.shape
+    n2 = n * n
+    g = _make_generator(seed, y1.device)
+    x = _random_unit_complex(bsz, n2, sensing.dtype, sensing.cdtype, y1.device, g)
+    mask = _mask_by_small_quantile(y1, rho=cfg["init_opi_rho"]).to(sensing.cdtype)
+
+    for _ in range(max(1, int(cfg["init_power_iters"]))):
+        u = sensing.forward_field(x)
+        grad = sensing.backproject(mask * u)
+        x = _normalize_batch_vectors(x - cfg["init_opi_step"] * grad, eps=cfg["init_eps"])
+    return x
+
+
+def init_null(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    bsz, _, n, _ = y1.shape
+    n2 = n * n
+    g = _make_generator(seed, y1.device)
+    x = _random_unit_complex(bsz, n2, sensing.dtype, sensing.cdtype, y1.device, g)
+    mask = _mask_by_small_quantile(y1, rho=cfg["init_null_rho"]).to(sensing.cdtype)
+
+    for _ in range(max(1, int(cfg["init_power_iters"]))):
+        u = sensing.forward_field(x)
+        grad = sensing.backproject(mask * u)
+        x = _normalize_batch_vectors(x - cfg["init_null_step"] * grad, eps=cfg["init_eps"])
+    return x
+
+
+def init_truncated_power(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    bsz, _, n, _ = y1.shape
+    n2 = n * n
+    g = _make_generator(seed, y1.device)
+    x = _random_unit_complex(bsz, n2, sensing.dtype, sensing.cdtype, y1.device, g)
+    mask = _mask_by_truncation_alpha(y1, alpha=cfg["init_trunc_alpha"])
+    coeff = (mask * y1).to(sensing.cdtype)
+
+    for _ in range(max(1, int(cfg["init_power_iters"]))):
+        u = sensing.forward_field(x)
+        v = sensing.backproject(coeff * u)
+        v = _hard_threshold_batch(v, keep_ratio=cfg["init_tpm_keep_ratio"])
+        x = _normalize_batch_vectors(v, eps=cfg["init_eps"])
+    return x
+
+
+def init_phaselift_warm(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    # SDP PhaseLift is replaced by a practical truncated spectral surrogate.
+    return init_truncated_spectral(y1, sensing, cfg, seed)
+
+
+def init_phasemax_warm(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    anchor = init_standard_spectral(y1, sensing, cfg, seed)
+    assert anchor is not None
+    anchor = _normalize_batch_vectors(anchor, eps=cfg["init_eps"])
+    x = anchor.clone()
+    bound = torch.sqrt(y1.clamp_min(0.0) + cfg["init_eps"])
+
+    for _ in range(max(1, int(cfg["init_phasemax_iters"]))):
+        u = sensing.forward_field(x)
+        abs_u = u.abs()
+        scale = torch.minimum(torch.ones_like(abs_u), bound / (abs_u + cfg["init_eps"]))
+        u_proj = u * scale.to(sensing.cdtype)
+        x_proj = sensing.backproject(u_proj)
+        x = _normalize_batch_vectors(
+            x_proj + cfg["init_phasemax_anchor_weight"] * anchor,
+            eps=cfg["init_eps"],
+        )
+    return x
+
+
+def init_alternating_projection(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    bsz, _, n, _ = y1.shape
+    n2 = n * n
+    g = _make_generator(seed, y1.device)
+    x = _random_unit_complex(bsz, n2, sensing.dtype, sensing.cdtype, y1.device, g)
+    sqrt_y = torch.sqrt(y1.clamp_min(0.0) + cfg["init_eps"]).to(sensing.cdtype)
+
+    for _ in range(max(1, int(cfg["init_altproj_iters"]))):
+        u = sensing.forward_field(x)
+        u = sqrt_y * (u / (u.abs() + cfg["init_eps"]))
+        x = sensing.backproject(u)
+        x = _normalize_batch_vectors(x, eps=cfg["init_eps"])
+    return x
+
+
+def init_amp(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    bsz, _, n, _ = y1.shape
+    n2 = n * n
+    g = _make_generator(seed, y1.device)
+    x = _random_unit_complex(bsz, n2, sensing.dtype, sensing.cdtype, y1.device, g)
+    onsager = torch.zeros_like(y1, dtype=sensing.dtype, device=y1.device)
+
+    for _ in range(max(1, int(cfg["init_amp_iters"]))):
+        u = sensing.forward_field(x)
+        resid = y1 - (u.abs() ** 2)
+        p = resid + cfg["init_amp_damp"] * onsager
+        grad = sensing.backproject(p.to(sensing.cdtype) * u)
+        x = x + cfg["init_amp_step"] * grad
+        x = torch.exp(1j * torch.angle(x))
+        onsager = p
+    return x
+
+
+def init_learned(
+    y1: torch.Tensor,
+    sensing: Y1FourierSensing,
+    cfg: Dict[str, float],
+    seed: int,
+) -> Optional[torch.Tensor]:
+    # No learned model checkpoint is available in this project; use weighted spectral surrogate.
+    return init_weighted_spectral(y1, sensing, cfg, seed)
+
+
+INIT_METHODS: Dict[str, InitFn] = {
+    "none": init_none,
+    "standard_spectral": init_standard_spectral,
+    "truncated_spectral": init_truncated_spectral,
+    "weighted_spectral": init_weighted_spectral,
+    "opi": init_opi,
+    "null": init_null,
+    "truncated_power": init_truncated_power,
+    "phaselift_warm": init_phaselift_warm,
+    "phasemax_warm": init_phasemax_warm,
+    "alternating_projection": init_alternating_projection,
+    "amp": init_amp,
+    "learned": init_learned,
+}
 
 
 def reconstruct_with_history(
@@ -369,10 +694,12 @@ def _plot_curves(
     ylabel: str,
     output_path: Path,
     logy: bool = False,
+    label_map: Optional[Dict[str, str]] = None,
 ):
+    names = METHOD_PRETTY_NAMES if label_map is None else label_map
     plt.figure(figsize=(10, 6))
-    for method_name, history in curves.items():
-        plt.plot(history["iter"], history[key], label=METHOD_PRETTY_NAMES[method_name], linewidth=1.8)
+    for name, history in curves.items():
+        plt.plot(history["iter"], history[key], label=names.get(name, name), linewidth=1.8)
     plt.xlabel("Iteration")
     plt.ylabel(ylabel)
     if logy:
@@ -505,6 +832,25 @@ def build_method_cfg(args: argparse.Namespace) -> Dict[str, float]:
     }
 
 
+def build_init_cfg(args: argparse.Namespace) -> Dict[str, float | int]:
+    return {
+        "init_eps": args.init_eps,
+        "init_power_iters": int(args.init_power_iters),
+        "init_trunc_alpha": args.init_trunc_alpha,
+        "init_opi_rho": args.init_opi_rho,
+        "init_null_rho": args.init_null_rho,
+        "init_opi_step": args.init_opi_step,
+        "init_null_step": args.init_null_step,
+        "init_tpm_keep_ratio": args.init_tpm_keep_ratio,
+        "init_altproj_iters": int(args.init_altproj_iters),
+        "init_amp_iters": int(args.init_amp_iters),
+        "init_amp_step": args.init_amp_step,
+        "init_amp_damp": args.init_amp_damp,
+        "init_phasemax_iters": int(args.init_phasemax_iters),
+        "init_phasemax_anchor_weight": args.init_phasemax_anchor_weight,
+    }
+
+
 def evaluate_single_method(
     sensing: Y1FourierSensing,
     test_x: torch.Tensor,
@@ -605,6 +951,179 @@ def run_comparison(
     return summary_rows, output_dir
 
 
+def _build_init_summary(curves: Dict[str, Dict[str, List[float]]]) -> List[Dict[str, float | str]]:
+    rows: List[Dict[str, float | str]] = []
+    for init_name, history in curves.items():
+        psnr_vals = history["psnr"]
+        loss_vals = history["loss"]
+        best_idx = max(range(len(psnr_vals)), key=lambda i: psnr_vals[i])
+        rows.append(
+            {
+                "init_method": init_name,
+                "init_pretty": INIT_PRETTY_NAMES[init_name],
+                "final_psnr_db": psnr_vals[-1],
+                "best_psnr_db": psnr_vals[best_idx],
+                "iter_best_psnr": history["iter"][best_idx],
+                "final_loss": loss_vals[-1],
+                "min_loss": min(loss_vals),
+            }
+        )
+    rows.sort(key=lambda r: float(r["final_psnr_db"]), reverse=True)
+    return rows
+
+
+def _write_init_summary_csv(summary_rows: List[Dict[str, float | str]], output_path: Path):
+    fieldnames = [
+        "init_method",
+        "init_pretty",
+        "final_psnr_db",
+        "best_psnr_db",
+        "iter_best_psnr",
+        "final_loss",
+        "min_loss",
+    ]
+    with output_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in summary_rows:
+            writer.writerow(row)
+
+
+def _write_init_report(
+    output_path: Path,
+    summary_rows: List[Dict[str, float | str]],
+    args: argparse.Namespace,
+    output_dir: Path,
+    fixed_method_name: str,
+):
+    best = summary_rows[0]
+    best_loss = min(summary_rows, key=lambda r: float(r["final_loss"]))
+
+    lines = [
+        "# Initialization Methods Benchmark",
+        "",
+        f"- Dataset: `{args.dataset}`",
+        f"- Image size: `{args.n}x{args.n}`",
+        f"- Fixed reconstruction method (selected from no-init benchmark): `{METHOD_PRETTY_NAMES[fixed_method_name]}`",
+        f"- Coded aperture design: `{args.coded_aperture_design}`",
+        f"- Reconstruction iterations: `{args.recon_iters}`",
+        f"- Curve samples: `{args.curve_samples}`",
+        "",
+        "## Ranking by Final Global-Phase PSNR",
+        "",
+        "| Rank | Initialization | Final Global-Phase PSNR (dB) | Best Global-Phase PSNR (dB) | Iter@Best | Final Loss |",
+        "|---|---|---:|---:|---:|---:|",
+    ]
+    for idx, row in enumerate(summary_rows, start=1):
+        lines.append(
+            f"| {idx} | {row['init_pretty']} | {float(row['final_psnr_db']):.4f} | "
+            f"{float(row['best_psnr_db']):.4f} | {float(row['iter_best_psnr']):.0f} | "
+            f"{float(row['final_loss']):.6e} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## Conclusion",
+            "",
+            f"- Best by final Global-Phase PSNR: **{best['init_pretty']}** ({float(best['final_psnr_db']):.4f} dB).",
+            f"- Best by final loss: **{best_loss['init_pretty']}** ({float(best_loss['final_loss']):.6e}).",
+            "",
+            "## Artifacts",
+            "",
+            f"- Global-phase PSNR curve: `{(output_dir / 'init_accuracy_vs_iterations.png').as_posix()}`",
+            f"- Loss curve: `{(output_dir / 'init_loss_vs_iterations.png').as_posix()}`",
+            f"- Curves CSV: `curve_<init_method>.csv`",
+            f"- Summary CSV: `{(output_dir / 'init_summary.csv').as_posix()}`",
+        ]
+    )
+
+    surrogate_methods = [k for k in summary_rows if str(k["init_method"]) in INIT_SURROGATE_NOTES]
+    if surrogate_methods:
+        lines.extend(["", "## Surrogate Notes", ""])
+        for row in surrogate_methods:
+            init_id = str(row["init_method"])
+            lines.append(f"- `{init_id}`: {INIT_SURROGATE_NOTES[init_id]}")
+
+    output_path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def run_initialization_comparison(
+    sensing: Y1FourierSensing,
+    test_x: torch.Tensor,
+    recon_method_name: str,
+    init_method_names: List[str],
+    method_cfg: Dict[str, float],
+    init_cfg: Dict[str, float],
+    args: argparse.Namespace,
+    device: torch.device,
+    cdtype,
+) -> Tuple[List[Dict[str, float | str]], Path]:
+    curve_count = min(args.curve_samples, test_x.shape[0])
+    x_curve = test_x[:curve_count].to(device=device, dtype=cdtype)
+    y_curve = sensing.measure(x_curve, snr_db=args.snr_db)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_dir = Path(args.results_dir) / f"init_run_{timestamp}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    curves: Dict[str, Dict[str, List[float]]] = {}
+    for idx, init_name in enumerate(init_method_names):
+        print(
+            f"Running init {INIT_PRETTY_NAMES[init_name]} with fixed "
+            f"{METHOD_PRETTY_NAMES[recon_method_name]}..."
+        )
+        init_fn = INIT_METHODS[init_name]
+        x0 = init_fn(y_curve, sensing, init_cfg, args.seed + 30000 + idx)
+        _, history = reconstruct_with_history(
+            y_curve,
+            sensing,
+            method_name=recon_method_name,
+            method_cfg=method_cfg,
+            iters=args.recon_iters,
+            lr=args.recon_lr,
+            seed=args.seed + 31000 + idx,
+            x0=x0,
+            x_true=x_curve.reshape(curve_count, args.n * args.n),
+            show_progress=False,
+        )
+        curves[init_name] = history
+
+    _plot_curves(
+        curves,
+        key="psnr",
+        ylabel="Global-Phase PSNR (dB)",
+        output_path=output_dir / "init_accuracy_vs_iterations.png",
+        label_map=INIT_PRETTY_NAMES,
+    )
+    _plot_curves(
+        curves,
+        key="loss",
+        ylabel="Intensity Loss",
+        output_path=output_dir / "init_loss_vs_iterations.png",
+        logy=True,
+        label_map=INIT_PRETTY_NAMES,
+    )
+    _write_curves_csv(curves, output_dir)
+
+    summary_rows = _build_init_summary(curves)
+    _write_init_summary_csv(summary_rows, output_dir / "init_summary.csv")
+    _write_init_report(
+        output_path=output_dir / "init_report.md",
+        summary_rows=summary_rows,
+        args=args,
+        output_dir=output_dir,
+        fixed_method_name=recon_method_name,
+    )
+
+    best = summary_rows[0]
+    print(
+        f"Best initialization by final PSNR: {best['init_pretty']} "
+        f"({float(best['final_psnr_db']):.4f} dB). Results: {output_dir}"
+    )
+    return summary_rows, output_dir
+
+
 def build_argparser():
     parser = argparse.ArgumentParser(description="Y1-only phase retrieval with multiple reconstruction methods.")
     parser.add_argument("--dataset", type=str, default="STL10", choices=["STL10"])
@@ -624,8 +1143,11 @@ def build_argparser():
     parser.add_argument("--methods", nargs="+", default=_default_method_list(), choices=sorted(RECON_METHODS.keys()))
     parser.add_argument("--curve-samples", type=int, default=64, help="Number of test samples used for curves.")
     parser.add_argument("--run-comparison", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--run-init-comparison", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--run-full-test", action=argparse.BooleanOptionalAction, default=False)
-
+    parser.add_argument("--init-methods", nargs="+", default=_default_init_list(), choices=sorted(INIT_METHODS.keys()),
+        help="Initialization methods to test with the fixed best no-init reconstruction method.",
+    )
     parser.add_argument("--snr-db", type=float, default=30.0, help="Measurement SNR for y1.")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
@@ -645,6 +1167,21 @@ def build_argparser():
     parser.add_argument("--itwf-keep-prob", type=float, default=0.2)
     parser.add_argument("--prime-beta", type=float, default=0.5)
     parser.add_argument("--prime-eps", type=float, default=1e-3)
+
+    parser.add_argument("--init-eps", type=float, default=1e-8)
+    parser.add_argument("--init-power-iters", type=int, default=30)
+    parser.add_argument("--init-trunc-alpha", type=float, default=4.0)
+    parser.add_argument("--init-opi-rho", type=float, default=0.1)
+    parser.add_argument("--init-null-rho", type=float, default=0.05)
+    parser.add_argument("--init-opi-step", type=float, default=0.3)
+    parser.add_argument("--init-null-step", type=float, default=0.3)
+    parser.add_argument("--init-tpm-keep-ratio", type=float, default=0.25)
+    parser.add_argument("--init-altproj-iters", type=int, default=10)
+    parser.add_argument("--init-amp-iters", type=int, default=8)
+    parser.add_argument("--init-amp-step", type=float, default=0.15)
+    parser.add_argument("--init-amp-damp", type=float, default=0.2)
+    parser.add_argument("--init-phasemax-iters", type=int, default=12)
+    parser.add_argument("--init-phasemax-anchor-weight", type=float, default=0.2)
     return parser
 
 
@@ -653,6 +1190,7 @@ def main(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dtype, cdtype = get_dtypes(args.precision)
     method_cfg = build_method_cfg(args)
+    init_cfg = build_init_cfg(args)
 
     print(f"Dataset: {args.dataset} | n={args.n} | y1 snapshots={args.snap_y1}")
     print(f"Coded aperture design: {args.coded_aperture_design}")
@@ -704,6 +1242,7 @@ def main(args):
     sensing = Y1FourierSensing(c1, dtype, cdtype, device)
 
     summary_rows = None
+    best_method_no_init = args.recon_method
     if args.run_comparison:
         summary_rows, out_dir = run_comparison(
             sensing=sensing,
@@ -714,12 +1253,31 @@ def main(args):
             device=device,
             cdtype=cdtype,
         )
+        best_method_no_init = str(summary_rows[0]["method"])
         print(f"Comparison report: {(out_dir / 'report.md').as_posix()}")
 
+    if args.run_init_comparison:
+        if not args.run_comparison:
+            print(
+                "Initialization comparison requested without no-init method benchmark; "
+                f"using --recon-method={args.recon_method} as fixed solver."
+            )
+        init_summary_rows, init_out_dir = run_initialization_comparison(
+            sensing=sensing,
+            test_x=test_x,
+            recon_method_name=best_method_no_init,
+            init_method_names=args.init_methods,
+            method_cfg=method_cfg,
+            init_cfg=init_cfg,
+            args=args,
+            device=device,
+            cdtype=cdtype,
+        )
+        del init_summary_rows
+        print(f"Initialization report: {(init_out_dir / 'init_report.md').as_posix()}")
+
     if args.run_full_test:
-        method_to_run = args.recon_method
-        if method_to_run == "wf" and summary_rows is not None:
-            method_to_run = str(summary_rows[0]["method"])
+        method_to_run = best_method_no_init if summary_rows is not None else args.recon_method
         evaluate_single_method(
             sensing=sensing,
             test_x=test_x,
