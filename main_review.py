@@ -1,0 +1,674 @@
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import warnings
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Tuple
+
+import torch
+from torch.utils.data import DataLoader, TensorDataset
+from tqdm.auto import tqdm
+
+from utils import (
+    add_awgn_from_snr,
+    collect_phase_only_from_loader,
+    dct2_lowfreq_basis,
+    fft2c,
+    fisher_update_c1_dataset,
+    gen_mask_from_basis,
+    gen_random_gaussian_masks,
+    global_phase_psnr,
+    get_dataset,
+    get_dtypes,
+    ifft2c,
+    wrap_to_pi,
+)
+
+
+METHOD_PRETTY_NAMES = {
+    "wf": "WF",
+    "twf": "TWF",
+    "median-twf": "Median-TWF",
+    "taf": "TAF",
+    "raf": "RAF",
+    "rwf": "RWF",
+    "itwf": "ITWF",
+    "prime": "PRIME",
+}
+
+UPDATE_RULES = {
+    "euclidean": "Euclidean",
+    "unit_modulus_projected": "Unit-Modulus Projected",
+    "phase_tangent": "Phase Tangent",
+}
+
+
+@dataclass
+class Observation:
+    x: torch.Tensor
+    y: torch.Tensor
+    u: torch.Tensor
+    abs_u: torch.Tensor
+    sqrt_y: torch.Tensor
+    residual_int: torch.Tensor
+    residual_amp: torch.Tensor
+    direction: torch.Tensor
+
+
+@dataclass
+class MethodRunConfig:
+    iters: int
+    lr: float
+    method_cfg: Dict[str, float]
+
+
+class ReviewCodedDiffractionPhysics:
+    """DeepInverse-style split between the linear field operator B and |B(x)|^2."""
+
+    def __init__(self, c1_imgs: torch.Tensor, dtype, cdtype, device: torch.device, normalize_operator: bool = True):
+        self.c1_imgs = c1_imgs.to(device=device, dtype=dtype)
+        self.dtype = dtype
+        self.cdtype = cdtype
+        self.device = device
+        self.snapshots, self.n, _ = self.c1_imgs.shape
+        self.scale = 1.0 / math.sqrt(self.snapshots) if normalize_operator else 1.0
+        self.phase = torch.exp(1j * self.c1_imgs.to(cdtype)).unsqueeze(0)
+        self.phase_conj = self.phase.conj()
+        self.linear_physics = None
+        self.phase_retrieval = None
+
+        try:
+            import deepinv as dinv
+
+            def _B(x: torch.Tensor, **kwargs) -> torch.Tensor:
+                del kwargs
+                return self.scale * fft2c(x.to(self.cdtype) * self.phase)
+
+            def _B_adjoint(y: torch.Tensor, **kwargs) -> torch.Tensor:
+                del kwargs
+                tmp = ifft2c(y.to(self.cdtype))
+                return self.scale * (self.phase_conj * tmp).sum(dim=1, keepdim=True)
+
+            self.linear_physics = dinv.physics.LinearPhysics(A=_B, A_adjoint=_B_adjoint, img_size=(1, self.n, self.n))
+            self.phase_retrieval = dinv.physics.PhaseRetrieval(self.linear_physics)
+        except Exception as exc:  # pragma: no cover
+            warnings.warn(f"DeepInverse unavailable ({exc}); using manual forward/adjoint.", RuntimeWarning)
+
+    def _reshape_signal(self, x: torch.Tensor) -> torch.Tensor:
+        return x.reshape(x.shape[0], 1, self.n, self.n).to(device=self.device, dtype=self.cdtype)
+
+    def field(self, x: torch.Tensor) -> torch.Tensor:
+        x_img = self._reshape_signal(x)
+        if self.linear_physics is not None:
+            return self.linear_physics.A(x_img)
+        return self.scale * fft2c(x_img * self.phase)
+
+    def field_adjoint(self, q: torch.Tensor) -> torch.Tensor:
+        if self.linear_physics is not None:
+            return self.linear_physics.A_adjoint(q.to(self.cdtype)).reshape(q.shape[0], -1)
+        tmp = ifft2c(q.to(self.cdtype))
+        return (self.scale * (self.phase_conj * tmp).sum(dim=1)).reshape(q.shape[0], -1)
+
+    def intensity_vjp(self, x: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
+        x_img = self._reshape_signal(x)
+        if self.phase_retrieval is not None:
+            return self.phase_retrieval.A_vjp(x_img, v.to(device=self.device, dtype=self.dtype)).reshape(x.shape[0], -1)
+        return 2.0 * self.field_adjoint(self.field(x) * v.to(self.cdtype))
+
+    def measure(self, x: torch.Tensor, snr_db: float | None = None) -> torch.Tensor:
+        x_img = self._reshape_signal(x)
+        if self.phase_retrieval is not None:
+            y = self.phase_retrieval.A(x_img).to(self.dtype)
+        else:
+            y = self.field(x).abs().square().to(self.dtype)
+        return add_awgn_from_snr(y, snr_db)
+
+    def observe(self, x: torch.Tensor, y: torch.Tensor, eps: float) -> Observation:
+        u = self.field(x)
+        abs_u = u.abs()
+        sqrt_y = torch.sqrt(y.clamp_min(0.0) + eps)
+        return Observation(
+            x=x,
+            y=y,
+            u=u,
+            abs_u=abs_u,
+            sqrt_y=sqrt_y,
+            residual_int=abs_u.square() - y,
+            residual_amp=abs_u - sqrt_y,
+            direction=u / (abs_u + eps),
+        )
+
+    def spectral_init(self, y: torch.Tensor) -> torch.Tensor | None:
+        if self.phase_retrieval is None:
+            return None
+        return self.phase_retrieval.A_dagger(y.to(device=self.device, dtype=self.dtype)).reshape(y.shape[0], -1).to(self.cdtype)
+
+
+MethodFn = Callable[[Observation, ReviewCodedDiffractionPhysics, Dict[str, torch.Tensor], Dict[str, float], Optional[torch.Generator]], Tuple[torch.Tensor, Dict[str, torch.Tensor]]]
+UpdateFn = Callable[[torch.Tensor, torch.Tensor, float, Dict[str, float]], torch.Tensor]
+
+
+def _default_method_list() -> List[str]:
+    return list(METHOD_PRETTY_NAMES.keys())
+
+
+def _make_generator(seed: int, device: torch.device) -> torch.Generator:
+    gen = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
+    gen.manual_seed(seed)
+    return gen
+
+
+def _random_unit_complex(bsz: int, n2: int, dtype, cdtype, device: torch.device, generator: torch.Generator) -> torch.Tensor:
+    phase = 2.0 * torch.pi * torch.rand((bsz, n2), dtype=dtype, device=device, generator=generator)
+    return torch.exp(1j * phase.to(cdtype))
+
+
+def _project_unit_modulus(x: torch.Tensor, eps: float) -> torch.Tensor:
+    return x / (x.abs() + eps)
+
+
+def _x_scale(obs: Observation, eps: float) -> torch.Tensor:
+    norm_x = torch.linalg.norm(obs.x, dim=1, keepdim=True).clamp_min(eps)
+    return norm_x.view(-1, 1, 1, 1) / math.sqrt(obs.x.shape[1])
+
+
+def _inv_conj(u: torch.Tensor, eps: float) -> torch.Tensor:
+    return u / (u.abs().square() + eps)
+
+
+def _twf_field_band_mask(obs: Observation, cfg: Dict[str, float]) -> torch.Tensor:
+    scale = _x_scale(obs, cfg["eps"])
+    return (obs.abs_u >= cfg["twf_z_lb"] * scale) & (obs.abs_u <= cfg["twf_z_ub"] * scale)
+
+
+def _twf_residual_mask(obs: Observation, alpha_h: float, cfg: Dict[str, float]) -> torch.Tensor:
+    scale = _x_scale(obs, cfg["eps"])
+    resid_mean = obs.residual_int.abs().mean(dim=(1, 2, 3), keepdim=True)
+    rhs = alpha_h * resid_mean * obs.abs_u / scale.clamp_min(cfg["eps"])
+    return obs.residual_int.abs() <= rhs.clamp_min(cfg["eps"])
+
+
+def wf_gradient(obs, physics, state, cfg, generator):
+    del state, cfg, generator
+    return physics.intensity_vjp(obs.x, obs.residual_int), {}
+
+
+def twf_gradient(obs, physics, state, cfg, generator):
+    del state, generator
+    mask = _twf_field_band_mask(obs, cfg) & _twf_residual_mask(obs, cfg["twf_alpha_h"], cfg)
+    q = mask.to(obs.abs_u.dtype).to(physics.cdtype) * obs.residual_int.to(physics.cdtype) * _inv_conj(obs.u, cfg["eps"])
+    return physics.field_adjoint(q), {}
+
+
+def median_twf_gradient(obs, physics, state, cfg, generator):
+    del state, generator
+    med = obs.residual_int.abs().reshape(obs.residual_int.shape[0], -1).median(dim=1).values.view(-1, 1, 1, 1)
+    mask = _twf_field_band_mask(obs, cfg) & (obs.residual_int.abs() <= cfg["median_twf_alpha"] * med)
+    q = mask.to(obs.abs_u.dtype).to(physics.cdtype) * obs.residual_int.to(physics.cdtype) * _inv_conj(obs.u, cfg["eps"])
+    return physics.field_adjoint(q), {}
+
+
+def taf_gradient(obs, physics, state, cfg, generator):
+    del state, generator
+    mask = (obs.abs_u >= cfg["taf_alpha"] * obs.sqrt_y).to(obs.abs_u.dtype)
+    q = mask.to(physics.cdtype) * obs.residual_amp.to(physics.cdtype) * obs.direction
+    return physics.field_adjoint(q), {}
+
+
+def raf_gradient(obs, physics, state, cfg, generator):
+    del state, generator
+    weights = obs.abs_u / (obs.abs_u + cfg["raf_beta"] * obs.sqrt_y + cfg["eps"])
+    q = weights.to(physics.cdtype) * obs.residual_amp.to(physics.cdtype) * obs.direction
+    if cfg.get("raf_use_mask", 0.0) >= 0.5:
+        q = q * (obs.abs_u >= cfg["taf_alpha"] * obs.sqrt_y).to(physics.cdtype)
+    return physics.field_adjoint(q), {}
+
+
+def rwf_gradient(obs, physics, state, cfg, generator):
+    del state, generator
+    smooth_direction = obs.u / torch.sqrt(obs.abs_u.square() + cfg["rwf_eps"] ** 2)
+    q = obs.residual_amp.to(physics.cdtype) * smooth_direction
+    return physics.field_adjoint(q), {}
+
+
+def itwf_gradient(obs, physics, state, cfg, generator):
+    del state
+    mask = _twf_field_band_mask(obs, cfg) & _twf_residual_mask(obs, cfg["itwf_alpha"], cfg)
+    if generator is None:
+        sample = torch.rand_like(obs.residual_int)
+    else:
+        sample = torch.rand(obs.residual_int.shape, dtype=obs.residual_int.dtype, device=obs.residual_int.device, generator=generator)
+    sample = (sample < cfg["itwf_keep_prob"]).to(obs.residual_int.dtype) / max(cfg["itwf_keep_prob"], 1e-8)
+    q = mask.to(obs.abs_u.dtype) * sample * obs.residual_int
+    q = q.to(physics.cdtype) * _inv_conj(obs.u, cfg["eps"])
+    return physics.field_adjoint(q), {}
+
+
+def prime_gradient(obs, physics, state, cfg, generator):
+    del generator
+    weights = obs.abs_u / (obs.abs_u + cfg["prime_beta"])
+    q = weights.to(physics.cdtype) * obs.residual_int.to(physics.cdtype) * obs.u
+    grad = physics.field_adjoint(q)
+    h_scalar = (weights * obs.abs_u.square()).mean(dim=(1, 2, 3), keepdim=True).reshape(-1, 1).clamp_min(cfg["prime_eps"])
+    state["last_h_scalar"] = h_scalar
+    return grad / h_scalar, state
+
+
+METHODS: Dict[str, MethodFn] = {
+    "wf": wf_gradient,
+    "twf": twf_gradient,
+    "median-twf": median_twf_gradient,
+    "taf": taf_gradient,
+    "raf": raf_gradient,
+    "rwf": rwf_gradient,
+    "itwf": itwf_gradient,
+    "prime": prime_gradient,
+}
+
+
+def euclidean_update(x: torch.Tensor, grad: torch.Tensor, lr: float, cfg: Dict[str, float]) -> torch.Tensor:
+    del cfg
+    return x - lr * grad
+
+
+def unit_modulus_projected_update(x: torch.Tensor, grad: torch.Tensor, lr: float, cfg: Dict[str, float]) -> torch.Tensor:
+    return _project_unit_modulus(x - lr * grad, cfg["eps"])
+
+
+def phase_tangent_update(x: torch.Tensor, grad: torch.Tensor, lr: float, cfg: Dict[str, float]) -> torch.Tensor:
+    phase = wrap_to_pi(torch.angle(x) - lr * (grad * x.conj()).imag)
+    return torch.exp(1j * phase.to(x.dtype))
+
+
+UPDATES: Dict[str, UpdateFn] = {
+    "euclidean": euclidean_update,
+    "unit_modulus_projected": unit_modulus_projected_update,
+    "phase_tangent": phase_tangent_update,
+}
+
+
+def _build_initial_guess(y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, init_name: str, seed: int, dtype, cdtype, project_init: bool, eps: float, update_rule: str) -> torch.Tensor:
+    bsz, _, n, _ = y.shape
+    if init_name == "spectral":
+        x0 = physics.spectral_init(y)
+        if x0 is None:
+            warnings.warn("Spectral init unavailable; falling back to random unit.", RuntimeWarning)
+            init_name = "random_unit"
+        else:
+            return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
+    if init_name == "random_unit":
+        return _random_unit_complex(bsz, n * n, dtype, cdtype, y.device, _make_generator(seed, y.device))
+    if init_name == "ones":
+        return torch.ones((bsz, n * n), dtype=cdtype, device=y.device)
+    raise ValueError(f"Unknown init: {init_name}")
+
+
+def _loss_from_obs(obs: Observation) -> float:
+    return float((0.5 * obs.residual_int.square().mean()).item())
+
+
+def _method_cfg_from_args(args: argparse.Namespace) -> Dict[str, float]:
+    return {
+        "eps": args.eps,
+        "twf_alpha_h": args.twf_alpha_h,
+        "twf_z_lb": args.twf_z_lb,
+        "twf_z_ub": args.twf_z_ub,
+        "median_twf_alpha": args.median_twf_alpha,
+        "taf_alpha": args.taf_alpha,
+        "raf_beta": args.raf_beta,
+        "raf_use_mask": float(args.raf_use_mask),
+        "rwf_eps": args.rwf_eps,
+        "itwf_alpha": args.itwf_alpha,
+        "itwf_keep_prob": args.itwf_keep_prob,
+        "prime_beta": args.prime_beta,
+        "prime_eps": args.prime_eps,
+    }
+
+
+def _merge_method_cfg(base_cfg: Dict[str, float], override_cfg: Optional[Dict[str, float]]) -> Dict[str, float]:
+    cfg = dict(base_cfg)
+    if override_cfg:
+        cfg.update({k: float(v) for k, v in override_cfg.items()})
+    if "twf_alpha_h" not in cfg and "twf_alpha" in cfg:
+        cfg["twf_alpha_h"] = cfg["twf_alpha"]
+    return cfg
+
+
+def _load_method_overrides(path: Optional[str]) -> Tuple[Optional[Path], Dict[str, MethodRunConfig]]:
+    if not path:
+        return None, {}
+    config_path = Path(path)
+    data = json.loads(config_path.read_text(encoding="utf-8"))
+    overrides: Dict[str, MethodRunConfig] = {}
+    for method_name, blob in data.items():
+        overrides[method_name] = MethodRunConfig(
+            iters=int(blob["iters"]),
+            lr=float(blob["lr"]),
+            method_cfg={k: float(v) for k, v in blob.get("method_cfg", {}).items()},
+        )
+    return config_path, overrides
+
+
+def _resolve_run_cfg(method_name: str, base_cfg: Dict[str, float], overrides: Dict[str, MethodRunConfig], default_iters: int, default_lr: float) -> MethodRunConfig:
+    if method_name not in overrides:
+        return MethodRunConfig(iters=default_iters, lr=default_lr, method_cfg=dict(base_cfg))
+    override = overrides[method_name]
+    return MethodRunConfig(
+        iters=override.iters,
+        lr=override.lr,
+        method_cfg=_merge_method_cfg(base_cfg, override.method_cfg),
+    )
+
+
+def reconstruct_with_history(
+    y: torch.Tensor,
+    x_true: torch.Tensor,
+    physics: ReviewCodedDiffractionPhysics,
+    method_name: str,
+    run_cfg: MethodRunConfig,
+    update_rule: str,
+    init_name: str,
+    seed: int,
+    dtype,
+    cdtype,
+    project_init: bool,
+) -> Tuple[torch.Tensor, Dict[str, List[float]]]:
+    method_fn = METHODS[method_name]
+    update_fn = UPDATES[update_rule]
+    cfg = run_cfg.method_cfg
+    x = _build_initial_guess(y, physics, init_name, seed, dtype, cdtype, project_init, cfg["eps"], update_rule)
+    rng = _make_generator(seed, y.device)
+    state: Dict[str, torch.Tensor] = {}
+    obs = physics.observe(x, y, cfg["eps"])
+    history = {"iter": [0.0], "loss": [_loss_from_obs(obs)], "psnr": [float(global_phase_psnr(x, x_true, reduce="mean"))]}
+
+    for step in range(1, run_cfg.iters + 1):
+        grad, state = method_fn(obs, physics, state, cfg, rng)
+        x = update_fn(x, grad, run_cfg.lr, cfg)
+        obs = physics.observe(x, y, cfg["eps"])
+        history["iter"].append(float(step))
+        history["loss"].append(_loss_from_obs(obs))
+        history["psnr"].append(float(global_phase_psnr(x, x_true, reduce="mean")))
+
+    return x, history
+
+
+def reconstruct(
+    y: torch.Tensor,
+    physics: ReviewCodedDiffractionPhysics,
+    method_name: str,
+    run_cfg: MethodRunConfig,
+    update_rule: str,
+    init_name: str,
+    seed: int,
+    dtype,
+    cdtype,
+    project_init: bool,
+) -> torch.Tensor:
+    method_fn = METHODS[method_name]
+    update_fn = UPDATES[update_rule]
+    cfg = run_cfg.method_cfg
+    x = _build_initial_guess(y, physics, init_name, seed, dtype, cdtype, project_init, cfg["eps"], update_rule)
+    rng = _make_generator(seed, y.device)
+    state: Dict[str, torch.Tensor] = {}
+    obs = physics.observe(x, y, cfg["eps"])
+    for _ in range(run_cfg.iters):
+        grad, state = method_fn(obs, physics, state, cfg, rng)
+        x = update_fn(x, grad, run_cfg.lr, cfg)
+        obs = physics.observe(x, y, cfg["eps"])
+    return x
+
+
+def _write_summary_csv(summary_rows: List[Dict[str, float | str]], output_path: Path):
+    fieldnames = ["method", "method_pretty", "final_psnr_db", "best_psnr_db", "iter_best_psnr", "selected_iters", "recon_lr", "final_loss"]
+    with output_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in summary_rows:
+            writer.writerow(row)
+
+
+def _write_report(output_path: Path, summary_rows: List[Dict[str, float | str]], args: argparse.Namespace, method_overrides_path: Optional[Path]):
+    lines = [
+        "# Review Reconstruction Methods Benchmark",
+        "",
+        f"- Update rule: `{UPDATE_RULES[args.update_rule]}`",
+        f"- Initialization: `{args.x_init}`",
+        f"- Normalize operator: `{args.normalize_operator}`",
+        f"- Noise level (SNR): `{args.snr_db} dB`",
+        f"- Method overrides JSON: `{method_overrides_path.as_posix()}`" if method_overrides_path is not None else "- Method overrides JSON: `None`",
+        "",
+        "| Rank | Method | Final PSNR (dB) | Best PSNR (dB) | Iter@Best | Selected Iters | Recon LR | Final Loss |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for rank, row in enumerate(summary_rows, start=1):
+        lines.append(
+            f"| {rank} | {row['method_pretty']} | {float(row['final_psnr_db']):.4f} | "
+            f"{float(row['best_psnr_db']):.4f} | {float(row['iter_best_psnr']):.0f} | "
+            f"{int(row['selected_iters'])} | {float(row['recon_lr']):.3e} | {float(row['final_loss']):.6e} |"
+        )
+    output_path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def run_comparison(
+    physics: ReviewCodedDiffractionPhysics,
+    test_x: torch.Tensor,
+    method_names: List[str],
+    run_cfgs: Dict[str, MethodRunConfig],
+    args: argparse.Namespace,
+    dtype,
+    cdtype,
+    method_overrides_path: Optional[Path],
+) -> Tuple[List[Dict[str, float | str]], Path]:
+    curve_count = min(args.curve_samples, test_x.shape[0])
+    x_curve = test_x[:curve_count].to(device=physics.device, dtype=cdtype)
+    y_curve = physics.measure(x_curve, snr_db=args.snr_db)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_dir = Path(args.results_dir) / f"review_run_{timestamp}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    curves: Dict[str, Dict[str, List[float]]] = {}
+    for idx, method_name in enumerate(method_names):
+        print(f"Running {METHOD_PRETTY_NAMES[method_name]} with {UPDATE_RULES[args.update_rule]} update...")
+        _, history = reconstruct_with_history(
+            y=y_curve,
+            x_true=x_curve.reshape(curve_count, args.n * args.n),
+            physics=physics,
+            method_name=method_name,
+            run_cfg=run_cfgs[method_name],
+            update_rule=args.update_rule,
+            init_name=args.x_init,
+            seed=args.seed + idx,
+            dtype=dtype,
+            cdtype=cdtype,
+            project_init=args.project_init,
+        )
+        curves[method_name] = history
+
+    summary_rows: List[Dict[str, float | str]] = []
+    for method_name, history in curves.items():
+        best_idx = max(range(len(history["psnr"])), key=lambda i: history["psnr"][i])
+        summary_rows.append(
+            {
+                "method": method_name,
+                "method_pretty": METHOD_PRETTY_NAMES[method_name],
+                "final_psnr_db": history["psnr"][-1],
+                "best_psnr_db": history["psnr"][best_idx],
+                "iter_best_psnr": history["iter"][best_idx],
+                "selected_iters": run_cfgs[method_name].iters,
+                "recon_lr": run_cfgs[method_name].lr,
+                "final_loss": history["loss"][-1],
+            }
+        )
+    summary_rows.sort(key=lambda row: float(row["final_psnr_db"]), reverse=True)
+
+    _write_summary_csv(summary_rows, output_dir / "summary.csv")
+    _write_report(output_dir / "report.md", summary_rows, args, method_overrides_path)
+    return summary_rows, output_dir
+
+
+def evaluate_full_test(
+    physics: ReviewCodedDiffractionPhysics,
+    test_x: torch.Tensor,
+    method_names: List[str],
+    run_cfgs: Dict[str, MethodRunConfig],
+    args: argparse.Namespace,
+    dtype,
+    cdtype,
+) -> Tuple[List[Dict[str, float | str]], Path]:
+    test_ds = TensorDataset(test_x)
+    test_dl = DataLoader(test_ds, batch_size=args.batch_size, shuffle=False)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_dir = Path(args.results_dir) / f"review_full_test_{timestamp}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    rows: List[Dict[str, float | str]] = []
+    for method_idx, method_name in enumerate(method_names):
+        total_psnr = 0.0
+        total_count = 0
+        pbar = tqdm(test_dl, desc=f"Full test ({METHOD_PRETTY_NAMES[method_name]})", leave=False)
+        for batch_idx, (xb_cpu,) in enumerate(pbar):
+            xb = xb_cpu.to(device=physics.device, dtype=cdtype)
+            y = physics.measure(xb, snr_db=args.snr_db)
+            xh = reconstruct(
+                y=y,
+                physics=physics,
+                method_name=method_name,
+                run_cfg=run_cfgs[method_name],
+                update_rule=args.update_rule,
+                init_name=args.x_init,
+                seed=args.seed + 1000 * (method_idx + 1) + batch_idx,
+                dtype=dtype,
+                cdtype=cdtype,
+                project_init=args.project_init,
+            )
+            bsz = xb.shape[0]
+            psnr_batch = float(global_phase_psnr(xh, xb.reshape(bsz, args.n * args.n), reduce="mean"))
+            total_psnr += psnr_batch * bsz
+            total_count += bsz
+            pbar.set_postfix(psnr=f"{psnr_batch:.2f}")
+        rows.append(
+            {
+                "method": method_name,
+                "method_pretty": METHOD_PRETTY_NAMES[method_name],
+                "avg_psnr_db": total_psnr / max(total_count, 1),
+                "iters": run_cfgs[method_name].iters,
+                "recon_lr": run_cfgs[method_name].lr,
+            }
+        )
+    rows.sort(key=lambda row: float(row["avg_psnr_db"]), reverse=True)
+
+    with (output_dir / "full_test_summary.csv").open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["method", "method_pretty", "avg_psnr_db", "iters", "recon_lr"])
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(row)
+    return rows, output_dir
+
+
+def _prepare_masks(args: argparse.Namespace, dtype, cdtype, device: torch.device) -> torch.Tensor:
+    g = torch.Generator(device=device)
+    g.manual_seed(args.seed)
+    if args.coded_aperture_design == "fisher":
+        basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
+        c1_init = gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
+        if args.use_fisher_design:
+            _, _, _, _, _, _, _, trainloader, _ = get_dataset(args.dataset, args.data_dir, args.batch_size, (args.n, args.n), validation_size=0.1, complexify=True, force_gray=True)
+            train_x = collect_phase_only_from_loader(trainloader, args.n_train, "cpu", cdtype)
+            return fisher_update_c1_dataset(c1_init, train_x, steps=args.fisher_steps, lr=args.fisher_lr, sigma=args.fisher_smooth, batch_size=args.batch_size).to(device=device, dtype=dtype)
+        return c1_init
+    if args.coded_aperture_design == "random_dct":
+        basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
+        return gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
+    if args.coded_aperture_design == "random_gaussian":
+        return gen_random_gaussian_masks(g, args.n, args.snap_y1, dtype, device).to(device=device, dtype=dtype)
+    raise ValueError(f"Unknown coded-aperture design: {args.coded_aperture_design}")
+
+
+def build_argparser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Review runner for modular phase retrieval methods.")
+    parser.add_argument("--dataset", type=str, default="STL10", choices=["STL10"])
+    parser.add_argument("--n", type=int, default=96)
+    parser.add_argument("--snap-y1", type=int, default=6)
+    parser.add_argument("--coded-aperture-design", type=str, default="random_gaussian", choices=["fisher", "random_dct", "random_gaussian"])
+    parser.add_argument("--use-fisher-design", action=argparse.BooleanOptionalAction, default=False)
+    parser.add_argument("--normalize-operator", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--kx", type=int, default=8)
+    parser.add_argument("--ky", type=int, default=8)
+    parser.add_argument("--fisher-steps", type=int, default=120)
+    parser.add_argument("--fisher-lr", type=float, default=0.05)
+    parser.add_argument("--fisher-smooth", type=float, default=0.8)
+    parser.add_argument("--methods", nargs="+", default=_default_method_list(), choices=sorted(METHODS.keys()))
+    parser.add_argument("--update-rule", type=str, default="unit_modulus_projected", choices=sorted(UPDATES.keys()))
+    parser.add_argument("--x-init", type=str, default="ones", choices=["ones", "random_unit", "spectral"])
+    parser.add_argument("--project-init", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--recon-iters", type=int, default=200)
+    parser.add_argument("--recon-lr", type=float, default=1e-3)
+    parser.add_argument("--curve-samples", type=int, default=512)
+    parser.add_argument("--run-comparison", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--run-full-test", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--method-overrides-json", type=str, default=None)
+    parser.add_argument("--snr-db", type=float, default=30.0)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
+    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--n-train", type=int, default=20000)
+    parser.add_argument("--n-test", type=int, default=5000)
+    parser.add_argument("--data-dir", type=str, default="./data")
+    parser.add_argument("--results-dir", type=str, default="./results/reconstruction_methods_review")
+    parser.add_argument("--eps", type=float, default=1e-8)
+    parser.add_argument("--twf-alpha-h", type=float, default=5.0)
+    parser.add_argument("--twf-z-lb", type=float, default=0.3)
+    parser.add_argument("--twf-z-ub", type=float, default=5.0)
+    parser.add_argument("--median-twf-alpha", type=float, default=3.0)
+    parser.add_argument("--taf-alpha", type=float, default=0.2)
+    parser.add_argument("--raf-beta", type=float, default=0.5)
+    parser.add_argument("--raf-use-mask", action=argparse.BooleanOptionalAction, default=False)
+    parser.add_argument("--rwf-eps", type=float, default=1e-3)
+    parser.add_argument("--itwf-alpha", type=float, default=5.0)
+    parser.add_argument("--itwf-keep-prob", type=float, default=0.2)
+    parser.add_argument("--prime-beta", type=float, default=0.5)
+    parser.add_argument("--prime-eps", type=float, default=1e-3)
+    return parser
+
+
+def main(args: argparse.Namespace):
+    torch.manual_seed(args.seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    dtype, cdtype = get_dtypes(args.precision)
+
+    _, _, _, _, _, _, testloader, _, _ = get_dataset(args.dataset, args.data_dir, args.batch_size, (args.n, args.n), validation_size=0.1, complexify=True, force_gray=True)
+    test_x = collect_phase_only_from_loader(testloader, args.n_test, "cpu", cdtype)
+
+    c1 = _prepare_masks(args, dtype, cdtype, device)
+    physics = ReviewCodedDiffractionPhysics(c1, dtype, cdtype, device, normalize_operator=args.normalize_operator)
+
+    method_overrides_path, overrides = _load_method_overrides(args.method_overrides_json)
+    base_cfg = _method_cfg_from_args(args)
+    run_cfgs = {name: _resolve_run_cfg(name, base_cfg, overrides, args.recon_iters, args.recon_lr) for name in args.methods}
+
+    print(f"Update rule: {UPDATE_RULES[args.update_rule]} | Init: {args.x_init} | Device: {device}")
+    if args.run_comparison:
+        summary_rows, out_dir = run_comparison(physics, test_x, args.methods, run_cfgs, args, dtype, cdtype, method_overrides_path)
+        print(f"Review comparison report: {(out_dir / 'report.md').as_posix()}")
+        if summary_rows:
+            best = summary_rows[0]
+            print(f"Best method on review curve set: {best['method_pretty']} ({float(best['final_psnr_db']):.4f} dB)")
+    if args.run_full_test:
+        rows, out_dir = evaluate_full_test(physics, test_x, args.methods, run_cfgs, args, dtype, cdtype)
+        print(f"Review full-test summary: {(out_dir / 'full_test_summary.csv').as_posix()}")
+        if rows:
+            best = rows[0]
+            print(f"Best method on full test: {best['method_pretty']} ({float(best['avg_psnr_db']):.4f} dB)")
+
+
+if __name__ == "__main__":
+    parser = build_argparser()
+    main(parser.parse_args())

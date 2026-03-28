@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
+import warnings
 
 import matplotlib.pyplot as plt
 import torch
@@ -68,36 +70,95 @@ class Y1FourierSensing:
         self.cdtype = cdtype
         self.device = device
         self.s1, self.n, _ = self.c1_imgs.shape
+        self.scale = 1.0 / math.sqrt(self.s1)
         self.phase = torch.exp(1j * self.c1_imgs.to(cdtype)).unsqueeze(0)
         self.phase_conj = self.phase.conj()
+        self.linear_physics = None
+        self.physics = None
+
+        try:
+            import deepinv as dinv
+
+            def _B(x: torch.Tensor, **kwargs) -> torch.Tensor:
+                del kwargs
+                return self.scale * fft2c(x.to(self.cdtype) * self.phase)
+
+            def _B_adjoint(y: torch.Tensor, **kwargs) -> torch.Tensor:
+                del kwargs
+                tmp = ifft2c(y.to(self.cdtype))
+                return self.scale * (self.phase_conj * tmp).sum(dim=1, keepdim=True)
+
+            self.linear_physics = dinv.physics.LinearPhysics(
+                A=_B,
+                A_adjoint=_B_adjoint,
+                img_size=(1, self.n, self.n),
+            )
+            self.physics = dinv.physics.PhaseRetrieval(self.linear_physics)
+        except Exception as exc:  # pragma: no cover
+            warnings.warn(
+                f"DeepInverse could not be initialized ({exc}). Falling back to legacy sensing ops.",
+                RuntimeWarning,
+            )
+
+    def _reshape_signal(self, x: torch.Tensor) -> torch.Tensor:
+        return x.reshape(x.shape[0], 1, self.n, self.n).to(device=self.device, dtype=self.cdtype)
+
+    def field(self, x: torch.Tensor) -> torch.Tensor:
+        x_img = self._reshape_signal(x)
+        if self.linear_physics is not None:
+            return self.linear_physics.A(x_img)
+        return self.scale * fft2c(x_img * self.phase)
+
+    def field_adjoint(self, z: torch.Tensor) -> torch.Tensor:
+        bsz = z.shape[0]
+        if self.linear_physics is not None:
+            x_adj = self.linear_physics.A_adjoint(z.to(self.cdtype))
+            return x_adj.reshape(bsz, -1)
+        tmp = ifft2c(z.to(self.cdtype))
+        return (self.scale * (self.phase_conj * tmp).sum(dim=1)).reshape(bsz, -1)
+
+    def intensity_vjp(self, x: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
+        x_img = self._reshape_signal(x)
+        if self.physics is not None:
+            grad = self.physics.A_vjp(x_img, v.to(device=self.device, dtype=self.dtype))
+            return grad.reshape(x.shape[0], -1)
+        return 2.0 * self.field_adjoint(self.field(x) * v.to(self.cdtype))
+
+    def spectral_init(self, y1: torch.Tensor, n_iter: int) -> Optional[torch.Tensor]:
+        if self.physics is None:
+            return None
+        x0 = self.physics.A_dagger(y1.to(device=self.device, dtype=self.dtype), n_iter=n_iter)
+        return x0.reshape(y1.shape[0], -1).to(device=self.device, dtype=self.cdtype)
 
     def forward_field(self, x: torch.Tensor) -> torch.Tensor:
-        bsz = x.shape[0]
-        x_img = x.reshape(bsz, 1, self.n, self.n).to(device=self.device, dtype=self.cdtype)
-        return fft2c(x_img * self.phase)
+        return self.field(x)
 
     def measure(self, x: torch.Tensor, snr_db: float | None = None) -> torch.Tensor:
-        u1 = self.forward_field(x)
-        y1 = (u1.abs() ** 2).to(self.dtype)
+        x_img = self._reshape_signal(x)
+        if self.physics is not None:
+            y1 = self.physics.A(x_img).to(self.dtype)
+        else:
+            y1 = self.field(x).abs().square().to(self.dtype)
         return add_awgn_from_snr(y1, snr_db)
 
     def backproject(self, z: torch.Tensor) -> torch.Tensor:
-        bsz = z.shape[0]
-        tmp = ifft2c(z.to(self.cdtype))
-        return (self.phase_conj * tmp).mean(dim=1).reshape(bsz, -1)
+        return self.field_adjoint(z)
 
     def observation(self, x: torch.Tensor, y1: torch.Tensor, eps: float = 1e-8) -> Dict[str, torch.Tensor]:
-        u = self.forward_field(x)
+        u = self.field(x)
         abs_u = u.abs()
         residual_int = (abs_u ** 2) - y1
         sqrt_y = torch.sqrt(y1.clamp_min(0.0) + eps)
         residual_amp = abs_u - sqrt_y
+        direction = u / (abs_u + eps)
         return {
+            "x": x,
             "u": u,
             "abs_u": abs_u,
             "residual_int": residual_int,
             "residual_amp": residual_amp,
             "sqrt_y": sqrt_y,
+            "direction": direction,
         }
 
 
@@ -125,8 +186,7 @@ def wf_gradient(
     generator: torch.Generator | None,
 ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
     del cfg, generator
-    z = obs["residual_int"].to(sensing.cdtype) * obs["u"]
-    grad = sensing.backproject(z)
+    grad = 0.5 * sensing.intensity_vjp(obs["x"], obs["residual_int"])
     return grad, state
 
 
@@ -141,8 +201,7 @@ def twf_gradient(
     abs_r = obs["residual_int"].abs()
     tau = _batch_mean_threshold(abs_r, cfg["twf_alpha"])
     mask = (abs_r <= tau).to(obs["residual_int"].dtype)
-    z = (mask * obs["residual_int"]).to(sensing.cdtype) * obs["u"]
-    grad = sensing.backproject(z)
+    grad = 0.5 * sensing.intensity_vjp(obs["x"], mask * obs["residual_int"])
     return grad, state
 
 
@@ -157,8 +216,7 @@ def median_twf_gradient(
     abs_r = obs["residual_int"].abs()
     tau = _batch_median_threshold(abs_r, cfg["median_twf_alpha"])
     mask = (abs_r <= tau).to(obs["residual_int"].dtype)
-    z = (mask * obs["residual_int"]).to(sensing.cdtype) * obs["u"]
-    grad = sensing.backproject(z)
+    grad = 0.5 * sensing.intensity_vjp(obs["x"], mask * obs["residual_int"])
     return grad, state
 
 
@@ -172,9 +230,8 @@ def taf_gradient(
     del generator
     abs_u = obs["abs_u"]
     mask = (abs_u >= cfg["taf_alpha"] * obs["sqrt_y"]).to(abs_u.dtype)
-    direction = obs["u"] / (abs_u + cfg["eps"])
-    z = (mask * obs["residual_amp"]).to(sensing.cdtype) * direction
-    grad = sensing.backproject(z)
+    q = (mask * obs["residual_amp"]).to(sensing.cdtype) * obs["direction"]
+    grad = sensing.field_adjoint(q)
     return grad, state
 
 
@@ -189,9 +246,8 @@ def raf_gradient(
     abs_u = obs["abs_u"]
     mask = (abs_u >= cfg["taf_alpha"] * obs["sqrt_y"]).to(abs_u.dtype)
     weights = abs_u / (abs_u + cfg["raf_beta"])
-    direction = obs["u"] / (abs_u + cfg["eps"])
-    z = (mask * weights * obs["residual_amp"]).to(sensing.cdtype) * direction
-    grad = sensing.backproject(z)
+    q = (mask * weights * obs["residual_amp"]).to(sensing.cdtype) * obs["direction"]
+    grad = sensing.field_adjoint(q)
     return grad, state
 
 
@@ -206,8 +262,7 @@ def rwf_gradient(
     r = obs["residual_int"]
     smooth_sign = r / torch.sqrt(r * r + cfg["rwf_eps"] ** 2)
     rho_prime = r + 0.5 * cfg["rwf_eps"] * smooth_sign
-    z = rho_prime.to(sensing.cdtype) * obs["u"]
-    grad = sensing.backproject(z)
+    grad = 0.5 * sensing.intensity_vjp(obs["x"], rho_prime)
     return grad, state
 
 
@@ -229,8 +284,7 @@ def itwf_gradient(
         rand = torch.rand(abs_r.shape, device=abs_r.device, dtype=abs_r.dtype, generator=generator)
     stoch = (rand < keep_prob).to(abs_r.dtype) / max(keep_prob, 1e-8)
 
-    z = (trunc * stoch * obs["residual_int"]).to(sensing.cdtype) * obs["u"]
-    grad = sensing.backproject(z)
+    grad = 0.5 * sensing.intensity_vjp(obs["x"], trunc * stoch * obs["residual_int"])
     return grad, state
 
 
@@ -244,8 +298,7 @@ def prime_gradient(
     del generator
     abs_u = obs["abs_u"]
     weights = abs_u / (abs_u + cfg["prime_beta"])
-    z = (weights * obs["residual_int"]).to(sensing.cdtype) * obs["u"]
-    grad = sensing.backproject(z)
+    grad = 0.5 * sensing.intensity_vjp(obs["x"], weights * obs["residual_int"])
 
     h_scalar = (weights * (abs_u ** 2)).mean(dim=(1, 2, 3), keepdim=True).reshape(-1, 1)
     h_scalar = h_scalar.clamp_min(cfg["prime_eps"])
@@ -317,6 +370,32 @@ def _random_unit_complex(
     return torch.exp(1j * phase.to(cdtype))
 
 
+def _project_unit_modulus(x: torch.Tensor, eps: float = 1e-12) -> torch.Tensor:
+    return x / (x.abs() + eps)
+
+
+def _euclidean_update(x: torch.Tensor, grad: torch.Tensor, lr: float, eps: float) -> torch.Tensor:
+    del eps
+    return x - lr * grad
+
+
+def _unit_modulus_projected_update(x: torch.Tensor, grad: torch.Tensor, lr: float, eps: float) -> torch.Tensor:
+    return _project_unit_modulus(x - lr * grad, eps=eps)
+
+
+def _phase_tangent_update(x: torch.Tensor, grad: torch.Tensor, lr: float, eps: float) -> torch.Tensor:
+    del eps
+    phase = wrap_to_pi(torch.angle(x) - lr * (grad * x.conj()).imag)
+    return torch.exp(1j * phase.to(x.real.dtype))
+
+
+UPDATE_RULES: Dict[str, Callable[[torch.Tensor, torch.Tensor, float, float], torch.Tensor]] = {
+    "euclidean": _euclidean_update,
+    "unit_modulus_projected": _unit_modulus_projected_update,
+    "phase_tangent": _phase_tangent_update,
+}
+
+
 def _normalize_batch_vectors(x: torch.Tensor, eps: float = 1e-12) -> torch.Tensor:
     return x / (torch.linalg.norm(x, dim=1, keepdim=True) + eps)
 
@@ -386,6 +465,10 @@ def init_standard_spectral(
     cfg: Dict[str, float],
     seed: int,
 ) -> Optional[torch.Tensor]:
+    x0 = sensing.spectral_init(y1, n_iter=int(cfg["init_power_iters"]))
+    if x0 is not None:
+        del seed
+        return x0
     return _spectral_power_init(
         y1=y1,
         sensing=sensing,
@@ -600,11 +683,13 @@ def reconstruct_with_history(
     iters: int,
     lr: float,
     seed: int,
+    update_rule: str,
     x0: torch.Tensor | None = None,
     x_true: torch.Tensor | None = None,
     show_progress: bool = False,
 ) -> Tuple[torch.Tensor, Dict[str, List[float]]]:
     method_fn = RECON_METHODS[method_name]
+    update_fn = UPDATE_RULES[update_rule]
     bsz, _, n, _ = y1.shape
     n2 = n * n
     dtype = y1.dtype
@@ -612,11 +697,11 @@ def reconstruct_with_history(
     device = y1.device
 
     if x0 is None:
-        phi = torch.zeros(bsz, n2, dtype=dtype, device=device)
-        x = torch.exp(1j * phi.to(cdtype))
+        x = torch.ones((bsz, n2), dtype=cdtype, device=device)
     else:
-        x = (x0 / (x0.abs() + 1e-12)).to(device=device, dtype=cdtype).reshape(bsz, n2)
-        phi = torch.angle(x).to(dtype=dtype)
+        x = x0.to(device=device, dtype=cdtype).reshape(bsz, n2)
+        if update_rule != "euclidean":
+            x = _project_unit_modulus(x, eps=method_cfg["eps"])
 
     x_true_flat = None if x_true is None else x_true.reshape(bsz, n2).to(device=device, dtype=cdtype)
     rng = _make_generator(seed, device)
@@ -635,9 +720,7 @@ def reconstruct_with_history(
 
     for step in step_iter:
         grad, state = method_fn(obs, sensing, state, method_cfg, rng)
-        phase_grad = (grad * x.conj()).imag
-        phi = wrap_to_pi(phi - lr * phase_grad)
-        x = torch.exp(1j * phi.to(cdtype))
+        x = update_fn(x, grad, lr, method_cfg["eps"]).to(dtype=cdtype)
         obs = sensing.observation(x, y1, eps=method_cfg["eps"])
 
         history["iter"].append(float(step))
@@ -658,9 +741,11 @@ def reconstruct_phase_only(
     iters: int,
     lr: float,
     seed: int,
+    update_rule: str,
     x0: torch.Tensor | None = None,
 ) -> torch.Tensor:
     method_fn = RECON_METHODS[method_name]
+    update_fn = UPDATE_RULES[update_rule]
     bsz, _, n, _ = y1.shape
     n2 = n * n
     dtype = y1.dtype
@@ -668,11 +753,11 @@ def reconstruct_phase_only(
     device = y1.device
 
     if x0 is None:
-        phi = torch.zeros(bsz, n2, dtype=dtype, device=device)
-        x = torch.exp(1j * phi.to(cdtype))
+        x = torch.ones((bsz, n2), dtype=cdtype, device=device)
     else:
-        x = (x0 / (x0.abs() + 1e-12)).to(device=device, dtype=cdtype).reshape(bsz, n2)
-        phi = torch.angle(x).to(dtype=dtype)
+        x = x0.to(device=device, dtype=cdtype).reshape(bsz, n2)
+        if update_rule != "euclidean":
+            x = _project_unit_modulus(x, eps=method_cfg["eps"])
 
     rng = _make_generator(seed, device)
     state: Dict[str, torch.Tensor] = {}
@@ -680,9 +765,7 @@ def reconstruct_phase_only(
 
     for _ in range(iters):
         grad, state = method_fn(obs, sensing, state, method_cfg, rng)
-        phase_grad = (grad * x.conj()).imag
-        phi = wrap_to_pi(phi - lr * phase_grad)
-        x = torch.exp(1j * phi.to(cdtype))
+        x = update_fn(x, grad, lr, method_cfg["eps"]).to(dtype=cdtype)
         obs = sensing.observation(x, y1, eps=method_cfg["eps"])
 
     return x
@@ -776,6 +859,7 @@ def _write_report(
         f"- Image size: `{args.n}x{args.n}`",
         f"- y1 snapshots: `{args.snap_y1}`",
         f"- Coded aperture design: `{args.coded_aperture_design}`",
+        f"- Update rule: `{args.update_rule}`",
         (
             f"- Fisher steps: `{args.fisher_steps}`"
             if args.coded_aperture_design == "fisher"
@@ -879,6 +963,7 @@ def evaluate_single_method(
             iters=args.recon_iters,
             lr=args.recon_lr,
             seed=args.seed + 1000 + batch_idx,
+            update_rule=args.update_rule,
         )
         psnr_batch = global_phase_psnr(xh, xb.reshape(bsz, args.n * args.n), reduce="mean")
         total_psnr += float(psnr_batch) * bsz
@@ -918,6 +1003,7 @@ def run_comparison(
             iters=args.recon_iters,
             lr=args.recon_lr,
             seed=args.seed + idx,
+            update_rule=args.update_rule,
             x0=x0,
             x_true=x_curve.reshape(curve_count, args.n * args.n),
             show_progress=False,
@@ -1006,6 +1092,7 @@ def _write_init_report(
         f"- Image size: `{args.n}x{args.n}`",
         f"- Fixed reconstruction method (selected from no-init benchmark): `{METHOD_PRETTY_NAMES[fixed_method_name]}`",
         f"- Coded aperture design: `{args.coded_aperture_design}`",
+        f"- Update rule: `{args.update_rule}`",
         f"- Reconstruction iterations: `{args.recon_iters}`",
         f"- Curve samples: `{args.curve_samples}`",
         "",
@@ -1083,6 +1170,7 @@ def run_initialization_comparison(
             iters=args.recon_iters,
             lr=args.recon_lr,
             seed=args.seed + 31000 + idx,
+            update_rule=args.update_rule,
             x0=x0,
             x_true=x_curve.reshape(curve_count, args.n * args.n),
             show_progress=False,
@@ -1128,23 +1216,26 @@ def build_argparser():
     parser = argparse.ArgumentParser(description="Y1-only phase retrieval with multiple reconstruction methods.")
     parser.add_argument("--dataset", type=str, default="STL10", choices=["STL10"])
     parser.add_argument("--n", type=int, default=96, help="Image side length. STL10 default is 96.")
-    parser.add_argument("--snap-y1", type=int, default=3, help="Number of y1 phase masks.")
+    parser.add_argument("--snap-y1", type=int, default=6, help="Number of y1 phase masks.")
     parser.add_argument("--coded-aperture-design", type=str, default="random_gaussian", choices=["fisher", "random_dct", "random_gaussian"], help="Design for y1 coded apertures.",)
+    parser.add_argument("--use-fisher-design", action=argparse.BooleanOptionalAction, default=False,
+        help="Enable Fisher mask optimization when --coded-aperture-design=fisher.",)
     parser.add_argument("--kx", type=int, default=8, help="DCT subspace size in x for mask design.")
     parser.add_argument("--ky", type=int, default=8, help="DCT subspace size in y for mask design.")
     parser.add_argument("--fisher-steps", type=int, default=120, help="Fisher update steps for y1 mask design.")
     parser.add_argument("--fisher-lr", type=float, default=0.05, help="Fisher update learning rate.")
     parser.add_argument("--fisher-smooth", type=float, default=0.8, help="Gaussian smoothing in Fisher updates.")
 
-    parser.add_argument("--recon-iters", type=int, default=1000, help="Reconstruction iterations for each method.")
+    parser.add_argument("--recon-iters", type=int, default=200, help="Reconstruction iterations for each method.")
     parser.add_argument("--recon-lr", type=float, default=0.0005, help="Reconstruction step size.")
     parser.add_argument("--recon-method", type=str, default="wf", choices=sorted(RECON_METHODS.keys()))
+    parser.add_argument("--update-rule", type=str, default="unit_modulus_projected", choices=sorted(UPDATE_RULES.keys()))
 
     parser.add_argument("--methods", nargs="+", default=_default_method_list(), choices=sorted(RECON_METHODS.keys()))
-    parser.add_argument("--curve-samples", type=int, default=64, help="Number of test samples used for curves.")
+    parser.add_argument("--curve-samples", type=int, default=512, help="Number of test samples used for curves.")
     parser.add_argument("--run-comparison", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--run-init-comparison", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument("--run-full-test", action=argparse.BooleanOptionalAction, default=False)
+    parser.add_argument("--run-full-test", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--init-methods", nargs="+", default=_default_init_list(), choices=sorted(INIT_METHODS.keys()),
         help="Initialization methods to test with the fixed best no-init reconstruction method.",
     )
@@ -1194,6 +1285,7 @@ def main(args):
 
     print(f"Dataset: {args.dataset} | n={args.n} | y1 snapshots={args.snap_y1}")
     print(f"Coded aperture design: {args.coded_aperture_design}")
+    print(f"Update rule: {args.update_rule}")
     print(f"Device: {device}")
     _, _, _, _, _, _, testloader, trainloader, _ = get_dataset(
         args.dataset,
@@ -1213,16 +1305,20 @@ def main(args):
     if args.coded_aperture_design == "fisher":
         basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
         c1_init = gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
-        train_x = collect_phase_only_from_loader(trainloader, args.n_train, "cpu", cdtype)
-        print("Designing y1 masks with Fisher surrogate...")
-        c1 = fisher_update_c1_dataset(
-            c1_init,
-            train_x,
-            steps=args.fisher_steps,
-            lr=args.fisher_lr,
-            sigma=args.fisher_smooth,
-            batch_size=args.batch_size,
-        )
+        if args.use_fisher_design:
+            train_x = collect_phase_only_from_loader(trainloader, args.n_train, "cpu", cdtype)
+            print("Designing y1 masks with Fisher surrogate...")
+            c1 = fisher_update_c1_dataset(
+                c1_init,
+                train_x,
+                steps=args.fisher_steps,
+                lr=args.fisher_lr,
+                sigma=args.fisher_smooth,
+                batch_size=args.batch_size,
+            )
+        else:
+            c1 = c1_init
+            print("Fisher design disabled; using initial random DCT masks (no Fisher update).")
     elif args.coded_aperture_design == "random_dct":
         basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
         c1 = gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
