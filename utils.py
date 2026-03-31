@@ -7,9 +7,20 @@ from torchvision import datasets, transforms
 from tqdm.auto import tqdm
 
 
-def to_complex(img: torch.Tensor) -> torch.Tensor:
-    """Map real image in [0,1] to unit-modulus complex (phase-only)."""
-    return torch.exp(1j * img)
+def to_complex(img: torch.Tensor, phase_mode: str = "signed_pi") -> torch.Tensor:
+    """Map a real image in [0, 1] to a unit-modulus complex phase image."""
+    if phase_mode == "signed_pi":
+        phase = (2.0 * torch.pi * img) - torch.pi
+    elif phase_mode == "zero_to_2pi":
+        phase = 2.0 * torch.pi * img
+    elif phase_mode == "unit_interval":
+        phase = img
+    else:
+        raise ValueError(
+            f"Unknown phase_mode: {phase_mode}. "
+            "Expected one of {'signed_pi', 'zero_to_2pi', 'unit_interval'}."
+        )
+    return torch.exp(1j * phase)
 
 
 def get_dataset(
@@ -20,6 +31,7 @@ def get_dataset(
     validation_size: float,
     complexify: bool = False,
     force_gray: bool = False,
+    phase_mode: str = "signed_pi",
 ):
     assert len(im_size) == 2, "im_size must be a tuple (H, W)"
 
@@ -41,7 +53,9 @@ def get_dataset(
         channels = 1
     transform_list.extend([transforms.Resize(im_size), transforms.ToTensor()])
     if complexify:
-        transform_list.append(to_complex)
+        transform_list.append(
+            transforms.Lambda(lambda img: to_complex(img, phase_mode=phase_mode))
+        )
     transform = transforms.Compose(transform_list)
 
     if dataset == "STL10":

@@ -1658,6 +1658,7 @@ def build_argparser():
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--n-train", type=int, default=20000, help="Training samples used for Fisher masks.")
     parser.add_argument("--n-test", type=int, default=5000, help="Test samples loaded from STL10.")
+    parser.add_argument("--phase-mode", type=str, default="signed_pi", choices=["signed_pi", "zero_to_2pi", "unit_interval"], help="Phase encoding applied when complexifying dataset images.")
     parser.add_argument("--tune-samples", type=int, default=512, help="Validation samples used for hyperparameter tuning.")
     parser.add_argument("--tune-max-iters", type=int, default=200, help="Maximum iterations evaluated per tuning trial.")
     parser.add_argument("--tune-lr-grid", nargs="+", type=float, default=[1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2],
@@ -1705,6 +1706,7 @@ def main(args):
     print(f"Coded aperture design: {args.coded_aperture_design}")
     print(f"Update rule: {args.update_rule}")
     print(f"Device: {device}")
+    print(f"Phase encoding: {args.phase_mode}")
     _, _, _, _, _, _, testloader, trainloader, valloader = get_dataset(
         args.dataset,
         args.data_dir,
@@ -1713,6 +1715,7 @@ def main(args):
         validation_size=0.1,
         complexify=True,
         force_gray=True,
+        phase_mode=args.phase_mode,
     )
 
     test_x = collect_phase_only_from_loader(testloader, args.n_test, "cpu", cdtype)
