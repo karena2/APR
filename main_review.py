@@ -316,7 +316,17 @@ def _taf_warm_init(
             RuntimeWarning,
         )
         x = _spectral_power_init(y, physics, init_power_iters, seed, cfg["eps"])
+    return _taf_refine_init(x, y, physics, seed, cfg, init_power_iters)
 
+
+def _taf_refine_init(
+    x: torch.Tensor,
+    y: torch.Tensor,
+    physics: ReviewCodedDiffractionPhysics,
+    seed: int,
+    cfg: Dict[str, float],
+    init_power_iters: int,
+) -> torch.Tensor:
     update_fn = UPDATES["unit_modulus_projected"]
     rng = _make_generator(seed, y.device)
     state: Dict[str, torch.Tensor] = {}
@@ -327,6 +337,18 @@ def _taf_warm_init(
         x = update_fn(x, grad, 1.0, cfg)
         obs = physics.observe(x, y, cfg["eps"])
     return x
+
+
+def _taf_ones_warm_init(
+    y: torch.Tensor,
+    physics: ReviewCodedDiffractionPhysics,
+    seed: int,
+    cfg: Dict[str, float],
+    init_power_iters: int,
+) -> torch.Tensor:
+    bsz, _, n, _ = y.shape
+    x = torch.ones((bsz, n * n), dtype=physics.cdtype, device=y.device)
+    return _taf_refine_init(x, y, physics, seed=seed, cfg=cfg, init_power_iters=init_power_iters)
 
 
 def _x_scale(obs: Observation, eps: float) -> torch.Tensor:
@@ -349,7 +371,7 @@ METHOD_EXTRA_LR_GRID: Dict[str, List[float]] = {
 }
 
 
-METHOD_DEFAULT_RUN_CFG_OVERRIDES: Dict[str, Dict[str, object]] = {
+METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
     "taf": {
         "iters": 200,
         "lr": 1.0,
@@ -431,6 +453,87 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES: Dict[str, Dict[str, object]] = {
         "init_name": "taf_warm",
         "project_init": False,
         "init_power_iters": 30,
+        "method_cfg": {
+            "taf_alpha": 0.35,
+            "prime_beta": 0.3,
+        },
+    },
+}
+
+
+METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
+    **METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF,
+    "raf": {
+        "iters": 80,
+        "lr": 1.0,
+        "update_rule": "unit_modulus_projected",
+        "init_name": "taf_warm",
+        "project_init": True,
+        "init_power_iters": 30,
+        "method_cfg": {
+            "raf_beta": 1.0,
+        },
+    },
+    "rwf": {
+        "iters": 0,
+        "lr": 0.0,
+        "update_rule": "euclidean",
+        "init_name": "taf_ones_warm",
+        "project_init": False,
+        "init_power_iters": 200,
+        "method_cfg": {
+            "rwf_eps": 0.01,
+        },
+    },
+    "twf": {
+        "iters": 0,
+        "lr": 0.0,
+        "update_rule": "phase_tangent",
+        "init_name": "taf_ones_warm",
+        "project_init": True,
+        "init_power_iters": 200,
+    },
+    "median-twf": {
+        "iters": 0,
+        "lr": 0.0,
+        "update_rule": "unit_modulus_projected",
+        "init_name": "taf_ones_warm",
+        "project_init": True,
+        "init_power_iters": 200,
+        "method_cfg": {
+            "median_twf_alpha": 4.0,
+        },
+    },
+    "itwf": {
+        "iters": 0,
+        "lr": 0.0,
+        "update_rule": "unit_modulus_projected",
+        "init_name": "taf_ones_warm",
+        "project_init": True,
+        "init_power_iters": 200,
+        "method_cfg": {
+            "itwf_alpha": 8.0,
+            "itwf_keep_prob": 0.5,
+        },
+    },
+    "wf": {
+        "iters": 0,
+        "lr": 0.0,
+        "update_rule": "euclidean",
+        "init_name": "taf_ones_warm",
+        "project_init": False,
+        "init_power_iters": 200,
+        "method_cfg": {
+            "taf_alpha": 0.35,
+        },
+    },
+    "prime": {
+        "iters": 0,
+        "lr": 0.0,
+        "update_rule": "euclidean",
+        "init_name": "taf_ones_warm",
+        "project_init": False,
+        "init_power_iters": 200,
         "method_cfg": {
             "taf_alpha": 0.35,
             "prime_beta": 0.3,
@@ -615,6 +718,9 @@ def _build_initial_guess(
     if init_name == "taf_warm":
         x0 = _taf_warm_init(y, physics, seed, cfg, init_power_iters)
         return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
+    if init_name == "taf_ones_warm":
+        x0 = _taf_ones_warm_init(y, physics, seed, cfg, init_power_iters)
+        return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
     if init_name == "random_unit":
         return _random_unit_complex(bsz, n * n, dtype, cdtype, y.device, _make_generator(seed, y.device))
     if init_name == "ones":
@@ -691,8 +797,12 @@ def _merge_method_cfg(base_cfg: Dict[str, float], override_cfg: Optional[Dict[st
     return cfg
 
 
+def _default_run_cfg_overrides_for_snr(snr_db: float) -> Dict[str, Dict[str, object]]:
+    return METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF if math.isinf(float(snr_db)) else METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY
+
+
 def _default_run_cfg(method_name: str, args: argparse.Namespace, base_cfg: Dict[str, float]) -> MethodRunConfig:
-    method_override = METHOD_DEFAULT_RUN_CFG_OVERRIDES.get(method_name, {})
+    method_override = _default_run_cfg_overrides_for_snr(args.snr_db).get(method_name, {})
     method_cfg = _merge_method_cfg(base_cfg, method_override.get("method_cfg"))
     return MethodRunConfig(
         iters=int(method_override.get("iters", args.recon_iters)),
@@ -1501,7 +1611,7 @@ def build_argparser() -> argparse.ArgumentParser:
         "--x-init",
         type=str,
         default="spectral",
-        choices=["ones", "random_unit", "spectral", "alternating_projection", "taf_warm"],
+        choices=["ones", "random_unit", "spectral", "alternating_projection", "taf_warm", "taf_ones_warm"],
     )
     parser.add_argument("--project-init", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--recon-iters", type=int, default=200)
@@ -1516,7 +1626,7 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--run-comparison", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--run-full-test", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--method-overrides-json", type=str, default=None)
-    parser.add_argument("--snr-db", type=float, default=float("inf"), help="Intensity-domain SNR in dB; use finite values to enable noisy measurements.")
+    parser.add_argument("--snr-db", type=float, default=30.0, help="Intensity-domain SNR in dB; use finite values to enable noisy measurements.")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--batch-size", type=int, default=32)
