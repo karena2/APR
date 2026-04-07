@@ -2,1990 +2,811 @@
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{amsmath, amssymb, mathtools}
-\usepackage{array}
 \usepackage{booktabs}
-\usepackage{enumitem}
+\usepackage{array}
+\usepackage{longtable}
 \usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
 
 \geometry{margin=1in}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  pdftitle={Tutorial PR},
+  pdfauthor={Codex}
+}
 
-\newcommand{\R}{\mathbb{R}}
+\title{Tutorial Intuitivo de Phase Retrieval}
+\author{Borrador pedagogico}
+\date{2026-04-07}
+
 \newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
 \newcommand{\vct}[1]{\mathbf{#1}}
 \newcommand{\mcl}[1]{\mathcal{#1}}
-\newcommand{\abs}[1]{\left|#1\right|}
-\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
-\newcommand{\inner}[2]{\left\langle #1, #2 \right\rangle}
-\newcommand{\diag}{\operatorname{Diag}}
-\newcommand{\tr}{\operatorname{tr}}
-
-\title{Phase Retrieval Tutorial:\\Foundations, Formulations, and Algorithms}
-\author{Working Draft}
-\date{April 7, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-This tutorial presents a structured introduction to the \emph{phase retrieval}
-problem from a mathematical and algorithmic perspective. Its goal is to explain
-how phaseless measurement models lead to optimization formulations over amplitudes
-and intensities, and how these formulations in turn give rise to classical
-algorithmic families such as Wirtinger Flow, Truncated Wirtinger Flow, Truncated
-Amplitude Flow, Reweighted Amplitude Flow, Reshaped Wirtinger Flow, incremental
-variants, and majorization-minimization methods such as PRIME. The tutorial
-emphasizes the mathematical intuition of the problem, the geometry of its
-ambiguities, the role of spectral initialization, and the common structure of
-iterative updates. The intended audience is graduate students and researchers
-who want to understand phase retrieval with a balance of formal rigor, intuition,
-and an operational reading of the algorithms.
+Este documento es un borrador para un tutorial de \emph{phase retrieval}
+explicado en orden pedagogico, desde el caso mas simple hasta los algoritmos del
+repositorio. La idea es avanzar con ecuaciones pequenas, visibles y progresivas:
+primero una sola medicion, luego muchas mediciones, despues la funcion objetivo y,
+al final, las reglas de actualizacion de cada metodo.
 \end{abstract}
 
-\section*{Contents}
+\section*{Orden pedagogico propuesto}
 
-\begin{enumerate}[label=\arabic*., leftmargin=2.5em, itemsep=0.35em]
-\item Introduction
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Motivation
-\item What is observed and what is not observed
-\item Global phase ambiguity
-\item Scope of the tutorial
-\end{enumerate}
-\item Notation and Preliminaries
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Scalars, vectors, matrices, and operators
-\item Conjugation, adjoints, and norms
-\item Real and complex models
-\item Equivalence classes under global phase
-\end{enumerate}
-\item Measurement Model
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Real scalar case
-\item Complex scalar case
-\item Vector-valued linear model
-\item Matrix form
-\item Structured operators and coded diffraction
-\end{enumerate}
-\item Problem Formulation
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Recovery from amplitudes
-\item Recovery from intensities
-\item Feasibility and optimization formulations
-\item Nonconvexity and problem geometry
-\end{enumerate}
-\item Objective Functions and Residuals
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Amplitude residual
-\item Intensity residual
-\item Quadratic loss on amplitudes
-\item Quadratic loss on intensities
-\item Relations between both formulations
-\end{enumerate}
-\item Spectral Initialization
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Motivation
-\item Spectral matrix
-\item Power method
-\item Truncated initializations
-\item Weighted initializations
-\end{enumerate}
-\item Intensity-Based Methods
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Wirtinger Flow (WF)
-\item Truncated Wirtinger Flow (TWF)
-\item Median Truncated Wirtinger Flow
-\item Incremental Truncated Wirtinger Flow (ITWF)
-\end{enumerate}
-\item Amplitude-Based Methods
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Truncated Amplitude Flow (TAF)
-\item Reweighted Amplitude Flow (RAF)
-\item Reshaped Wirtinger Flow (RWF)
-\item Conceptual comparison of TAF, RAF, and RWF
-\end{enumerate}
-\item Lifted Methods and Majorization-Minimization
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Lifted reformulation
-\item Rank-one matrix variable
-\item Surrogates and majorization
-\item PRIME
-\end{enumerate}
-\item Common Structure of the Algorithms
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Prediction in measurement space
-\item Construction of the effective residual
-\item Backprojection through the adjoint
-\item Step-size choice and stopping criterion
-\end{enumerate}
-\item Practical Considerations
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Sensitivity to initialization
-\item Role of truncation
-\item Computational cost
-\item Numerical stability
-\end{enumerate}
-\item Summary and Outlook
-\begin{enumerate}[label=\arabic{enumi}.\arabic*., leftmargin=3.5em, itemsep=0.2em]
-\item Conceptual map of the tutorial
-\item What the methods share and how they differ
-\item Directions for further study
-\end{enumerate}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Empezar con una sola cantidad escondida.
+  \item Mostrar que medimos modulo o intensidad, no fase.
+  \item Pasar de una ecuacion a muchas ecuaciones.
+  \item Escribir el problema inverso completo.
+  \item Definir una funcion de error.
+  \item Introducir la idea de corregir una adivinanza.
+  \item Presentar primero los metodos mas directos.
+  \item Dejar truncamientos, pesos y version incremental para despues.
+  \item Cerrar con la vision levantada de PRIME.
 \end{enumerate}
 
-\clearpage
+\section{Notacion inicial}
 
-\section{Introduction}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.24\linewidth}>{\raggedright\arraybackslash}p{0.15\linewidth}>{\raggedright\arraybackslash}p{0.53\linewidth}}
+\toprule
+Simbolo & Tipo & Significado \\
+\midrule
+\endfirsthead
+\toprule
+Simbolo & Tipo & Significado \\
+\midrule
+\endhead
+\endfoot
+\bottomrule
+\endlastfoot
+\(\R, \C\) & Conjuntos & Numeros reales y complejos. \\
+\(m, n, k\) & Enteros & Numero de mediciones, dimension de la senal y tamano de submuestra. \\
+\(i, t, s\) & Indices & Indice de medicion, indice de iteracion e indice de iteracion interna en potencia. \\
+\(^{\,t}, ^{\,t+1}, ^{\,0}\) & Superindices & Iteracion actual, iteracion siguiente e inicializacion. \\
+\(s_{\max}\) & Entero & Numero total de pasos del metodo de potencia en la inicializacion. \\
+\(x, y\) & Escalares & Cantidades reales en ejemplos simples. \\
+\(u_i, b_i, y_i\) & Escalares & Campo, amplitud e intensidad de la medicion \(i\). \\
+\(\mu\) & Escalar & Paso de actualizacion. \\
+\(\varepsilon\) & Escalar & Constante pequena para evitar division por cero. \\
+\(\beta, \gamma\) & Escalares & Parametros de reponderacion o truncamiento en algoritmos de amplitud. \\
+\(\alpha_z^{\mathrm{lb}}, \alpha_z^{\mathrm{ub}}, \alpha_h, \alpha_y\) & Escalares & Parametros de truncamiento en TWF, Median-TWF e ITWF. \\
+\(\theta, \phi\) & Escalares & Fases angulares. \\
+\(\bar{r}, \bar{y}\) & Escalares & Promedios usados para construir umbrales en TWF e ITWF. \\
+\(\widetilde{r}\) & Escalar & Mediana de residuos en Median-TWF. \\
+\(L\) & Escalar & Constante mayorante usada en PRIME. \\
+\(\lambda_t\) & Escalar & Mayor autovalor de la matriz surrogate en PRIME. \\
+\(r_i^{\,t}\) & Escalar & Residuo de intensidad de la medicion \(i\) en la iteracion \(t\). \\
+\(\rho_i, w_i\) & Escalares & Peso intermedio y peso final en RAF. \\
+\(w\) & Vector o peso generico & Pesos usados en inicializacion espectral. \\
+\(\vct{x}\) & Vector & Senal desconocida que queremos recuperar. \\
+\(\widehat{\vct{x}}\) & Vector & Estimacion o adivinanza actual de la senal. \\
+\(\vct{z}^{\,s}\) & Vector & Iterado interno del metodo de potencia para aproximar el autovector principal. \\
+\(\vct{a}_i\) & Vector & Fila \(i\)-esima del sistema de medicion, escrita como vector columna. \\
+\(\vct{u}, \widehat{\vct{u}}\) & Vectores & Campos predicho y estimado. \\
+\(\vct{u}_{\mathcal{S}_t}\) & Vector & Campo calculado solo en una submuestra de mediciones. \\
+\(\vct{b}, \vct{y}\) & Vectores & Amplitudes e intensidades observadas. \\
+\(\vct{r}_{\mathrm{amp}}, \vct{r}_{\mathrm{int}}\) & Vectores & Residuos en amplitudes e intensidades. \\
+\(\vct{q}\) & Vector & Cantidad intermedia que luego se proyecta con el adjunto. \\
+\(\vct{g}, \vct{g}_t\) & Vectores & Direccion de correccion o gradiente. \\
+\(d_i\) & Escalar complejo & Direccion de fase local normalizada en metodos de amplitud. \\
+\(\vct{v}_{\max}\) & Vector & Autovector principal de una matriz hermitiana. \\
+\(\vct{v}_t\) & Vector & Autovector principal elegido en PRIME en la iteracion \(t\). \\
+\(\vct{A}\) & Matriz & Matriz de medicion con \(m\) filas y \(n\) columnas. \\
+\(\vct{A}_{\mathcal{S}_t}\) & Matriz & Submatriz formada con las filas muestreadas en la iteracion \(t\). \\
+\(\vct{X}\) & Matriz & Variable levantada en PRIME, igual a \(\vct{x}\vct{x}^\ast\). \\
+\(\vct{Y}\) & Matriz & Matriz espectral de inicializacion. \\
+\(\vct{M}_t\) & Matriz & Matriz surrogate usada por PRIME en la iteracion \(t\). \\
+\(\mcl{A}\) & Operador & Regla que transforma una senal en mediciones. \\
+\(\mcl{Q}\) & Operador & Regla que transforma intensidades en una matriz cuadratica agregada. \\
+\(\mcl{F}_{\mathrm{amp}}\) & Funcion & Error cuadratico sobre amplitudes. \\
+\(\mcl{F}_{\mathrm{int}}\) & Funcion & Error cuadratico sobre intensidades. \\
+\(\mcl{F}\) & Funcion generica & Funcion objetivo cualquiera que se quiere disminuir. \\
+\(\nabla \mcl{F}\) & Vector/operador diferencial & Gradiente de la funcion objetivo. \\
+\(\mathcal{E}_{1,i}, \mathcal{E}_{2,i}, \mathcal{E}^{\mathrm{med}}_{2,i}, \mathcal{E}_{3,i}\) & Eventos & Reglas que deciden si una medicion participa o no en el update truncado. \\
+\(\mathcal{S}_t\) & Conjunto & Subconjunto de mediciones usado en ITWF. \\
+\(1_{\mathcal{E}}\) & Funcion indicadora & Vale \(1\) si el evento \(\mathcal{E}\) ocurre y \(0\) si no. \\
+\(\operatorname{Diag}(w)\) & Operador matricial & Matriz diagonal con entradas dadas por \(w\). \\
+\(\operatorname{median}(\cdot)\) & Funcion & Mediana de una coleccion de valores. \\
+\(\operatorname{tr}(\cdot)\) & Funcion & Traza de una matriz. \\
+\(\operatorname{rank}(\cdot)\) & Funcion & Rango de una matriz. \\
+\(\lambda_{\max}(\cdot)\) & Funcion & Mayor autovalor. \\
+\(\norm{\cdot}\) & Funcion & Norma euclidiana. \\
+\(\abs{\cdot}\) & Funcion & Modulo complejo o valor absoluto. \\
+\((\cdot)^\ast\) & Operador & Transpuesta conjugada. \\
+\(\overline{(\cdot)}\) & Operador & Conjugado complejo. \\
+\(\propto\) & Relacion & Igualdad salvo una constante de escala. \\
+\(\approx\) & Relacion & Aproximacion. \\
+\(\succeq 0\) & Restriccion matricial & Matriz semidefinida positiva. \\
+\(\vct{u} = \vct{A}\vct{x}\) & Ecuacion & Forma matricial concreta del modelo. \\
+\(\vct{u} = \mcl{A}(\vct{x})\) & Ecuacion & Forma abstracta del mismo modelo. \\
+\(\vct{x} \sim \vct{x}e^{j\phi}\) & Relacion & Ambiguedad de fase global: ambas senales producen las mismas mediciones sin fase. \\
+\end{longtable}
+\normalsize
 
-Phase retrieval is the inverse problem of reconstructing an unknown signal from
-measurements in which the phase of the linear observations is missing. In its
-most common finite-dimensional form, one seeks an unknown vector
+\section{Una cantidad escondida}
+
+% Idea: empezar con un numero y solo mostrar que perder el signo o la fase crea ambiguedad.
 \[
-\vct{x}_\star \in \C^n
+x \in \R
 \]
-from data generated by linear sensing vectors
 \[
-\vct{a}_1, \dots, \vct{a}_m \in \C^n.
+y = x^2
 \]
-If the full complex measurements
 \[
-\inner{\vct{a}_i}{\vct{x}_\star}
+x = \pm \sqrt{y}
 \]
-were available, the problem would be linear. Phase retrieval becomes difficult
-because one only observes magnitudes such as
 \[
-b_i = \abs{\inner{\vct{a}_i}{\vct{x}_\star}}
-\qquad \text{or} \qquad
-y_i = \abs{\inner{\vct{a}_i}{\vct{x}_\star}}^2,
-\qquad i = 1, \dots, m.
+x_1 = 2,
+\qquad
+x_2 = -2
 \]
-Thus the forward model is linear before detection and nonlinear after
-measurement. Many of the algorithms studied in this tutorial can be understood
-as different ways of handling this single structural difficulty.
-
-\subsection{Motivation}
-
-Phase retrieval appears whenever a physical device can measure energy or
-intensity but not the complex field itself. This happens in optics, diffraction
-imaging, X-ray crystallography, coherent imaging, and related sensing problems.
-At the mathematical level, these applications lead to a common pattern:
 \[
-\text{unknown signal}
-\;\longrightarrow\;
-\text{linear field}
-\;\longrightarrow\;
-\text{magnitude or intensity data}.
+x_1^2 = x_2^2 = 4
 \]
-The first arrow is easy to model with linear algebra. The second arrow discards
-phase information, and that loss is exactly what turns an otherwise standard
-inverse problem into a nonconvex one.
-
-There is also an algorithmic reason to study phase retrieval carefully. Many
-classical methods, such as Wirtinger Flow, Truncated Wirtinger Flow, Truncated
-Amplitude Flow, Reweighted Amplitude Flow, Reshaped Wirtinger Flow, and PRIME,
-look superficially similar: all of them iterate, all of them compare predicted
-measurements against observed ones, and all of them backproject a correction
-into the signal domain. Yet they differ in what objective they optimize, what
-they trust or discard, and how they exploit spectral structure at
-initialization. A good tutorial should therefore explain not only the formulas
-but also the logic that separates one method from another.
-
-\subsection{What is observed and what is not observed}
-
-To understand the problem, it is useful to separate the hidden linear quantity
-from the actual data. Define the latent field
 \[
-u_i = \inner{\vct{a}_i}{\vct{x}_\star},
-\qquad i = 1, \dots, m.
+y = 4
+\qquad \Longrightarrow \qquad
+x \in \{-2, 2\}
 \]
-If the vector
+
+\section{Una amplitud compleja}
+
+% Idea: pasar de signo a fase global.
 \[
-\vct{u} =
+x \in \C
+\]
+\[
+y = \abs{x}
+\]
+\[
+x = y e^{j\theta}
+\]
+\[
+\theta \in [0,2\pi)
+\]
+\[
+\abs{y e^{j\theta}} = y
+\]
+\[
+\abs{y e^{j(\theta+\phi)}} = y
+\]
+\[
+y
+\qquad \Longrightarrow \qquad
+x = y e^{j\theta}
+\quad \text{con muchas fases posibles}
+\]
+
+\section{Una medicion lineal}
+
+% Idea: la senal no se mide directamente; primero pasa por una mezcla lineal.
+\[
+\vct{x} \in \C^n
+\]
+\[
+\vct{a}_i \in \C^n
+\]
+\[
+u_i = \vct{a}_i^\ast \vct{x}
+\]
+\[
+\vct{x}
+=
 \begin{bmatrix}
-u_1 & \cdots & u_m
-\end{bmatrix}^{\!T}
-\in \C^m
+x_1 \\
+x_2
+\end{bmatrix},
+\qquad
+\vct{a}_i
+=
+\begin{bmatrix}
+a_{i1} \\
+a_{i2}
+\end{bmatrix}
 \]
-were known, recovering \(\vct{x}_\star\) would amount to solving a linear system.
-However, detectors often provide only
+\[
+u_i = \overline{a_{i1}}x_1 + \overline{a_{i2}}x_2
+\]
 \[
 b_i = \abs{u_i}
-\qquad \text{or} \qquad
-y_i = \abs{u_i}^2.
 \]
-The phase angles
 \[
-\arg(u_i)
+y_i = \abs{u_i}^2
 \]
-are not observed. In that sense, phase retrieval is not merely the inversion of
-a linear operator \(\mcl{A}\), but of the composite nonlinear maps
 \[
-\vct{x} \mapsto \abs{\mcl{A}(\vct{x})}
-\qquad \text{or} \qquad
-\vct{x} \mapsto \abs{\mcl{A}(\vct{x})}^2.
+y_i = b_i^2
 \]
 
-This distinction is central throughout the tutorial. The physics usually enters
-through the linear operator \(\mcl{A}\), while the difficulty enters through the
-magnitude map. Most algorithms can be interpreted as choosing a loss function
-that compares predicted amplitudes or intensities with the observed ones and
-then minimizing that loss despite the nonlinearity.
+\section{Muchas pistas}
 
-\subsection{Global phase ambiguity}
-
-Even with infinitely accurate and noiseless measurements, phase retrieval is not
-strictly identifiable in the usual sense. If \(\vct{x}_\star\) produces the data,
-then for any unimodular scalar \(\omega \in \C\) with \(\abs{\omega} = 1\),
+% Idea: introducir el problema completo con varias mediciones.
 \[
-\abs{\inner{\vct{a}_i}{\omega \vct{x}_\star}}
-=
-\abs{\omega\,\inner{\vct{a}_i}{\vct{x}_\star}}
-=
-\abs{\inner{\vct{a}_i}{\vct{x}_\star}},
+i = 1,\dots,m
 \]
-and similarly
 \[
-\abs{\inner{\vct{a}_i}{\omega \vct{x}_\star}}^2
-=
-\abs{\inner{\vct{a}_i}{\vct{x}_\star}}^2.
+u_i = \vct{a}_i^\ast \vct{x}
 \]
-Therefore the data determine \(\vct{x}_\star\) only up to a global phase factor.
-In the real-valued setting, this reduces to a global sign ambiguity:
 \[
-\vct{x}_\star \sim -\vct{x}_\star.
+b_i = \abs{\vct{a}_i^\ast \vct{x}}
 \]
-
-This is not a technical nuisance but a structural symmetry of the problem.
-Consequently, correctness and convergence should always be phrased modulo this
-equivalence. Instead of trying to recover one distinguished vector, we should
-think of the target as an equivalence class
 \[
-[\vct{x}_\star]
-=
-\{
-\omega \vct{x}_\star : \abs{\omega} = 1
-\}.
+y_i = \abs{\vct{a}_i^\ast \vct{x}}^2
 \]
-Later, when we define error metrics and stopping criteria, this symmetry will
-reappear naturally.
-
-\subsection{Scope of the tutorial}
-
-The aim of this tutorial is to build a unified picture of phase retrieval that
-is intuitive, mathematically precise, and directly useful for understanding the
-algorithm families implemented or discussed in this project. The exposition will
-move in the following order:
-\begin{enumerate}[leftmargin=1.5em, itemsep=0.25em]
-\item the measurement model and its structural ambiguities,
-\item amplitude-based and intensity-based formulations,
-\item spectral initialization,
-\item iterative algorithms built from residuals, truncation, reweighting, and
-majorization,
-\item practical considerations such as stability, complexity, and stopping
-criteria.
-\end{enumerate}
-
-The guiding idea is that the later methods should not look like disconnected
-recipes. Each algorithm will be interpreted as a specific answer to three
-questions: what quantity is matched to the data, which measurements are trusted,
-and how the resulting discrepancy is pushed back into the signal variable.
-
-\section{Notation and Preliminaries}
-
-Before introducing the main models and algorithms, we fix a notation that will
-remain consistent throughout the tutorial. Vectors and matrices are denoted in
-boldface, such as \(\vct{x}\) or \(\vct{A}\), while abstract operators and
-objective functions are denoted in calligraphic font, such as \(\mcl{A}\) or
-\(\mcl{F}\). This distinction is helpful because many phase retrieval models can
-be written either as matrix-vector products or as structured linear operators,
-for example masked Fourier transforms.
-
-\subsection{Scalars, vectors, matrices, and operators}
-
-The symbols used most frequently in the sequel are summarized in
-Table~\ref{tab:notation}. Some of them will only become fully active in later
-sections, but it is convenient to fix them now so that the notation does not
-change from one algorithmic family to another.
-
-\begin{table}[h]
-\centering
-\small
-\begin{tabular}{>{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.68\textwidth}}
-\toprule
-Symbol & Meaning \\
-\midrule
-\(\vct{x}_\star \in \R^n\) or \(\C^n\) & Unknown ground-truth signal to be recovered. \\
-\(\vct{x} \in \R^n\) or \(\C^n\) & Generic candidate or current iterate produced by an algorithm. \\
-\(\vct{a}_i\) & \(i\)-th sensing vector, or equivalently the conjugate transpose of the \(i\)-th row of a sensing matrix. \\
-\(\vct{A} \in \C^{m \times n}\) & Explicit sensing matrix in finite-dimensional formulations. \\
-\(\mcl{A} : \C^n \to \C^m\) & Linear sensing operator when it is more natural to emphasize structure instead of matrix entries. \\
-\(\mcl{A}^\ast\) & Adjoint of the linear operator \(\mcl{A}\). If \(\mcl{A}\) is represented by \(\vct{A}\), then \(\mcl{A}^\ast\) corresponds to \(\vct{A}^H\). \\
-\(\vct{u} = \mcl{A}(\vct{x})\) & Predicted complex field in measurement space. \\
-\(\vct{b} = \abs{\mcl{A}(\vct{x}_\star)}\) & Amplitude data. \\
-\(\vct{y} = \abs{\mcl{A}(\vct{x}_\star)}^2\) & Intensity data. \\
-\(\vct{\psi} = \sqrt{\vct{y}}\) & Amplitude written as the square root of intensity when this is convenient. \\
-\(\vct{D}_\ell\), \(L\) & Mask or modulation associated with the \(\ell\)-th coded diffraction pattern, and the total number of masks or illuminations. \\
-\(\mcl{F}\) & Discrete Fourier transform or another structured propagation operator used in the sensing model. \\
-\(\vct{X} = \vct{x}\vct{x}^H\) & Rank-one lifted matrix associated with a signal \(\vct{x}\). \\
-\(m\) and \(n\) & Number of measurements and ambient signal dimension, respectively. \\
-\(\mcl{F}_{\mathrm{amp}}\), \(\mcl{F}_{\mathrm{int}}\) & Generic amplitude-based and intensity-based objective functions. \\
-\bottomrule
-\end{tabular}
-\caption{Core notation used throughout the tutorial.}
-\label{tab:notation}
-\end{table}
-
-In many places the same model can be written in two equivalent ways. For
-example, if \(\mcl{A}\) is represented by a matrix \(\vct{A}\), then
 \[
-\mcl{A}(\vct{x}) = \vct{A}\vct{x},
-\qquad
-\mcl{A}^\ast(\vct{z}) = \vct{A}^H \vct{z}.
-\]
-We will switch between these two views depending on which one makes the
-structure of the argument clearer.
-
-\subsection{Conjugation, adjoints, and norms}
-
-For a scalar \(z \in \C\), its complex conjugate is denoted by \(\overline{z}\).
-For a vector \(\vct{x} \in \C^n\), \(\overline{\vct{x}}\) denotes entrywise
-conjugation, and
-\[
-\vct{x}^H = \overline{\vct{x}}^{\,T}
-\]
-denotes the conjugate transpose. Likewise, for a matrix \(\vct{A}\),
-\[
-\vct{A}^H = \overline{\vct{A}}^{\,T}.
-\]
-The standard Hermitian inner product is written as
-\[
-\inner{\vct{u}}{\vct{v}} = \vct{u}^H \vct{v}.
-\]
-With this convention, the canonical complex measurement model reads
-\[
-u_i = \inner{\vct{a}_i}{\vct{x}} = \vct{a}_i^H \vct{x}.
-\]
-
-Unless explicitly stated otherwise, \(\norm{\vct{x}}\) denotes the Euclidean
-norm \(\norm{\vct{x}}_2\). For matrices, \(\norm{\vct{A}}\) denotes the operator
-norm induced by the Euclidean vector norm. Absolute value applied to a vector is
-understood entrywise, so
-\[
-\abs{\vct{u}} =
-\begin{bmatrix}
-\abs{u_1} & \cdots & \abs{u_m}
-\end{bmatrix}^{\!T},
-\qquad
-\abs{\vct{u}}^2 =
-\begin{bmatrix}
-\abs{u_1}^2 & \cdots & \abs{u_m}^2
-\end{bmatrix}^{\!T}.
-\]
-When entrywise products are needed, we use the Hadamard notation \(\odot\). For
-instance,
-\[
-\abs{\vct{u}}^2 = \vct{u} \odot \overline{\vct{u}}.
-\]
-This distinction between vector operations and entrywise operations is crucial
-in algorithm derivations, because most phase retrieval gradients are assembled
-coordinatewise in measurement space before being backprojected through
-\(\mcl{A}^\ast\).
-
-\subsection{Real and complex models}
-
-There are two closely related versions of phase retrieval.
-
-\paragraph{Real model.}
-In the real-valued setting, the unknown signal and sensing vectors belong to
-\(\R^n\), and the measurements take the form
-\[
-y_i = \abs{\vct{a}_i^T \vct{x}_\star}^2,
-\qquad
-i = 1, \dots, m.
-\]
-This model is simpler because the only unavoidable ambiguity is a sign.
-
-\paragraph{Complex model.}
-In the complex-valued setting, one has
-\[
-\vct{x}_\star \in \C^n,
-\qquad
-y_i = \abs{\vct{a}_i^H \vct{x}_\star}^2,
-\qquad
-i = 1, \dots, m.
-\]
-This is often the more natural model in coherent imaging and diffraction
-problems. It is also the setting in which the notion of missing phase is most
-literal, since the latent measurements \(u_i\) are genuinely complex numbers.
-
-Most algorithmic ideas carry from the real setting to the complex one, but the
-complex model is not just a cosmetic rewrite. The symmetry group changes from a
-two-point sign ambiguity to the full unit circle
-\[
-\{\omega \in \C : \abs{\omega} = 1\},
-\]
-and the gradient calculus often uses Wirtinger derivatives or equivalent complex
-matrix identities. For this reason, it is often useful to understand the real
-case first and then view the complex case as the natural extension.
-
-\subsection{Equivalence classes under global phase}
-
-Because of the global phase symmetry, the natural object of interest is not a
-single vector but an equivalence class. In the complex setting we define
-\[
-[\vct{x}]
-=
-\{
-\omega \vct{x} : \omega \in \C,\ \abs{\omega} = 1
-\},
-\]
-while in the real setting the analogous class is simply
-\[
-[\vct{x}] = \{\vct{x}, -\vct{x}\}.
-\]
-Two vectors in the same class are observationally indistinguishable under
-phaseless measurements.
-
-This viewpoint changes how performance should be measured. A meaningful distance
-to the ground truth is
-\[
-\operatorname{dist}(\vct{x}, [\vct{x}_\star])
-=
-\min_{\abs{\omega}=1} \norm{\vct{x} - \omega \vct{x}_\star},
-\]
-and its relative version is
-\[
-\operatorname{dist}_{\mathrm{rel}}(\vct{x}, [\vct{x}_\star])
-=
-\frac{\min_{\abs{\omega}=1} \norm{\vct{x} - \omega \vct{x}_\star}}
-{\norm{\vct{x}_\star}}.
-\]
-In the real case the minimization reduces to a choice between \(\omega = 1\)
-and \(\omega = -1\). In the complex case it optimally aligns the reconstructed
-signal with the target by removing a single global phase factor.
-
-This quotient-space interpretation is conceptually important. When an algorithm
-is said to converge to the true signal, what is usually meant is convergence to
-the orbit \( [\vct{x}_\star] \), not to one arbitrarily chosen representative.
-Keeping this in mind from the beginning prevents many apparent paradoxes later,
-especially when comparing formulas that differ by a phase factor but encode the
-same physical reconstruction.
-
-\section{Measurement Model}
-
-We now make the forward model explicit. The essential idea is simple: the signal
-first generates a complex field through a linear map, and only then a detector
-records a magnitude-related quantity. Writing this sequence clearly is the key
-to understanding both the structure of the inverse problem and the form of the
-algorithms used to solve it.
-
-\subsection{Real scalar case}
-
-The scalar real-valued case is too simple to be practically important, but it is
-the cleanest entry point. Let
-\[
-x_\star \in \R,
-\qquad
-a \in \R,
-\]
-and consider the phaseless observation
-\[
-y = \abs{a x_\star}^2.
-\]
-Because \(a x_\star\) is real, one can write
-\[
-y = (a x_\star)^2 = a^2 x_\star^2.
-\]
-If \(a \neq 0\), then the data determine \(x_\star^2\), not \(x_\star\) itself:
-\[
-x_\star = \pm \frac{\sqrt{y}}{\abs{a}}.
-\]
-Thus even in the most elementary setting, the inverse map is not one-to-one.
-The problem is already nonlinear because the observation depends quadratically
-on the unknown.
-
-This scalar example isolates two permanent features of phase retrieval. First,
-the loss of sign or phase is not an accident of high-dimensional modeling; it is
-already present in one dimension. Second, the data are naturally described in
-terms of either amplitudes \(\sqrt{y}\) or intensities \(y\), and these two
-choices lead to different optimization formulations later on.
-
-\subsection{Complex scalar case}
-
-Now let
-\[
-x_\star \in \C,
-\qquad
-a \in \C,
-\]
-and define the latent complex field
-\[
-u = a x_\star.
-\]
-The phaseless observation is
-\[
-y = \abs{u}^2 = \abs{a x_\star}^2 = \abs{a}^2 \abs{x_\star}^2.
-\]
-If \(a \neq 0\), then the data determine \(\abs{x_\star}\) but say nothing about
-its phase angle. Indeed, for every \(\omega \in \C\) with \(\abs{\omega} = 1\),
-\[
-\abs{a(\omega x_\star)}^2 = \abs{a x_\star}^2.
-\]
-So in the complex scalar setting the ambiguity is no longer a sign but a full
-circle of equivalent solutions.
-
-This model already contains the central geometric feature of the complex
-problem. The unknown is not a point in \(\C\) that can be recovered exactly from
-phaseless data; it is an orbit under multiplication by unit-modulus scalars.
-High-dimensional phase retrieval retains the same symmetry, only now it acts on
-vectors instead of scalars.
-
-\subsection{Vector-valued linear model}
-
-In the finite-dimensional setting, the unknown signal is a vector
-\[
-\vct{x}_\star \in \C^n,
-\]
-and each sensing vector \(\vct{a}_i \in \C^n\) generates one latent measurement
-\[
-u_i = \inner{\vct{a}_i}{\vct{x}_\star},
-\qquad
-i = 1, \dots, m.
-\]
-Collecting these coordinates gives the measurement-space field
-\[
-\vct{u}_\star =
-\begin{bmatrix}
-u_1 & \cdots & u_m
-\end{bmatrix}^{\!T}
-\in \C^m.
-\]
-The two most common data models are then
-\[
-\vct{b} = \abs{\vct{u}_\star}
-=
-\abs{\mcl{A}(\vct{x}_\star)}
-\]
-and
-\[
-\vct{y} = \abs{\vct{u}_\star}^2
-=
-\abs{\mcl{A}(\vct{x}_\star)}^2,
-\]
-where \(\mcl{A}\) denotes the linear sensing operator.
-
-This formulation separates the forward map into two layers:
-\[
-\vct{x}_\star
-\xmapsto{\ \mcl{A}\ }
-\vct{u}_\star
-\xmapsto{\ \abs{\cdot}\ \text{or}\ \abs{\cdot}^2\ }
-\vct{b}\ \text{or}\ \vct{y}.
-\]
-The first layer is linear and often well understood. The second layer destroys
-phase information coordinatewise. Algorithms for phase retrieval can therefore
-be viewed as strategies for inverting the composition of a linear operator with
-a nonlinear entrywise magnitude map.
-
-\subsection{Matrix form}
-
-When the sensing operator is explicitly represented by a matrix
-\[
-\vct{A} \in \C^{m \times n},
-\]
-whose \(i\)-th row is \(\vct{a}_i^H\), the field becomes
-\[
-\vct{u}_\star = \vct{A}\vct{x}_\star,
-\]
-and the measurements can be written coordinatewise as
-\[
-b_i = \abs{\vct{a}_i^H \vct{x}_\star},
-\qquad
-y_i = \abs{\vct{a}_i^H \vct{x}_\star}^2.
-\]
-The intensity expression has two useful reformulations. First,
-\[
-y_i = (\vct{a}_i^H \vct{x}_\star)(\vct{x}_\star^H \vct{a}_i)
-=
-\vct{x}_\star^H \vct{a}_i \vct{a}_i^H \vct{x}_\star.
-\]
-Second, if we define the rank-one matrix
-\[
-\vct{X}_\star = \vct{x}_\star \vct{x}_\star^H,
-\]
-then
-\[
-y_i = \tr(\vct{a}_i \vct{a}_i^H \vct{X}_\star).
-\]
-This identity is important because it reveals a hidden linear structure: the
-intensity data are nonlinear in \(\vct{x}_\star\), but linear in the lifted
-matrix \(\vct{X}_\star\). Later, this observation will motivate lifted and
-semidefinite formulations, as well as majorization-minimization methods such as
-PRIME.
-
-At the same time, the lifted variable is no longer arbitrary. It must satisfy
-\[
-\vct{X}_\star \succeq 0,
-\qquad
-\operatorname{rank}(\vct{X}_\star) = 1.
-\]
-Thus lifting exchanges one kind of nonlinearity for a matrix constraint, and
-this tradeoff is one of the recurring themes of modern phase retrieval.
-
-\subsection{Structured operators and coded diffraction}
-
-Not all sensing models are best described by an unstructured dense matrix.
-Imaging systems often involve Fourier propagation, diagonal masks, subsampling,
-or other operators with fast transforms. In such cases it is more natural to
-write the model in operator form.
-
-A standard example is coded diffraction. Let
-\[
-\vct{D}_\ell \in \C^{n \times n},
-\qquad
-\ell = 1, \dots, L,
-\]
-be diagonal modulation matrices, and let \(\mcl{F}\) denote a discrete Fourier
-transform. Each mask produces a diffraction pattern
-\[
-\vct{u}^{(\ell)} = \mcl{F}(\vct{D}_\ell \vct{x}_\star),
-\]
-and the full forward operator stacks all of them:
-\[
-\mcl{A}(\vct{x}_\star)
+\vct{u}
 =
 \begin{bmatrix}
-\mcl{F}(\vct{D}_1 \vct{x}_\star) \\
+u_1 \\
 \vdots \\
-\mcl{F}(\vct{D}_L \vct{x}_\star)
-\end{bmatrix}.
-\]
-The associated measurements are again amplitudes or intensities of the stacked
-field.
-
-This model is especially relevant for practical reconstruction because it
-captures the fact that the sensing process is structured, not generic. It also
-explains why many algorithms are written only in terms of \(\mcl{A}\) and
-\(\mcl{A}^\ast\): once one has fast routines for applying the forward operator
-and its adjoint, the derivation of iterative methods does not fundamentally
-depend on whether \(\mcl{A}\) came from a dense matrix or from a diffraction
-pipeline.
-
-\section{Problem Formulation}
-
-Once the measurement model is fixed, the inverse problem can be stated in
-several mathematically equivalent but algorithmically different ways. The main
-distinction is whether one treats the data as amplitudes or as intensities. A
-second distinction is whether one seeks exact feasibility in the noiseless case
-or minimizes a discrepancy function in the noisy or inconsistent case.
-
-\subsection{Recovery from amplitudes}
-
-Suppose that the available data are amplitudes
-\[
-\vct{b} = \abs{\mcl{A}(\vct{x}_\star)}.
-\]
-The ideal noiseless phase retrieval problem is then
-\[
-\text{find } \vct{x} \in \C^n
-\quad \text{such that} \quad
-\abs{\mcl{A}(\vct{x})} = \vct{b}.
-\]
-This is an exact feasibility problem. The goal is to find any representative of
-the equivalence class \([\vct{x}_\star]\) that reproduces the observed
-amplitudes.
-
-Even this formulation already suggests an algorithmic difficulty. The map
-\[
-\vct{x} \mapsto \abs{\mcl{A}(\vct{x})}
-\]
-is nonlinear and nonsmooth at points where some measurements vanish. Thus the
-amplitude model naturally leads to generalized gradients, smoothed surrogates,
-or truncated rules that avoid unstable coordinates. This is one reason why
-methods such as TAF and RAF are often formulated directly in terms of amplitude
-residuals rather than intensity residuals.
-
-\subsection{Recovery from intensities}
-
-If the observed data are intensities
-\[
-\vct{y} = \abs{\mcl{A}(\vct{x}_\star)}^2,
-\]
-the ideal noiseless problem becomes
-\[
-\text{find } \vct{x} \in \C^n
-\quad \text{such that} \quad
-\abs{\mcl{A}(\vct{x})}^2 = \vct{y}.
-\]
-This form is algebraically convenient because each coordinate is quadratic in
-\(\vct{x}\). In matrix notation,
-\[
-y_i = \vct{x}^H \vct{a}_i \vct{a}_i^H \vct{x},
-\]
-which is why the literature often describes phase retrieval as solving a system
-of quadratic equations.
-
-Intensity formulations are particularly natural for Wirtinger Flow and related
-methods. They lead to smooth quartic objectives in the signal variable, which
-are differentiable and therefore compatible with gradient-based iteration.
-However, the quartic structure also makes the landscape nonconvex, and that is
-why initialization and truncation matter so much.
-
-\subsection{Feasibility and optimization formulations}
-
-Exact feasibility is appropriate only when the measurements are perfectly
-consistent with the model. In practice, noise, modeling mismatch, and numerical
-errors make it more robust to solve an optimization problem instead. Two
-canonical least-squares objectives are
-\[
-\mcl{F}_{\mathrm{amp}}(\vct{x})
-=
-\frac{1}{2m}\norm{\abs{\mcl{A}(\vct{x})} - \vct{b}}^2
-\]
-and
-\[
-\mcl{F}_{\mathrm{int}}(\vct{x})
-=
-\frac{1}{4m}\norm{\abs{\mcl{A}(\vct{x})}^2 - \vct{y}}^2.
-\]
-The normalization constants are conventional; they are chosen mainly so that
-the resulting gradients take a clean form.
-
-These two objectives do not encode the same geometry, even when
-\(\vct{b} = \sqrt{\vct{y}}\). The amplitude objective compares predicted and
-observed magnitudes directly, while the intensity objective compares squared
-magnitudes. Consequently, large measurements are weighted differently in the two
-formulations. This difference partly explains why amplitude-based and
-intensity-based methods may behave differently even on the same dataset.
-
-From a broader viewpoint, many algorithms in phase retrieval can be interpreted
-as approximations or modifications of these basic objectives. Truncation,
-reweighting, incremental sampling, and majorization do not replace the inverse
-problem; they refine how one descends a difficult nonconvex landscape in the
-presence of outliers, poor conditioning, or unstable coordinates.
-
-\subsection{Nonconvexity and problem geometry}
-
-The central challenge of phase retrieval is not that the forward map is unknown,
-but that the optimization landscape is nonconvex. If one writes
-\[
-\mcl{F}_{\mathrm{int}}(\vct{x})
-=
-\frac{1}{4m}\sum_{i=1}^m
-\left(
-\abs{\inner{\vct{a}_i}{\vct{x}}}^2 - y_i
-\right)^2,
-\]
-then each summand is quartic in \(\vct{x}\). Likewise, the amplitude objective
-contains absolute values of linear forms, which are nonlinear and may be
-nondifferentiable at zero. These features create multiple stationary points,
-flat directions induced by symmetry, and sensitivity to initialization.
-
-At the same time, nonconvexity here is not arbitrary. Under sufficiently rich
-random sensing models, the loss landscape often has a useful structure: the
-global minimizers correspond to the orbit \([\vct{x}_\star]\), and a good
-initialization places the iterate in a basin from which gradient-type methods
-can converge rapidly. This is the intuition behind spectral initialization and
-its many refinements.
-
-The geometry can be summarized as follows. There is a fundamental symmetry due
-to global phase, a nonlinear observation map due to magnitude-only sensing, and
-often a favorable local landscape once the iterate is sufficiently close to the
-solution set. The practical role of phase retrieval algorithms is therefore not
-to eliminate nonconvexity, but to navigate it in a controlled way. The next
-sections will make this precise by introducing residuals, objective functions,
-and initialization mechanisms that shape the trajectory of the iterates.
-
-\section{Objective Functions and Residuals}
-
-The optimization problems introduced above become algorithmically useful only
-after we identify the quantities that quantify mismatch between a candidate
-signal \(\vct{x}\) and the measurements. These mismatch quantities are usually
-called residuals. They are the objects that appear inside loss functions,
-gradients, truncation rules, and reweighting mechanisms. In practice, most phase
-retrieval algorithms differ less in their overall template than in how they
-define, smooth, clip, or weight these residuals.
-
-\subsection{Amplitude residual}
-
-Given a candidate signal \(\vct{x}\), define its predicted field
-\[
-\vct{u} = \mcl{A}(\vct{x}).
-\]
-If the observed data are amplitudes \(\vct{b}\), the most direct discrepancy is
-the amplitude residual
-\[
-\vct{r}_{\mathrm{amp}}(\vct{x})
-=
-\abs{\mcl{A}(\vct{x})} - \vct{b}
-=
-\abs{\vct{u}} - \vct{b}.
-\]
-Coordinatewise, this is
-\[
-r_{\mathrm{amp},i}(\vct{x}) = \abs{u_i} - b_i.
-\]
-This residual compares what the model predicts the detector should measure in
-amplitude with what the detector actually recorded.
-
-The amplitude residual has a very natural interpretation. If
-\[
-r_{\mathrm{amp},i}(\vct{x}) > 0,
-\]
-then the current iterate overestimates the measured amplitude at coordinate
-\(i\). If
-\[
-r_{\mathrm{amp},i}(\vct{x}) < 0,
-\]
-then it underestimates it. Because the discrepancy is measured directly in the
-same physical scale as the amplitude data, amplitude-based methods often behave
-in a way that is intuitively easy to interpret.
-
-However, this residual also carries a subtle difficulty. The map
-\[
-\vct{u} \mapsto \abs{\vct{u}}
-\]
-is not differentiable at coordinates where \(u_i = 0\). For this reason,
-algorithms based on amplitude residuals often use generalized gradients,
-phase-direction factors of the form
-\[
-\frac{u_i}{\abs{u_i}},
-\]
-or smoothed approximations that remain stable when \(\abs{u_i}\) is small.
-
-\subsection{Intensity residual}
-
-If the data are intensities \(\vct{y}\), the analogous discrepancy is the
-intensity residual
-\[
-\vct{r}_{\mathrm{int}}(\vct{x})
-=
-\abs{\mcl{A}(\vct{x})}^2 - \vct{y}
-=
-\abs{\vct{u}}^2 - \vct{y},
-\]
-or coordinatewise
-\[
-r_{\mathrm{int},i}(\vct{x}) = \abs{u_i}^2 - y_i.
-\]
-This residual measures mismatch after squaring the predicted amplitudes.
-
-Compared with the amplitude residual, the intensity residual is smoother as a
-function of \(\vct{x}\). In matrix notation,
-\[
-\abs{\vct{a}_i^H \vct{x}}^2
-=
-\vct{x}^H \vct{a}_i \vct{a}_i^H \vct{x},
-\]
-so each coordinate is a quadratic form in \(\vct{x}\). This makes
-intensity-based objectives differentiable and particularly compatible with
-gradient methods such as Wirtinger Flow.
-
-The tradeoff is that squaring changes the relative weighting of the data.
-Coordinates with large amplitudes contribute more strongly because their
-discrepancy is measured on the intensity scale. This can be advantageous in some
-regimes, but it can also make the method more sensitive to large outliers or
-poorly scaled measurements.
-
-\subsection{Quadratic loss on amplitudes}
-
-The most common amplitude-based objective is the least-squares loss
-\[
-\mcl{F}_{\mathrm{amp}}(\vct{x})
-=
-\frac{1}{2m}\sum_{i=1}^m
-\left(
-\abs{\vct{a}_i^H \vct{x}} - b_i
-\right)^2
-=
-\frac{1}{2m}\norm{\vct{r}_{\mathrm{amp}}(\vct{x})}^2.
-\]
-This objective is conceptually attractive because it matches the amplitudes
-directly. If \(\vct{x}\) reproduces the data exactly, then
-\[
-\vct{r}_{\mathrm{amp}}(\vct{x}) = \vct{0}
-\qquad \Longleftrightarrow \qquad
-\mcl{F}_{\mathrm{amp}}(\vct{x}) = 0.
-\]
-
-The formal gradient structure can be understood as follows. Each term depends on
-\(\vct{x}\) through \(\abs{\vct{a}_i^H \vct{x}}\), so by the chain rule the update
-must contain both an amplitude mismatch factor
-\[
-\abs{\vct{a}_i^H \vct{x}} - b_i
-\]
-and a direction factor that maps the discrepancy back into the signal space.
-Away from zero, this direction is essentially the complex sign
-\[
-\operatorname{sgn}_c(u_i)
-=
-\frac{u_i}{\abs{u_i}}.
-\]
-This is why amplitude-based gradients typically take the form
-\[
-\mcl{A}^\ast
-\left(
-(\abs{\mcl{A}(\vct{x})} - \vct{b})
-\odot
-\operatorname{sgn}_c(\mcl{A}(\vct{x}))
-\right),
-\]
-possibly with masks or adaptive weights.
-
-\subsection{Quadratic loss on intensities}
-
-The canonical intensity-based objective is
-\[
-\mcl{F}_{\mathrm{int}}(\vct{x})
-=
-\frac{1}{4m}\sum_{i=1}^m
-\left(
-\abs{\vct{a}_i^H \vct{x}}^2 - y_i
-\right)^2
-=
-\frac{1}{4m}\norm{\vct{r}_{\mathrm{int}}(\vct{x})}^2.
-\]
-Here the mismatch is measured on the intensity scale, and the factor \(1/4m\)
-is chosen so that the gradient formula has a standard normalization.
-
-Because \(\abs{\vct{a}_i^H \vct{x}}^2\) is quadratic in \(\vct{x}\), this
-objective is smooth, but quartic overall. Its gradient has the characteristic
-form
-\[
-\nabla \mcl{F}_{\mathrm{int}}(\vct{x})
-\propto
-\mcl{A}^\ast
-\left(
-(\abs{\mcl{A}(\vct{x})}^2 - \vct{y})
-\odot
-\mcl{A}(\vct{x})
-\right),
-\]
-again up to conventional constants. This formula is structurally important. It
-says that the update is built in three stages:
-\begin{enumerate}[leftmargin=1.5em, itemsep=0.25em]
-\item predict measurements in the observation space,
-\item compare them with the data to form a residual,
-\item backproject that residual through the adjoint operator.
-\end{enumerate}
-This pattern will reappear repeatedly in the algorithm sections.
-
-\subsection{Relations between both formulations}
-
-At first sight, amplitude and intensity formulations seem interchangeable
-because in noiseless data one has
-\[
-\vct{b} = \sqrt{\vct{y}}.
-\]
-But the corresponding objectives are not equivalent as optimization landscapes.
-They penalize mismatch differently, and therefore induce different gradients and
-different sensitivities.
-
-To see the distinction at a single coordinate, write
-\[
-\rho_{\mathrm{amp}}(t) = \frac{1}{2}(t - b_i)^2,
+u_m
+\end{bmatrix},
 \qquad
-\rho_{\mathrm{int}}(t) = \frac{1}{4}(t^2 - y_i)^2,
+\vct{b}
+=
+\begin{bmatrix}
+b_1 \\
+\vdots \\
+b_m
+\end{bmatrix},
 \qquad
-t \ge 0.
-\]
-If \(y_i = b_i^2\), both losses vanish at \(t = b_i\), but their curvature away
-from the optimum is different. The intensity loss grows quartically in \(t\),
-whereas the amplitude loss grows quadratically. Consequently, intensity-based
-methods tend to emphasize large mismatches more strongly.
-
-This difference helps explain the algorithmic taxonomy. Methods such as WF, TWF,
-and ITWF are naturally described in the intensity-loss language, while TAF and
-RAF are more naturally understood through amplitude residuals. Reshaped or
-surrogate-based methods can often be interpreted as attempts to interpolate
-between favorable aspects of both viewpoints while taming instability or poor
-local conditioning.
-
-\section{Spectral Initialization}
-
-Gradient-based phase retrieval methods are nonconvex, so their success depends
-strongly on where the iterations begin. Spectral initialization is the classical
-answer to this problem. Its role is to extract, from phaseless data alone, a
-first estimate that is already correlated with the true signal. Once such a
-correlation is achieved, local refinement methods often become effective.
-
-\subsection{Motivation}
-
-Why should initialization matter so much? If the objective landscape contains
-many stationary points or broad regions with poor curvature, then starting from
-an arbitrary vector may place the algorithm far from the basin of attraction of
-the solution set. In contrast, if the initial iterate already points roughly in
-the direction of \(\vct{x}_\star\), local descent methods can exploit the more
-regular geometry near the target orbit.
-
-The guiding principle of spectral initialization is that although the phase of
-each individual measurement is missing, the aggregate second-order statistics of
-the measurements still contain directional information about \(\vct{x}_\star\).
-One does not try to recover the signal coordinate by coordinate. Instead, one
-builds a matrix whose dominant eigenvector is expected to align with the true
-signal.
-
-\subsection{Spectral matrix}
-
-In the basic random sensing model, the spectral initializer is built from the
-data through a matrix of the form
-\[
-\vct{Y}
+\vct{y}
 =
-\frac{1}{m}\sum_{i=1}^m w_i \vct{a}_i \vct{a}_i^H,
+\begin{bmatrix}
+y_1 \\
+\vdots \\
+y_m
+\end{bmatrix}
 \]
-where the coefficients \(w_i\) are chosen from the measurements. A canonical
-choice is \(w_i = y_i\), which yields
+
+\section{Forma matricial}
+
+% Idea: compactar todo en una sola ecuacion matricial.
 \[
-\vct{Y}
+\vct{A} \in \C^{m \times n}
+\]
+\[
+\vct{A}
 =
-\frac{1}{m}\sum_{i=1}^m y_i \vct{a}_i \vct{a}_i^H.
+\begin{bmatrix}
+\vct{a}_1^\ast \\
+\vdots \\
+\vct{a}_m^\ast
+\end{bmatrix}
 \]
-The initializer is then taken as the leading eigenvector of \(\vct{Y}\), scaled
-appropriately.
-
-The intuition is not mysterious. Since
 \[
-y_i = \abs{\vct{a}_i^H \vct{x}_\star}^2,
+\vct{u} = \vct{A}\vct{x}
 \]
-measurements associated with sensing vectors more aligned with
-\(\vct{x}_\star\) tend, on average, to contribute larger values. As a result,
-the weighted covariance matrix \(\vct{Y}\) is biased toward the direction of the
-true signal. Under suitable random models, its top eigenvector is therefore a
-meaningful estimate of \(\vct{x}_\star\) up to global phase.
-
-This is one of the central conceptual ideas in phase retrieval: although the
-measurements are nonlinear in the signal, averaging suitable quadratic forms can
-recover a linear-algebraic object whose dominant eigenspace encodes the hidden
-direction.
-
-\subsection{Power method}
-
-In large dimensions, one usually does not compute the eigendecomposition of
-\(\vct{Y}\) exactly. Instead, one applies the power method. Starting from a nonzero
-vector \(\vct{v}_0\), define
 \[
-\vct{v}_{t+1}
+\vct{b} = \abs{\vct{A}\vct{x}}
+\]
+\[
+\vct{y} = \abs{\vct{A}\vct{x}}^2
+\]
+
+\section{Que queremos recuperar}
+
+% Idea: enunciar el problema inverso con la ambiguedad de fase global.
+\[
+\text{hallar } \vct{x}
+\]
+\[
+\text{a partir de } \vct{b} \text{ o } \vct{y}
+\]
+\[
+\vct{x} \sim \vct{x} e^{j\phi}
+\]
+\[
+\vct{A}(\vct{x}e^{j\phi}) = e^{j\phi}\vct{A}\vct{x}
+\]
+\[
+\abs{\vct{A}(\vct{x}e^{j\phi})} = \abs{\vct{A}\vct{x}}
+\]
+\[
+\abs{\vct{A}(\vct{x}e^{j\phi})}^2 = \abs{\vct{A}\vct{x}}^2
+\]
+
+\section{Medir que tan mala es una adivinanza}
+
+% Idea: pasar del problema inverso a una funcion de error.
+\[
+\widehat{\vct{x}} \in \C^n
+\]
+\[
+\widehat{\vct{u}} = \vct{A}\widehat{\vct{x}}
+\]
+\[
+\vct{r}_{\mathrm{amp}}(\widehat{\vct{x}})
 =
-\frac{\vct{Y}\vct{v}_t}{\norm{\vct{Y}\vct{v}_t}}.
+\abs{\vct{A}\widehat{\vct{x}}} - \vct{b}
 \]
-If the leading eigenvalue of \(\vct{Y}\) is separated from the rest, then
-\(\vct{v}_t\) converges toward the dominant eigenvector.
-
-The power method is especially natural in phase retrieval because
-\(\vct{Y}\vct{v}\) can often be applied without ever forming \(\vct{Y}\)
-explicitly. Indeed,
 \[
-\vct{Y}\vct{v}
+\vct{r}_{\mathrm{int}}(\widehat{\vct{x}})
 =
-\frac{1}{m}\sum_{i=1}^m w_i \vct{a}_i \vct{a}_i^H \vct{v},
+\abs{\vct{A}\widehat{\vct{x}}}^2 - \vct{y}
 \]
-which can be evaluated through repeated applications of the sensing operator and
-its adjoint. In structured models such as coded diffraction, this is critical:
-the initializer remains computationally feasible because it relies on
-matrix-free operator actions rather than dense linear algebra.
-
-After obtaining a dominant direction \(\vct{v}\), one typically rescales it to
-match the overall energy suggested by the data. A simple heuristic is
 \[
-\vct{x}^{(0)} = \lambda_0 \vct{v},
-\]
-where \(\lambda_0\) is chosen from the empirical average of amplitudes or
-intensities.
-
-\subsection{Truncated initializations}
-
-The simplest spectral construction can be overly sensitive to extreme
-measurements. A few unusually large coordinates may dominate the average and
-distort the estimated direction. Truncated initializations address this by
-discarding or downweighting measurements that appear unreliable.
-
-Formally, one replaces the raw weights \(w_i\) by truncated versions, for
-example
-\[
-w_i
+\mcl{F}_{\mathrm{amp}}(\widehat{\vct{x}})
 =
-y_i \,
-\mathbf{1}_{\{y_i \le \tau\}}
-\]
-for some threshold \(\tau\), or by analogous rules based on amplitudes. The
-resulting spectral matrix
-\[
-\vct{Y}_{\mathrm{tr}}
+\frac{1}{2m}\norm{\vct{r}_{\mathrm{amp}}(\widehat{\vct{x}})}^2
 =
-\frac{1}{m}\sum_{i=1}^m w_i \vct{a}_i \vct{a}_i^H
+\frac{1}{2m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \widehat{\vct{x}}} - b_i\right)^2
 \]
-retains the same structure as before but becomes less sensitive to heavy tails
-or outliers.
-
-This truncation idea mirrors what will later happen in the iterative methods.
-TWF and related algorithms do not trust every residual equally at every step.
-Truncated spectral initialization applies the same philosophy already at the
-starting point: if some measurements are likely to be misleading, they should
-not be allowed to dominate the first estimate.
-
-\subsection{Weighted initializations}
-
-A more flexible alternative is to use adaptive weights rather than hard
-thresholds. Instead of declaring that a measurement is either accepted or
-rejected, one lets its contribution vary continuously according to its
-magnitude. This leads to matrices of the form
 \[
-\vct{Y}_{\mathrm{w}}
+\mcl{F}_{\mathrm{int}}(\widehat{\vct{x}})
 =
-\frac{1}{m}\sum_{i=1}^m \omega_i \vct{a}_i \vct{a}_i^H,
-\]
-where \(\omega_i\) is chosen as a function of \(b_i\) or \(y_i\).
-
-Weighted initializations are useful because they allow one to preserve more data
-than strict truncation while still controlling the influence of unstable
-coordinates. Orthogonality-promoting initialization, weighted maximal
-correlation, and other variants can all be interpreted as carefully designed
-choices of \(\omega_i\) that bias the leading eigendirection toward the true
-signal while reducing sensitivity to harmful measurements.
-
-From a tutorial perspective, the important lesson is that spectral
-initialization is not one rigid formula but a family of constructions built on
-the same principle:
-\begin{enumerate}[leftmargin=1.5em, itemsep=0.25em]
-\item build a data-dependent quadratic form,
-\item extract its dominant eigendirection,
-\item scale that direction into a usable first iterate.
-\end{enumerate}
-The differences between spectral, truncated, and weighted initializers concern
-how aggressively the data are filtered before this eigendirection is computed.
-
-\section{Intensity-Based Methods}
-
-We now begin the algorithmic part of the tutorial. Intensity-based methods work
-with the residual
-\[
-\vct{r}_{\mathrm{int}}(\vct{x})
+\frac{1}{4m}\norm{\vct{r}_{\mathrm{int}}(\widehat{\vct{x}})}^2
 =
-\abs{\mcl{A}(\vct{x})}^2 - \vct{y},
-\]
-and therefore inherit the smooth quartic structure of the intensity loss. Their
-basic template is
-\[
-\vct{x}^{(t+1)}
-=
-\vct{x}^{(t)} - \mu_t \vct{g}_t,
-\]
-where \(\vct{g}_t\) is either the full gradient of an intensity-based objective
-or a truncated or stochastic approximation to it.
-
-\subsection{Wirtinger Flow (WF)}
-
-Wirtinger Flow is the classical gradient method for the intensity least-squares
-objective
-\[
-\mcl{F}_{\mathrm{int}}(\vct{x})
-=
-\frac{1}{4m}\sum_{i=1}^m
-\left(
-\abs{\vct{a}_i^H \vct{x}}^2 - y_i
-\right)^2.
-\]
-Its name comes from the fact that the optimization variable is complex, so the
-gradient is naturally expressed using Wirtinger calculus. At the structural
-level, however, the method is exactly what one would expect: descend the smooth
-intensity loss from a good spectral initializer.
-
-If we define
-\[
-\vct{u}^{(t)} = \mcl{A}(\vct{x}^{(t)}),
-\qquad
-\vct{r}^{(t)} = \abs{\vct{u}^{(t)}}^2 - \vct{y},
-\]
-then the gradient has the form
-\[
-\nabla \mcl{F}_{\mathrm{int}}(\vct{x}^{(t)})
-\propto
-\mcl{A}^\ast
-\left(
-\vct{r}^{(t)} \odot \vct{u}^{(t)}
-\right),
-\]
-and the update becomes
-\[
-\vct{x}^{(t+1)}
-=
-\vct{x}^{(t)}
--
-\mu_t
-\mcl{A}^\ast
-\left(
-\vct{r}^{(t)} \odot \vct{u}^{(t)}
-\right),
-\]
-up to normalization constants.
-
-The intuition is straightforward. If the predicted intensity is too large at a
-measurement coordinate, the residual is positive and the update pushes the field
-in the opposite direction. If it is too small, the residual is negative and the
-update pulls the prediction upward. The adjoint operator then maps this
-measurement-space correction back into the signal domain.
-
-WF is conceptually important because it establishes the baseline. Its weakness
-is also clear: every measurement influences the gradient at every iteration, so
-grossly unreliable coordinates can dominate the early trajectory. This is
-exactly what motivates truncation.
-
-\subsection{Truncated Wirtinger Flow (TWF)}
-
-Truncated Wirtinger Flow modifies WF by suppressing measurements whose current
-behavior appears inconsistent with the expected local geometry. The guiding idea
-is that when the iterate is still inaccurate, some coordinates can produce
-extreme residuals or unstable gradients; rather than trusting them blindly, one
-keeps only measurements that pass certain plausibility tests.
-
-At a schematic level, TWF replaces the full gradient by
-\[
-\vct{g}_{\mathrm{TWF}}^{(t)}
-=
-\mcl{A}^\ast
-\left(
-\vct{m}^{(t)} \odot \vct{r}^{(t)} \odot \vct{u}^{(t)}
-\right),
-\]
-where
-\[
-\vct{m}^{(t)} \in \{0,1\}^m
-\]
-is a mask encoding the accepted coordinates. The update is then
-\[
-\vct{x}^{(t+1)}
-=
-\vct{x}^{(t)} - \mu_t \vct{g}_{\mathrm{TWF}}^{(t)}.
+\frac{1}{4m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \widehat{\vct{x}}}^2 - y_i\right)^2
 \]
 
-From a conceptual standpoint, the key change is not the exact formula of the
-mask but the philosophy behind it. WF asks every coordinate to contribute
-equally to the search direction. TWF says that early in a nonconvex problem,
-this is too optimistic. Some residuals are more likely to reflect temporary
-misalignment than trustworthy geometric information, so the method deliberately
-ignores them.
+\section{Idea general de optimizacion}
 
-This truncation plays two roles. First, it stabilizes the iteration by
-preventing a few harmful measurements from dictating the update. Second, it
-brings the local search direction closer to the one that would be observed if
-the iterate were already near the solution. In that sense, TWF is not merely a
-robustified WF; it is a way of shaping the local geometry seen by the optimizer.
-
-\subsection{Median Truncated Wirtinger Flow}
-
-Median Truncated Wirtinger Flow keeps the truncation philosophy of TWF but
-replaces mean-based scale estimates by median-based ones. The motivation is that
-means can be unduly influenced by a small number of large residuals, whereas the
-median provides a more robust notion of typical magnitude.
-
-If a truncation threshold is chosen using the empirical mean of residual sizes,
-then a few extreme coordinates may inflate the threshold and effectively disable
-the truncation. A median-based rule is less sensitive to this effect. In
-practice, this means that the accepted set of measurements is controlled by what
-is typical rather than by what is extreme.
-
-At the level of the update, the method still has the same structure:
+% Idea: estructura universal guess-measure-compare-correct.
 \[
-\vct{x}^{(t+1)}
-=
-\vct{x}^{(t)}
--
-\mu_t
-\mcl{A}^\ast
-\left(
-\vct{m}_{\mathrm{med}}^{(t)}
-\odot
-\vct{r}^{(t)}
-\odot
-\vct{u}^{(t)}
-\right),
+\widehat{\vct{x}}^{\,0}
 \]
-but the mask \(\vct{m}_{\mathrm{med}}^{(t)}\) is defined through robust scale
-estimates. The conceptual point is that the method is trying to distinguish
-systematic signal from a few unstable outliers without assuming that the mean
-residual is itself trustworthy.
-
-This refinement is especially natural in the early stages of the iteration,
-when the distribution of residuals may be highly skewed. Median-based
-truncation is therefore best interpreted as a robust control mechanism for the
-same geometric idea already present in TWF.
-
-\subsection{Incremental Truncated Wirtinger Flow (ITWF)}
-
-Incremental Truncated Wirtinger Flow takes one further step: instead of forming
-the full truncated gradient at every iteration, it uses only a randomly selected
-measurement or mini-batch. Conceptually, ITWF combines the geometric safeguards
-of truncation with the computational advantages of stochastic approximation.
-
-The update has the form
 \[
-\vct{x}^{(t+1)}
-=
-\vct{x}^{(t)}
--
-\mu_t \widehat{\vct{g}}^{(t)},
+\widehat{\vct{x}}^{\,t}
+\longrightarrow
+\mcl{A}\!\left(\widehat{\vct{x}}^{\,t}\right)
+\longrightarrow
+\text{error}
+\longrightarrow
+\widehat{\vct{x}}^{\,t+1}
 \]
-where \(\widehat{\vct{g}}^{(t)}\) is a truncated stochastic estimate of the full
-intensity gradient. A typical construction uses a sampled index set
-\(\mcl{I}_t\) and writes
 \[
-\widehat{\vct{g}}^{(t)}
+\widehat{\vct{x}}^{\,t+1} = \widehat{\vct{x}}^{\,t} - \mu \vct{g}_t
+\]
+\[
+\vct{g}_t \approx \nabla \mcl{F}\!\left(\widehat{\vct{x}}^{\,t}\right)
+\]
+\[
+\mcl{F}\!\left(\widehat{\vct{x}}^{\,t+1}\right)
+\le
+\mcl{F}\!\left(\widehat{\vct{x}}^{\,t}\right)
+\]
+
+\section{Inicializacion}
+
+% Idea: antes de iterar, necesitamos una primera buena adivinanza.
+\[
+\widehat{\vct{x}}^{\,0} \approx \text{autovector principal}
+\]
+\[
+\vct{Y} = \frac{1}{m}\vct{A}^\ast \operatorname{Diag}(w) \vct{A}
+\]
+\[
+\widehat{\vct{x}}^{\,0} \propto \vct{v}_{\max}(\vct{Y})
+\]
+\[
+\vct{z}^{\,s+1} = \vct{Y}\vct{z}^{\,s}
+\]
+\[
+\vct{z}^{\,s+1}
+\leftarrow
+\frac{\vct{z}^{\,s+1}}{\norm{\vct{z}^{\,s+1}}}
+\]
+\[
+\widehat{\vct{x}}^{\,0}
 \approx
-\mcl{A}_{\mcl{I}_t}^\ast
-\left(
-\vct{m}_{\mcl{I}_t}^{(t)}
-\odot
-\vct{r}_{\mcl{I}_t}^{(t)}
-\odot
-\vct{u}_{\mcl{I}_t}^{(t)}
-\right).
+\vct{z}^{\,s_{\max}}
 \]
 
-The gain is computational. When \(m\) is large, full-gradient methods may be too
-expensive per iteration. ITWF reduces the per-step cost and can make progress
-more frequently. The price is variance: each step is noisier because it sees
-only a subset of the data. Truncation helps control this variance by screening
-out obviously unreliable sampled coordinates.
+\section{WF}
 
-From an intuitive viewpoint, ITWF says that one does not need to inspect the
-entire measurement ensemble at every step to move in the right direction. It is
-enough to use a small but trustworthy random view of the data, provided that the
-initialization is good and the stochastic updates are controlled.
-
-\section{Amplitude-Based Methods}
-
-Amplitude-based methods start from the residual
+% Idea: primer algoritmo directo sobre intensidades.
 \[
-\vct{r}_{\mathrm{amp}}(\vct{x})
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{int}}(\vct{x})
 =
-\abs{\mcl{A}(\vct{x})} - \vct{b},
+\min_{\vct{x} \in \C^n}
+\frac{1}{4m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}}^2 - y_i\right)^2
 \]
-and therefore compare the current iterate with the data directly on the
-amplitude scale. Their generic search direction has the form
 \[
-\mcl{A}^\ast
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+r_i^{\,t} = \abs{u_i^{\,t}}^2 - y_i
+\]
+\[
+q_i^{\,t} = r_i^{\,t} u_i^{\,t}
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+\[
+\text{medir amplitud}
+\longrightarrow
+\text{extraer fase local}
+\longrightarrow
+\text{recortar}
+\longrightarrow
+\text{corregir}
+\]
+\[
+\vct{x}^{\,t}
+\longrightarrow
+\vct{u}^{\,t}
+\longrightarrow
+\vct{r}_{\mathrm{int}}^{\,t}
+\longrightarrow
+\vct{q}^{\,t}
+\longrightarrow
+\vct{g}^{\,t}
+\longrightarrow
+\vct{x}^{\,t+1}
+\]
+
+\section{TWF}
+
+% Idea: mismo problema que WF, pero ignorando mediciones poco confiables.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{int}}(\vct{x})
+=
+\min_{\vct{x} \in \C^n}
+\frac{1}{4m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}}^2 - y_i\right)^2
+\]
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+r_i^{\,t} = \abs{u_i^{\,t}}^2 - y_i
+\]
+\[
+\bar{r}^{\,t} = \frac{1}{m}\sum_{i=1}^m \abs{r_i^{\,t}}
+\]
+\[
+\mathcal{E}_{1,i}
+=
+\left\{
+\alpha_z^{\mathrm{lb}}
+\le
+\frac{\abs{u_i^{\,t}}}{\norm{\vct{x}^{\,t}}}
+\le
+\alpha_z^{\mathrm{ub}}
+\right\}
+\]
+\[
+\mathcal{E}_{2,i}
+=
+\left\{
+\abs{r_i^{\,t}}
+\le
+\alpha_h \bar{r}^{\,t}\frac{\abs{u_i^{\,t}}}{\norm{\vct{x}^{\,t}}}
+\right\}
+\]
+\[
+q_i^{\,t} =
+1_{\mathcal{E}_{1,i}\cap\mathcal{E}_{2,i}}
+\,
+r_i^{\,t}\frac{u_i^{\,t}}{\abs{u_i^{\,t}}^2+\varepsilon}
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+\[
+\text{medir amplitud}
+\longrightarrow
+\text{extraer fase local}
+\longrightarrow
+\text{pesar suavemente}
+\longrightarrow
+\text{corregir}
+\]
+\[
+\text{medir}
+\longrightarrow
+\text{comparar}
+\longrightarrow
+\text{quedarse solo con lo confiable}
+\longrightarrow
+\text{corregir}
+\]
+
+\section{Median-TWF}
+
+% Idea: el umbral ahora depende de la mediana, no de la media.
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+r_i^{\,t} = \abs{u_i^{\,t}}^2 - y_i
+\]
+\[
+\widetilde{r}
+=
+\operatorname{median}
 \left(
-\vct{q}(\vct{x})
-\odot
-\operatorname{sgn}_c(\mcl{A}(\vct{x}))
-\right),
+\abs{r_1^{\,t}},
+\dots,
+\abs{r_m^{\,t}}
+\right)
 \]
-where \(\vct{q}(\vct{x})\) collects residuals together with masks or weights.
-Compared with intensity-based methods, the important conceptual shift is that
-the mismatch is measured before squaring, which often yields more balanced local
-corrections.
-
-\subsection{Truncated Amplitude Flow (TAF)}
-
-Truncated Amplitude Flow is the amplitude-based analogue of the truncation idea.
-It optimizes the amplitude least-squares objective
 \[
+\mathcal{E}^{\mathrm{med}}_{2,i}
+=
+\left\{
+\abs{r_i^{\,t}}
+\le
+\alpha_h \widetilde{r}\frac{\abs{u_i^{\,t}}}{\norm{\vct{x}^{\,t}}}
+\right\}
+\]
+\[
+q_i^{\,t} =
+1_{\mathcal{E}_{1,i}\cap\mathcal{E}^{\mathrm{med}}_{2,i}}
+\,
+r_i^{\,t}\frac{u_i^{\,t}}{\abs{u_i^{\,t}}^2+\varepsilon}
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+\[
+\text{medir amplitud}
+\longrightarrow
+\text{extraer fase local}
+\longrightarrow
+\text{corregir sin recortes}
+\]
+
+\section{TAF}
+
+% Idea: cambiar de intensidades a amplitudes.
+\[
+\min_{\vct{x} \in \C^n}
 \mcl{F}_{\mathrm{amp}}(\vct{x})
 =
-\frac{1}{2m}\sum_{i=1}^m
-\left(
-\abs{\vct{a}_i^H \vct{x}} - b_i
-\right)^2,
+\min_{\vct{x} \in \C^n}
+\frac{1}{2m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}} - b_i\right)^2
 \]
-but updates only with coordinates that are considered reliable.
-
-If
 \[
-\vct{u}^{(t)} = \mcl{A}(\vct{x}^{(t)}),
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+d_i^{\,t} = \frac{u_i^{\,t}}{\max(\abs{u_i^{\,t}},\varepsilon)}
+\]
+\[
+q_i^{\,t} =
+1_{\left\{
+\frac{\abs{u_i^{\,t}}}{b_i} \ge \frac{1}{1+\gamma}
+\right\}}
+\left(u_i^{\,t} - b_i d_i^{\,t}\right)
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+
+\section{RAF}
+
+% Idea: en vez de truncar fuerte, pesar suave.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{amp}}(\vct{x})
+=
+\min_{\vct{x} \in \C^n}
+\frac{1}{2m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}} - b_i\right)^2
+\]
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+d_i^{\,t} = \frac{u_i^{\,t}}{\max(\abs{u_i^{\,t}},\varepsilon)}
+\]
+\[
+\rho_i^{\,t} = \frac{\abs{u_i^{\,t}}}{b_i+\varepsilon}
+\]
+\[
+w_i^{\,t} = \frac{\rho_i^{\,t}}{\rho_i^{\,t} + \beta}
+\]
+\[
+q_i^{\,t} = w_i^{\,t}\left(u_i^{\,t} - b_i d_i^{\,t}\right)
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+
+\section{RWF}
+
+% Idea: el metodo de amplitud mas simple del grupo.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{amp}}(\vct{x})
+=
+\min_{\vct{x} \in \C^n}
+\frac{1}{2m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}} - b_i\right)^2
+\]
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+d_i^{\,t} = \frac{u_i^{\,t}}{\max(\abs{u_i^{\,t}},\varepsilon)}
+\]
+\[
+q_i^{\,t} = u_i^{\,t} - b_i d_i^{\,t}
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+
+\section{ITWF}
+
+% Idea: aprender con pocas mediciones por paso.
+\[
+\mathcal{S}_t \subset \{1,\dots,m\}
+\]
+\[
+\abs{\mathcal{S}_t} = k
+\]
+\[
+\bar{y} = \frac{1}{m}\sum_{i=1}^m y_i
+\]
+\[
+\vct{u}_{\mathcal{S}_t}^{\,t} = \vct{A}_{\mathcal{S}_t}\vct{x}^{\,t}
+\]
+\[
+\mathcal{E}_{3,i}
+=
+\left\{
+y_i \le \alpha_y^2 \bar{y}
+\right\}
+\]
+\[
+q_i^{\,t}
+=
+1_{\mathcal{E}_{1,i}\cap\mathcal{E}_{3,i}}
+\left(\abs{u_i^{\,t}}^2-y_i\right)\frac{u_i^{\,t}}{\abs{u_i^{\,t}}^2+\varepsilon},
 \qquad
-\vct{r}_{\mathrm{amp}}^{(t)} = \abs{\vct{u}^{(t)}} - \vct{b},
+i \in \mathcal{S}_t
 \]
-then the idealized TAF direction is
 \[
-\vct{g}_{\mathrm{TAF}}^{(t)}
+\vct{g}_t = \frac{1}{k}\vct{A}_{\mathcal{S}_t}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}_t
+\]
+\[
+\text{usar pocas mediciones}
+\longrightarrow
+\text{corregir rapido}
+\longrightarrow
+\text{repetir muchas veces}
+\]
+
+\section{PRIME}
+
+% Idea: cambiar la variable x por la matriz X = xx*.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{int}}(\vct{x})
 =
-\mcl{A}^\ast
-\left(
-\vct{m}^{(t)}
-\odot
-\vct{r}_{\mathrm{amp}}^{(t)}
-\odot
-\operatorname{sgn}_c(\vct{u}^{(t)})
-\right),
+\min_{\vct{x} \in \C^n}
+\frac{1}{4m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}}^2 - y_i\right)^2
 \]
-followed by
 \[
-\vct{x}^{(t+1)}
+\vct{X} = \vct{x}\vct{x}^\ast
+\]
+\[
+\vct{X} \succeq 0
+\]
+\[
+\operatorname{rank}(\vct{X})=1
+\]
+\[
+\min_{\vct{X} \succeq 0,\; \operatorname{rank}(\vct{X})=1}
+\frac{1}{4m}\sum_{i=1}^m \left(\operatorname{tr}(\vct{a}_i \vct{a}_i^\ast \vct{X}) - y_i\right)^2
+\]
+\[
+\mcl{Q}(\vct{y}) = \vct{A}^\ast \operatorname{Diag}(\vct{y}) \vct{A}
+\]
+\[
+\mcl{Q}\!\left(\abs{\vct{A}\vct{x}^{\,t}}^2\right)
 =
-\vct{x}^{(t)} - \mu_t \vct{g}_{\mathrm{TAF}}^{(t)}.
+\vct{A}^\ast \operatorname{Diag}\!\left(\abs{\vct{A}\vct{x}^{\,t}}^2\right)\vct{A}
 \]
-
-The role of the mask is similar to that in TWF, but the geometry is somewhat
-different. In amplitude-based methods, the residual is measured in the same
-scale as the data themselves. As a result, the truncation criterion is often
-interpreted as keeping only those coordinates for which the predicted field has
-enough magnitude to make its phase direction meaningful. Coordinates with tiny
-\(\abs{u_i^{(t)}}\) may yield unstable sign information and are therefore poor
-guides for descent.
-
-TAF is important because it shows that truncation is not tied to the intensity
-loss specifically. It is a more general principle: whenever some coordinates are
-geometrically unreliable, one can improve the update by refusing to trust them.
-
-\subsection{Reweighted Amplitude Flow (RAF)}
-
-Reweighted Amplitude Flow replaces the hard accept-or-reject logic of TAF by a
-softer mechanism. Instead of assigning each coordinate either weight \(0\) or
-weight \(1\), RAF attaches a continuously varying weight that reflects how
-reliable or informative the coordinate appears to be.
-
-Its generic update has the form
 \[
-\vct{g}_{\mathrm{RAF}}^{(t)}
+\vct{M}_t
 =
-\mcl{A}^\ast
-\left(
-\vct{w}^{(t)}
-\odot
-\vct{r}_{\mathrm{amp}}^{(t)}
-\odot
-\operatorname{sgn}_c(\vct{u}^{(t)})
-\right),
+\frac{1}{2}\left(
+\vct{x}^{\,t}(\vct{x}^{\,t})^\ast
++
+\frac{\mcl{Q}(\vct{y})-\mcl{Q}\!\left(\abs{\vct{A}\vct{x}^{\,t}}^2\right)}{L}
++
+\left[
+\vct{x}^{\,t}(\vct{x}^{\,t})^\ast
++
+\frac{\mcl{Q}(\vct{y})-\mcl{Q}\!\left(\abs{\vct{A}\vct{x}^{\,t}}^2\right)}{L}
+\right]^\ast
+\right)
 \]
-with
 \[
-\vct{x}^{(t+1)}
-=
-\vct{x}^{(t)} - \mu_t \vct{g}_{\mathrm{RAF}}^{(t)}.
+\lambda_t = \lambda_{\max}(\vct{M}_t)
 \]
-The weights \(\vct{w}^{(t)}\) are chosen so that coordinates with better local
-agreement or better signal-to-noise characteristics influence the update more
-strongly.
-
-The conceptual difference from TAF is worth emphasizing. TAF says: if a
-measurement looks unreliable, discard it. RAF says: almost all measurements may
-still contain useful information, but not in equal amounts. Reweighting is thus
-a more graded notion of trust. It aims to preserve more information than hard
-truncation while still avoiding the instability that would come from treating
-all coordinates identically.
-
-This makes RAF a natural refinement of TAF. Once one accepts that not all
-coordinates should contribute equally, the next question is whether a binary mask
-is too crude. RAF answers that question by replacing hard thresholds with
-adaptive weighting.
-
-\subsection{Reshaped Wirtinger Flow (RWF)}
-
-Reshaped Wirtinger Flow occupies an intermediate conceptual position. It is often
-presented as a way of modifying the loss geometry so that the search direction
-behaves more favorably than in plain intensity least squares, especially far
-from the solution.
-
-At a high level, RWF replaces the raw quartic intensity loss by a reshaped
-objective whose derivative leads to a better-conditioned gradient. In operator
-form, its updates can still be read through the same general template:
 \[
-\vct{x}^{(t+1)}
-=
-\vct{x}^{(t)}
--
-\mu_t
-\mcl{A}^\ast
-\left(
-\vct{q}^{(t)}
-\right),
+\vct{v}_t = \vct{v}_{\max}(\vct{M}_t)
 \]
-but the vector \(\vct{q}^{(t)}\) is no longer the plain intensity residual times
-the predicted field. Instead, it is derived from a reshaped penalty designed to
-reduce the distortions caused by very large residuals or poor scaling.
-
-The conceptual lesson is that there are two ways to improve a difficult descent
-direction. One can keep the same loss but censor some coordinates, as in TWF or
-TAF. Or one can modify the loss itself so that its derivative has better
-behavior. RWF belongs to the second family of ideas. It does not simply ignore
-bad coordinates; it changes the shape of the penalty landscape they generate.
-
-\subsection{Conceptual comparison of TAF, RAF, and RWF}
-
-These three methods belong to the same broad amplitude-oriented viewpoint, but
-they intervene at different points of the optimization pipeline.
-
-\begin{enumerate}[leftmargin=1.5em, itemsep=0.25em]
-\item TAF changes which measurements contribute by using truncation.
-\item RAF changes how strongly each measurement contributes by using adaptive
-weights.
-\item RWF changes the effective geometry of the loss itself through a reshaped
-penalty.
-\end{enumerate}
-
-Another way to say this is that the three methods answer the same question in
-different ways: how should one prevent a small set of unreliable or badly scaled
-coordinates from dominating the update?
-
-TAF answers with exclusion. RAF answers with graded trust. RWF answers with a
-different objective geometry. From a tutorial perspective, this comparison is
-more important than the precise constants in any single formula, because it
-reveals the design logic that underlies a large part of the phase retrieval
-literature.
-
-\section{Lifted Methods and Majorization-Minimization}
-
-So far, all methods have worked directly with the signal variable
-\(\vct{x} \in \C^n\). Lifted methods take a different route. Instead of
-optimizing over the signal itself, they rewrite the problem in terms of the
-rank-one matrix
 \[
-\vct{X} = \vct{x}\vct{x}^H.
+\vct{x}^{\,t+1} = \sqrt{\lambda_{\max}(\vct{M}_t)} \, \vct{v}_{\max}(\vct{M}_t)
 \]
-The gain is that the measurement model becomes linear in \(\vct{X}\). The cost
-is that one must now enforce structural constraints such as positive
-semidefiniteness and rank one.
-
-\subsection{Lifted reformulation}
-
-Recall that for each sensing vector \(\vct{a}_i\),
 \[
-y_i = \abs{\vct{a}_i^H \vct{x}_\star}^2.
+\vct{x}^{\,t+1} = \sqrt{\lambda_t} \, \vct{v}_t
 \]
-Using the lifted matrix
 \[
-\vct{X}_\star = \vct{x}_\star \vct{x}_\star^H,
+\vct{x}^{\,t}
+\longrightarrow
+\vct{X}^{\,t}
+\longrightarrow
+\vct{M}_t
+\longrightarrow
+(\lambda_t,\vct{v}_t)
+\longrightarrow
+\vct{x}^{\,t+1}
 \]
-we can rewrite each intensity measurement as
-\[
-y_i
-=
-\vct{x}_\star^H \vct{a}_i \vct{a}_i^H \vct{x}_\star
-=
-\tr(\vct{a}_i \vct{a}_i^H \vct{X}_\star).
-\]
-This converts the nonlinear map in \(\vct{x}_\star\) into a linear functional of
-\(\vct{X}_\star\).
 
-If we define measurement matrices
-\[
-\vct{A}_i = \vct{a}_i \vct{a}_i^H,
-\]
-the noiseless phase retrieval problem becomes
-\[
-\text{find } \vct{X}
-\quad \text{such that} \quad
-\tr(\vct{A}_i \vct{X}) = y_i,
-\qquad i = 1, \dots, m.
-\]
-The nonlinearity has not disappeared, but it has been moved into the structural
-constraint that \(\vct{X}\) must come from a single vector.
+\section{Resumen final}
 
-\subsection{Rank-one matrix variable}
-
-Not every Hermitian matrix corresponds to a valid phase retrieval solution. The
-lifted variable must satisfy
+% Idea: cerrar con una sola tabla o mapa visual mas adelante.
 \[
-\vct{X} \succeq 0,
+\text{medir}
+\longrightarrow
+\text{comparar}
+\longrightarrow
+\text{corregir}
+\]
+\[
+\text{amplitudes}
 \qquad
-\operatorname{rank}(\vct{X}) = 1.
+\text{vs}
+\qquad
+\text{intensidades}
 \]
-The positive semidefinite constraint expresses the fact that
-\(\vct{X} = \vct{x}\vct{x}^H\) is a Gram matrix. The rank-one constraint
-expresses the fact that only one vector is generating the data.
-
-With this notation, the intensity least-squares objective can be written as
 \[
-\min_{\vct{X} \succeq 0,\ \operatorname{rank}(\vct{X})=1}
-\frac{1}{4m}
-\sum_{i=1}^m
-\left(
-\tr(\vct{A}_i \vct{X}) - y_i
-\right)^2.
+\text{gradiente completo}
+\qquad
+\text{vs}
+\qquad
+\text{truncado / pesado / incremental / MM}
 \]
-This formulation is useful because the observation model is now linear in the
-optimization variable. At the same time, the rank-one condition is highly
-nonconvex, so one should not think of lifting as making the problem easy for
-free. Rather, it changes the geometry in a way that can be exploited by
-different algorithmic tools.
 
-One of the main conceptual benefits of lifting is that it turns phase retrieval
-into a constrained low-rank matrix estimation problem. This opens the door to
-surrogate constructions, semidefinite relaxations, spectral projections, and MM
-schemes that are awkward to express directly in the vector variable.
+\section*{Notas para la siguiente iteracion}
 
-\subsection{Surrogates and majorization}
-
-Majorization-minimization is a general principle for handling difficult
-nonconvex objectives. Instead of minimizing the original function directly, one
-constructs at each iterate a surrogate function that satisfies two properties:
-\begin{enumerate}[leftmargin=1.5em, itemsep=0.25em]
-\item it agrees with the original objective at the current iterate,
-\item it upper bounds the original objective nearby and is easier to minimize.
-\end{enumerate}
-
-If the current iterate is \(\vct{X}^{(t)}\), an MM step builds a surrogate
-\[
-\mcl{G}(\vct{X} \mid \vct{X}^{(t)})
-\]
-such that
-\[
-\mcl{G}(\vct{X}^{(t)} \mid \vct{X}^{(t)})
-=
-\mcl{F}(\vct{X}^{(t)})
-\]
-and
-\[
-\mcl{G}(\vct{X} \mid \vct{X}^{(t)})
-\ge
-\mcl{F}(\vct{X})
-\]
-for relevant \(\vct{X}\). One then sets
-\[
-\vct{X}^{(t+1)}
-\in
-\arg\min_{\vct{X} \in \mcl{C}}
-\mcl{G}(\vct{X} \mid \vct{X}^{(t)}),
-\]
-where \(\mcl{C}\) denotes the feasible set, here typically the PSD rank-one set.
-
-The attraction of this framework is that it can transform a difficult nonlinear
-step into a sequence of easier spectral or projection problems. In phase
-retrieval, this is especially natural because the lifted variable lives in a
-space where quadratic measurements become linear traces. A carefully chosen
-surrogate can therefore reduce each step to a matrix update followed by a
-projection onto rank one.
-
-\subsection{PRIME}
-
-PRIME is best understood as a lifted MM method with a spectral rank-one
-projection at each iteration. Conceptually, it still seeks to match the
-intensity data, but instead of taking a plain gradient step in \(\vct{x}\), it
-builds a surrogate in the lifted space and then extracts the best rank-one PSD
-approximation.
-
-At a high level, PRIME starts from the same intensity objective
-\[
-\frac{1}{4m}\sum_{i=1}^m
-\left(
-\abs{\vct{a}_i^H \vct{x}}^2 - y_i
-\right)^2,
-\]
-but rewrites it over
-\[
-\vct{X} = \vct{x}\vct{x}^H.
-\]
-The algorithm then constructs a surrogate matrix whose dominant eigenpair encodes
-the next iterate. In this sense, the method blends three ideas:
-\begin{enumerate}[leftmargin=1.5em, itemsep=0.25em]
-\item lifting, to linearize the measurements in the matrix variable,
-\item MM, to replace the difficult objective by an easier local surrogate,
-\item spectral projection, to enforce the rank-one PSD structure.
-\end{enumerate}
-
-The resulting step can be summarized conceptually as follows. From the current
-iterate, one builds a Hermitian matrix
-\[
-\vct{M}_t,
-\]
-derived from the data and the current residual structure. One then computes its
-largest eigenvalue-eigenvector pair
-\[
-(\lambda_t, \vct{v}_t),
-\]
-and updates by setting
-\[
-\vct{x}^{(t+1)}
-=
-\sqrt{\max(\lambda_t,0)}\,\vct{v}_t,
-\]
-or a stabilized variant of this formula. This step is nothing more than the best
-rank-one PSD projection of the local surrogate.
-
-The important intuition is that PRIME does not descend by nudging the current
-signal in a gradient direction. Instead, it rebuilds at each iteration the best
-rank-one explanation of a surrogate matrix model. That makes it conceptually
-closer to alternating spectral estimation than to ordinary gradient descent,
-even though its objective is still rooted in intensity fitting.
-
-\section{Common Structure of the Algorithms}
-
-Although the methods discussed so far have different names, losses, and
-robustification strategies, most of them share the same high-level computational
-pattern. Recognizing that common structure is useful because it turns a long list
-of algorithms into a small number of reusable ideas.
-
-\subsection{Prediction in measurement space}
-
-Every iteration begins by mapping the current signal estimate into the
-measurement domain:
-\[
-\vct{u}^{(t)} = \mcl{A}(\vct{x}^{(t)}).
-\]
-This prediction step is universal. The algorithm cannot compare the current
-iterate with the data directly in signal space because the observations were not
-made there; they were made after the forward operator and the magnitude or
-intensity map.
-
-Once \(\vct{u}^{(t)}\) is available, all subsequent decisions are taken in the
-measurement space. This includes evaluating amplitudes or intensities, deciding
-which coordinates are trustworthy, and assembling the correction term. In that
-sense, the geometry of the data is inspected first where it is actually observed.
-
-\subsection{Construction of the effective residual}
-
-After prediction, the method builds a discrepancy vector. In the simplest cases
-this is just
-\[
-\vct{r}_{\mathrm{amp}}^{(t)} = \abs{\vct{u}^{(t)}} - \vct{b}
-\]
-or
-\[
-\vct{r}_{\mathrm{int}}^{(t)} = \abs{\vct{u}^{(t)}}^2 - \vct{y}.
-\]
-But in practice the raw residual is rarely used unchanged. Instead, most methods
-construct an effective correction vector
-\[
-\vct{q}^{(t)}
-\]
-that may include masks, robust weights, stochastic sampling, or reshaped
-penalties. Abstractly, one may write
-\[
-\vct{q}^{(t)}
-=
-\mcl{T}^{(t)}
-\left(
-\vct{u}^{(t)}, \vct{r}^{(t)}, \text{data}
-\right),
-\]
-where \(\mcl{T}^{(t)}\) denotes the method-specific transformation.
-
-This is where most algorithmic identities live. TWF changes \(\vct{q}^{(t)}\)
-through truncation. RAF changes it through weights. RWF changes it through a
-reshaped penalty. PRIME changes it indirectly by building a surrogate matrix
-instead of a direct residual vector. So even though the outer template is shared,
-the construction of the effective residual is what gives each method its
-character.
-
-\subsection{Backprojection through the adjoint}
-
-Once a correction is assembled in measurement space, it must be transported back
-to the signal domain. This is done through the adjoint operator:
-\[
-\vct{g}^{(t)} = \mcl{A}^\ast(\vct{q}^{(t)}).
-\]
-This backprojection step is one of the deepest commonalities among the methods.
-The forward operator converts signals into predicted measurements; the adjoint
-converts measurement discrepancies into signal-space search directions.
-
-For matrix sensing models, this is just multiplication by \(\vct{A}^H\). For
-structured operators, it may involve inverse transforms, mask adjoints, or other
-fast linear routines. But conceptually the role is the same: the adjoint answers
-the question, ``If the data mismatch looks like \(\vct{q}^{(t)}\), which signal
-perturbation best explains it to first order?''
-
-\subsection{Step-size choice and stopping criterion}
-
-After the direction \(\vct{g}^{(t)}\) is formed, the method still has to decide
-how far to move. In the gradient-type families, this leads to an update of the
-form
-\[
-\vct{x}^{(t+1)}
-=
-\vct{x}^{(t)} - \mu_t \vct{g}^{(t)},
-\]
-where \(\mu_t\) may be fixed, scheduled, normalized, or adapted. In MM-type
-methods such as PRIME, the analogue of the step size is encoded in the surrogate
-construction and in the spectral projection that follows it.
-
-Stopping rules are equally important. Since the target is defined only up to
-global phase, one should not judge progress by direct Euclidean comparison with a
-single representative unless a phase alignment has been performed. In practice,
-algorithms are often monitored through one or more of the following quantities:
-\begin{enumerate}[leftmargin=1.5em, itemsep=0.25em]
-\item decrease of the objective value,
-\item relative change between successive iterates,
-\item residual norm in measurement space,
-\item phase-aligned distance to the ground truth when a reference is available.
-\end{enumerate}
-
-This final layer of the common structure is easy to overlook, but it is crucial
-for understanding algorithm behavior in practice. Two methods may use very
-similar residuals and backprojections but behave quite differently because of
-how they normalize the step or decide that convergence has occurred.
-
-\section{Practical Considerations}
-
-The theoretical formulation of phase retrieval is elegant, but actual numerical
-behavior depends strongly on a small set of practical choices. In many cases,
-these choices matter as much as the formal distinction between one algorithm and
-another. A useful tutorial should therefore make explicit not only the update
-rules, but also the conditions under which those updates are likely to behave
-well.
-
-\subsection{Sensitivity to initialization}
-
-Among all practical issues, initialization is arguably the most decisive.
-Nonconvex phase retrieval methods often have a favorable local geometry near the
-solution orbit, but nothing guarantees that a completely arbitrary starting
-point will enter that region. This is why spectral initialization and its
-variants play such a central role.
-
-From an intuitive viewpoint, initialization determines whether the first few
-updates are informative or misleading. If the iterate is already correlated with
-\(\vct{x}_\star\), then the predicted field
-\[
-\mcl{A}(\vct{x}^{(t)})
-\]
-tends to carry meaningful directional information, and truncation or reweighting
-becomes a refinement. If the iterate is badly misaligned, the same residual
-rules may instead be dominated by accidental large coordinates or unstable phase
-estimates.
-
-This also explains why different papers place so much emphasis on method-specific
-initializers. The initializer is not merely a convenient starting value; it is
-part of the algorithmic design. In many cases, the convergence theory is
-conditional on starting from a basin that the initializer is specifically meant
-to enter.
-
-\subsection{Role of truncation}
-
-Truncation appears in several places in the phase retrieval literature, and it
-is useful to think of it as a trust mechanism. The algorithm asks at each
-iteration which measurements should be treated as locally informative and which
-should be treated as potentially misleading.
-
-The need for such a mechanism is easy to understand. Residuals are formed in
-measurement space, and some coordinates can become abnormally large either
-because the iterate is still poor, because the sensing model is badly scaled, or
-because the data are noisy. If those coordinates are allowed to dominate the
-update, the backprojected direction may point away from the useful local
-geometry.
-
-Truncation is therefore not an ad hoc trick but an answer to a structural
-problem: the raw gradient may not be a reliable estimator of the descent
-direction when a small subset of coordinates has pathological influence. Hard
-masks, median-based rules, and weighted schemes are all different ways of
-regularizing this issue.
-
-\subsection{Computational cost}
-
-The cost of a phase retrieval method is usually dominated by how often it
-applies the forward operator \(\mcl{A}\) and its adjoint \(\mcl{A}^\ast\), and
-by whether it needs eigenvector computations in addition to these operator
-calls.
-
-For matrix-based sensing with dense \(\vct{A} \in \C^{m \times n}\), one
-application of the forward map and one application of the adjoint each cost
-roughly \(O(mn)\). In structured models such as coded diffraction, the cost is
-instead driven by fast transforms and diagonal modulations, often reducing the
-dominant operations to FFT-like complexity.
-
-This distinction matters when comparing algorithms. Full-gradient methods such
-as WF may be simple conceptually but expensive when \(m\) is large. Incremental
-or mini-batch variants such as ITWF reduce the per-iteration cost at the price
-of higher variance. Spectral initializers and lifted MM methods may require
-additional power iterations or dominant-eigenvector computations, which can be
-cheap or expensive depending on whether the relevant matrix actions are
-available implicitly.
-
-For this reason, ``faster'' should never be interpreted only in terms of the
-number of iterations. A method that converges in fewer iterations may still be
-slower wall-clock-wise if each iteration uses substantially more operator
-applications or more expensive spectral subroutines.
-
-\subsection{Numerical stability}
-
-Many formulas in phase retrieval look clean on paper but become unstable when
-implemented naively. The most common source of instability is division by small
-quantities, especially when amplitude-based directions involve terms like
-\[
-\frac{u_i}{\abs{u_i}}.
-\]
-If \(\abs{u_i}\) is tiny, the phase direction is numerically unreliable and may
-amplify floating-point noise.
-
-This is why practical implementations often introduce a small stabilization
-parameter \(\varepsilon > 0\) and use expressions such as
-\[
-\frac{u_i}{\abs{u_i} + \varepsilon}.
-\]
-Similarly, reshaped penalties, clipped residuals, and normalized steps are often
-as much about numerical robustness as about abstract optimization geometry.
-
-Another stability issue concerns scaling. If the forward operator, data, or
-step-size rule are poorly normalized, then even a mathematically correct update
-may oscillate, stagnate, or diverge in finite precision. In practice, stable
-phase retrieval depends on a consistent interaction between normalization,
-initialization, and descent dynamics.
-
-\section{Summary and Outlook}
-
-The central message of this tutorial is that phase retrieval is best understood
-as a structured family of nonconvex inverse problems rather than as a
-collection of isolated algorithms. Once the measurement model and its global
-phase symmetry are made explicit, many seemingly different methods can be seen
-as variations on a shared computational template.
-
-\subsection{Conceptual map of the tutorial}
-
-The tutorial has followed a deliberate progression. It began by identifying the
-core obstacle: the forward operator is linear, but the observation discards
-phase through magnitude or intensity measurements. It then introduced the two
-main optimization viewpoints, amplitude-based and intensity-based, and explained
-how residuals, loss functions, and spectral initializers arise naturally from
-those viewpoints.
-
-The algorithmic sections then showed that most methods differ in one of four
-main ways:
-\begin{enumerate}[leftmargin=1.5em, itemsep=0.25em]
-\item which residual is used,
-\item which measurements are trusted,
-\item how those trusted measurements are weighted or reshaped,
-\item whether the method works directly in the signal variable or in a lifted
-matrix variable.
-\end{enumerate}
-This map is more useful than memorizing formulas one by one, because it lets new
-methods be interpreted immediately in terms of the design choices they make.
-
-\subsection{What the methods share and how they differ}
-
-At a sufficiently abstract level, nearly all methods discussed here perform the
-same cycle:
-\begin{enumerate}[leftmargin=1.5em, itemsep=0.25em]
-\item predict measurements from the current iterate,
-\item compare those predictions with the observed data,
-\item transform the discrepancy into an effective correction,
-\item send that correction back to the signal domain,
-\item update the current estimate.
-\end{enumerate}
-
-What changes from one method to another is the interpretation of discrepancy and
-the amount of trust assigned to each coordinate. WF uses the full smooth
-intensity gradient. TWF and related variants screen measurements through
-truncation. TAF and RAF work on the amplitude scale and emphasize the complex
-sign geometry of the field. RWF changes the loss geometry. PRIME leaves the
-direct gradient paradigm and replaces it with a lifted MM step followed by a
-rank-one spectral projection.
-
-Thus the real taxonomy is not just a list of names. It is a list of answers to
-the same structural question: how should one exploit incomplete magnitude-only
-measurements to construct a stable and informative search direction?
-
-\subsection{Directions for further study}
-
-There are several natural directions beyond the scope of this first tutorial.
-One is theory: precise recovery guarantees under Gaussian or structured sensing,
-sample complexity thresholds, and the geometry of the loss landscape near and
-far from the solution set. Another is modeling: noisy data, Poisson
-observations, model mismatch, and application-specific forward operators arising
-in coherent imaging.
-
-A second direction is algorithm design. The methods discussed here already show
-the main design axes of the field, but modern work continues to explore better
-surrogates, faster stochastic schemes, learned priors, plug-and-play
-regularization, and hybrid model-driven/data-driven strategies.
-
-Finally, there is the question of implementation. For anyone working with a
-real codebase, the most productive next step is often to connect the abstract
-objects introduced here
-\[
-\mcl{A},\quad \mcl{A}^\ast,\quad \vct{r}_{\mathrm{amp}},\quad
-\vct{r}_{\mathrm{int}},\quad \mcl{F}_{\mathrm{amp}},\quad
-\mcl{F}_{\mathrm{int}}
-\]
-to the exact tensors, normalization conventions, and update rules used in the
-software. Once that bridge is built, the algorithms cease to be opaque formulas
-and become understandable computational mechanisms.
+% Este bloque sirve como guia de escritura futura.
+\begin{itemize}[leftmargin=1.2em]
+  \item Mantener una sola idea nueva por seccion.
+  \item Usar primero escalares, luego vectores, luego matrices.
+  \item Repetir la misma estructura visual en todos los algoritmos:
+  problema, error, update.
+  \item Dejar la notacion completa solo despues de la intuicion.
+\end{itemize}
 
 \end{document}
