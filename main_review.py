@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 import torch
+import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 from tqdm.auto import tqdm
 
@@ -251,6 +252,35 @@ def _normalize_batch_vectors(x: torch.Tensor, eps: float) -> torch.Tensor:
     return x / (torch.linalg.norm(x, dim=1, keepdim=True) + eps)
 
 
+def _gaussian_kernel2d(size: int, sigma: float, dtype, device: torch.device) -> torch.Tensor:
+    size = max(1, int(size))
+    if size % 2 == 0:
+        size += 1
+    radius = size // 2
+    axis = torch.arange(-radius, radius + 1, dtype=dtype, device=device)
+    kernel_1d = torch.exp(-0.5 * (axis / max(float(sigma), 1e-8)) ** 2)
+    kernel_1d = kernel_1d / kernel_1d.sum().clamp_min(1e-12)
+    kernel_2d = kernel_1d[:, None] * kernel_1d[None, :]
+    return kernel_2d.view(1, 1, size, size)
+
+
+def _apply_gaussian_filter_complex(x: torch.Tensor, kernel: torch.Tensor) -> torch.Tensor:
+    padding = kernel.shape[-1] // 2
+    real = F.conv2d(x.real, kernel.to(dtype=x.real.dtype, device=x.device), padding=padding)
+    imag = F.conv2d(x.imag, kernel.to(dtype=x.real.dtype, device=x.device), padding=padding)
+    return torch.complex(real, imag)
+
+
+def _top_measurement_support(y: torch.Tensor, p: float) -> Tuple[torch.Tensor, int]:
+    bsz = y.shape[0]
+    y_flat = y.reshape(bsz, -1)
+    keep = max(1, min(y_flat.shape[1], int(math.ceil(y_flat.shape[1] / max(float(p), 1.0)))))
+    idx = torch.topk(y_flat, k=keep, dim=1, largest=True, sorted=False).indices
+    support = torch.zeros_like(y_flat)
+    support.scatter_(1, idx, 1.0)
+    return support.reshape_as(y), keep
+
+
 def _spectral_power_init(
     y: torch.Tensor,
     physics: ReviewCodedDiffractionPhysics,
@@ -274,6 +304,29 @@ def _spectral_power_init(
         x = physics.field_adjoint(coeff * u)
         x = _normalize_batch_vectors(x, eps)
     return x
+
+
+def _proposed_init(
+    y: torch.Tensor,
+    physics: ReviewCodedDiffractionPhysics,
+    seed: int,
+    cfg: Dict[str, float],
+    init_power_iters: int,
+) -> torch.Tensor:
+    bsz, snapshots, n, _ = y.shape
+    eps = cfg["eps"]
+    support, keep = _top_measurement_support(y, cfg["init_proposed_p"])
+    kernel = _gaussian_kernel2d(int(cfg["init_proposed_kernel_size"]), float(cfg["init_proposed_sigma"]), physics.dtype, y.device)
+    x = torch.randn((bsz, n * n), generator=_make_generator(seed, y.device), dtype=physics.dtype, device=y.device).to(physics.cdtype)
+    x = _normalize_batch_vectors(x, eps)
+
+    for _ in range(max(1, init_power_iters)):
+        x = physics.field_adjoint(support.to(physics.cdtype) * physics.field(x))
+        x = _apply_gaussian_filter_complex(x.reshape(bsz, 1, n, n), kernel).reshape(bsz, -1)
+        x = _normalize_batch_vectors(x, eps)
+
+    normest = torch.sqrt(y.reshape(bsz, -1).mean(dim=1, keepdim=True).clamp_min(eps)).to(physics.cdtype)
+    return x * normest
 
 
 def _alternating_projection_init(
@@ -712,6 +765,9 @@ def _build_initial_guess(
             )
             x0 = _spectral_power_init(y, physics, init_power_iters, seed, eps)
         return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
+    if init_name == "proposed":
+        x0 = _proposed_init(y, physics, seed, cfg, init_power_iters)
+        return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
     if init_name == "alternating_projection":
         x0 = _alternating_projection_init(y, physics, init_power_iters, seed, eps)
         return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
@@ -773,6 +829,9 @@ def _apply_stabilized_step(
 def _method_cfg_from_args(args: argparse.Namespace) -> Dict[str, float]:
     return {
         "eps": args.eps,
+        "init_proposed_p": args.init_proposed_p,
+        "init_proposed_kernel_size": args.init_proposed_kernel_size,
+        "init_proposed_sigma": args.init_proposed_sigma,
         "twf_alpha_h": args.twf_alpha_h,
         "twf_z_lb": args.twf_z_lb,
         "twf_z_ub": args.twf_z_ub,
@@ -1611,18 +1670,13 @@ def build_argparser() -> argparse.ArgumentParser:
         "--x-init",
         type=str,
         default="spectral",
-        choices=["ones", "random_unit", "spectral", "alternating_projection", "taf_warm", "taf_ones_warm"],
+        choices=["ones", "random_unit", "spectral", "proposed", "alternating_projection", "taf_warm", "taf_ones_warm"],
     )
     parser.add_argument("--project-init", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--recon-iters", type=int, default=200)
     parser.add_argument("--recon-lr", type=float, default=3e-1)
     parser.add_argument("--curve-samples", type=int, default=512)
-    parser.add_argument(
-        "--run-tuning",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Run validation tuning before comparison/full-test to maximize per-method performance.",
-    )
+    parser.add_argument("--run-tuning",action=argparse.BooleanOptionalAction, default=True, help="Run validation tuning before comparison/full-test to maximize per-method performance.",)
     parser.add_argument("--run-comparison", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--run-full-test", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--method-overrides-json", type=str, default=None)
@@ -1634,14 +1688,12 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--n-test", type=int, default=5000)
     parser.add_argument("--tune-samples", type=int, default=512)
     parser.add_argument("--tune-max-iters", type=int, default=200)
-    parser.add_argument(
-        "--tune-lr-grid",
-        nargs="+",
-        type=float,
-        default=[1e-3, 3e-3, 1e-2, 3e-2, 1e-1, 3e-1, 1.0, 3.0],
-    )
+    parser.add_argument("--tune-lr-grid",nargs="+", type=float, default=[1e-3, 3e-3, 1e-2, 3e-2, 1e-1, 3e-1, 1.0, 3.0],)
     parser.add_argument("--phase-mode", type=str, default="signed_pi", choices=["signed_pi", "zero_to_2pi", "unit_interval"])
     parser.add_argument("--init-power-iters", type=int, default=30)
+    parser.add_argument("--init-proposed-p", type=float, default=4.0)
+    parser.add_argument("--init-proposed-kernel-size", type=int, default=5)
+    parser.add_argument("--init-proposed-sigma", type=float, default=1.0)
     parser.add_argument("--data-dir", type=str, default="./data")
     parser.add_argument("--results-dir", type=str, default="./results/reconstruction_methods_review")
     parser.add_argument("--eps", type=float, default=1e-8)
