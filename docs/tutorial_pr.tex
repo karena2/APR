@@ -1,0 +1,812 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\geometry{margin=1in}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  pdftitle={Tutorial PR},
+  pdfauthor={Codex}
+}
+
+\title{Tutorial Intuitivo de Phase Retrieval}
+\author{Borrador pedagogico}
+\date{2026-04-07}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
+\newcommand{\vct}[1]{\mathbf{#1}}
+\newcommand{\mcl}[1]{\mathcal{#1}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este documento es un borrador para un tutorial de \emph{phase retrieval}
+explicado en orden pedagogico, desde el caso mas simple hasta los algoritmos del
+repositorio. La idea es avanzar con ecuaciones pequenas, visibles y progresivas:
+primero una sola medicion, luego muchas mediciones, despues la funcion objetivo y,
+al final, las reglas de actualizacion de cada metodo.
+\end{abstract}
+
+\section*{Orden pedagogico propuesto}
+
+\begin{enumerate}[leftmargin=1.4em]
+  \item Empezar con una sola cantidad escondida.
+  \item Mostrar que medimos modulo o intensidad, no fase.
+  \item Pasar de una ecuacion a muchas ecuaciones.
+  \item Escribir el problema inverso completo.
+  \item Definir una funcion de error.
+  \item Introducir la idea de corregir una adivinanza.
+  \item Presentar primero los metodos mas directos.
+  \item Dejar truncamientos, pesos y version incremental para despues.
+  \item Cerrar con la vision levantada de PRIME.
+\end{enumerate}
+
+\section{Notacion inicial}
+
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.24\linewidth}>{\raggedright\arraybackslash}p{0.15\linewidth}>{\raggedright\arraybackslash}p{0.53\linewidth}}
+\toprule
+Simbolo & Tipo & Significado \\
+\midrule
+\endfirsthead
+\toprule
+Simbolo & Tipo & Significado \\
+\midrule
+\endhead
+\endfoot
+\bottomrule
+\endlastfoot
+\(\R, \C\) & Conjuntos & Numeros reales y complejos. \\
+\(m, n, k\) & Enteros & Numero de mediciones, dimension de la senal y tamano de submuestra. \\
+\(i, t, s\) & Indices & Indice de medicion, indice de iteracion e indice de iteracion interna en potencia. \\
+\(^{\,t}, ^{\,t+1}, ^{\,0}\) & Superindices & Iteracion actual, iteracion siguiente e inicializacion. \\
+\(s_{\max}\) & Entero & Numero total de pasos del metodo de potencia en la inicializacion. \\
+\(x, y\) & Escalares & Cantidades reales en ejemplos simples. \\
+\(u_i, b_i, y_i\) & Escalares & Campo, amplitud e intensidad de la medicion \(i\). \\
+\(\mu\) & Escalar & Paso de actualizacion. \\
+\(\varepsilon\) & Escalar & Constante pequena para evitar division por cero. \\
+\(\beta, \gamma\) & Escalares & Parametros de reponderacion o truncamiento en algoritmos de amplitud. \\
+\(\alpha_z^{\mathrm{lb}}, \alpha_z^{\mathrm{ub}}, \alpha_h, \alpha_y\) & Escalares & Parametros de truncamiento en TWF, Median-TWF e ITWF. \\
+\(\theta, \phi\) & Escalares & Fases angulares. \\
+\(\bar{r}, \bar{y}\) & Escalares & Promedios usados para construir umbrales en TWF e ITWF. \\
+\(\widetilde{r}\) & Escalar & Mediana de residuos en Median-TWF. \\
+\(L\) & Escalar & Constante mayorante usada en PRIME. \\
+\(\lambda_t\) & Escalar & Mayor autovalor de la matriz surrogate en PRIME. \\
+\(r_i^{\,t}\) & Escalar & Residuo de intensidad de la medicion \(i\) en la iteracion \(t\). \\
+\(\rho_i, w_i\) & Escalares & Peso intermedio y peso final en RAF. \\
+\(w\) & Vector o peso generico & Pesos usados en inicializacion espectral. \\
+\(\vct{x}\) & Vector & Senal desconocida que queremos recuperar. \\
+\(\widehat{\vct{x}}\) & Vector & Estimacion o adivinanza actual de la senal. \\
+\(\vct{z}^{\,s}\) & Vector & Iterado interno del metodo de potencia para aproximar el autovector principal. \\
+\(\vct{a}_i\) & Vector & Fila \(i\)-esima del sistema de medicion, escrita como vector columna. \\
+\(\vct{u}, \widehat{\vct{u}}\) & Vectores & Campos predicho y estimado. \\
+\(\vct{u}_{\mathcal{S}_t}\) & Vector & Campo calculado solo en una submuestra de mediciones. \\
+\(\vct{b}, \vct{y}\) & Vectores & Amplitudes e intensidades observadas. \\
+\(\vct{r}_{\mathrm{amp}}, \vct{r}_{\mathrm{int}}\) & Vectores & Residuos en amplitudes e intensidades. \\
+\(\vct{q}\) & Vector & Cantidad intermedia que luego se proyecta con el adjunto. \\
+\(\vct{g}, \vct{g}_t\) & Vectores & Direccion de correccion o gradiente. \\
+\(d_i\) & Escalar complejo & Direccion de fase local normalizada en metodos de amplitud. \\
+\(\vct{v}_{\max}\) & Vector & Autovector principal de una matriz hermitiana. \\
+\(\vct{v}_t\) & Vector & Autovector principal elegido en PRIME en la iteracion \(t\). \\
+\(\vct{A}\) & Matriz & Matriz de medicion con \(m\) filas y \(n\) columnas. \\
+\(\vct{A}_{\mathcal{S}_t}\) & Matriz & Submatriz formada con las filas muestreadas en la iteracion \(t\). \\
+\(\vct{X}\) & Matriz & Variable levantada en PRIME, igual a \(\vct{x}\vct{x}^\ast\). \\
+\(\vct{Y}\) & Matriz & Matriz espectral de inicializacion. \\
+\(\vct{M}_t\) & Matriz & Matriz surrogate usada por PRIME en la iteracion \(t\). \\
+\(\mcl{A}\) & Operador & Regla que transforma una senal en mediciones. \\
+\(\mcl{Q}\) & Operador & Regla que transforma intensidades en una matriz cuadratica agregada. \\
+\(\mcl{F}_{\mathrm{amp}}\) & Funcion & Error cuadratico sobre amplitudes. \\
+\(\mcl{F}_{\mathrm{int}}\) & Funcion & Error cuadratico sobre intensidades. \\
+\(\mcl{F}\) & Funcion generica & Funcion objetivo cualquiera que se quiere disminuir. \\
+\(\nabla \mcl{F}\) & Vector/operador diferencial & Gradiente de la funcion objetivo. \\
+\(\mathcal{E}_{1,i}, \mathcal{E}_{2,i}, \mathcal{E}^{\mathrm{med}}_{2,i}, \mathcal{E}_{3,i}\) & Eventos & Reglas que deciden si una medicion participa o no en el update truncado. \\
+\(\mathcal{S}_t\) & Conjunto & Subconjunto de mediciones usado en ITWF. \\
+\(1_{\mathcal{E}}\) & Funcion indicadora & Vale \(1\) si el evento \(\mathcal{E}\) ocurre y \(0\) si no. \\
+\(\operatorname{Diag}(w)\) & Operador matricial & Matriz diagonal con entradas dadas por \(w\). \\
+\(\operatorname{median}(\cdot)\) & Funcion & Mediana de una coleccion de valores. \\
+\(\operatorname{tr}(\cdot)\) & Funcion & Traza de una matriz. \\
+\(\operatorname{rank}(\cdot)\) & Funcion & Rango de una matriz. \\
+\(\lambda_{\max}(\cdot)\) & Funcion & Mayor autovalor. \\
+\(\norm{\cdot}\) & Funcion & Norma euclidiana. \\
+\(\abs{\cdot}\) & Funcion & Modulo complejo o valor absoluto. \\
+\((\cdot)^\ast\) & Operador & Transpuesta conjugada. \\
+\(\overline{(\cdot)}\) & Operador & Conjugado complejo. \\
+\(\propto\) & Relacion & Igualdad salvo una constante de escala. \\
+\(\approx\) & Relacion & Aproximacion. \\
+\(\succeq 0\) & Restriccion matricial & Matriz semidefinida positiva. \\
+\(\vct{u} = \vct{A}\vct{x}\) & Ecuacion & Forma matricial concreta del modelo. \\
+\(\vct{u} = \mcl{A}(\vct{x})\) & Ecuacion & Forma abstracta del mismo modelo. \\
+\(\vct{x} \sim \vct{x}e^{j\phi}\) & Relacion & Ambiguedad de fase global: ambas senales producen las mismas mediciones sin fase. \\
+\end{longtable}
+\normalsize
+
+\section{Una cantidad escondida}
+
+% Idea: empezar con un numero y solo mostrar que perder el signo o la fase crea ambiguedad.
+\[
+x \in \R
+\]
+\[
+y = x^2
+\]
+\[
+x = \pm \sqrt{y}
+\]
+\[
+x_1 = 2,
+\qquad
+x_2 = -2
+\]
+\[
+x_1^2 = x_2^2 = 4
+\]
+\[
+y = 4
+\qquad \Longrightarrow \qquad
+x \in \{-2, 2\}
+\]
+
+\section{Una amplitud compleja}
+
+% Idea: pasar de signo a fase global.
+\[
+x \in \C
+\]
+\[
+y = \abs{x}
+\]
+\[
+x = y e^{j\theta}
+\]
+\[
+\theta \in [0,2\pi)
+\]
+\[
+\abs{y e^{j\theta}} = y
+\]
+\[
+\abs{y e^{j(\theta+\phi)}} = y
+\]
+\[
+y
+\qquad \Longrightarrow \qquad
+x = y e^{j\theta}
+\quad \text{con muchas fases posibles}
+\]
+
+\section{Una medicion lineal}
+
+% Idea: la senal no se mide directamente; primero pasa por una mezcla lineal.
+\[
+\vct{x} \in \C^n
+\]
+\[
+\vct{a}_i \in \C^n
+\]
+\[
+u_i = \vct{a}_i^\ast \vct{x}
+\]
+\[
+\vct{x}
+=
+\begin{bmatrix}
+x_1 \\
+x_2
+\end{bmatrix},
+\qquad
+\vct{a}_i
+=
+\begin{bmatrix}
+a_{i1} \\
+a_{i2}
+\end{bmatrix}
+\]
+\[
+u_i = \overline{a_{i1}}x_1 + \overline{a_{i2}}x_2
+\]
+\[
+b_i = \abs{u_i}
+\]
+\[
+y_i = \abs{u_i}^2
+\]
+\[
+y_i = b_i^2
+\]
+
+\section{Muchas pistas}
+
+% Idea: introducir el problema completo con varias mediciones.
+\[
+i = 1,\dots,m
+\]
+\[
+u_i = \vct{a}_i^\ast \vct{x}
+\]
+\[
+b_i = \abs{\vct{a}_i^\ast \vct{x}}
+\]
+\[
+y_i = \abs{\vct{a}_i^\ast \vct{x}}^2
+\]
+\[
+\vct{u}
+=
+\begin{bmatrix}
+u_1 \\
+\vdots \\
+u_m
+\end{bmatrix},
+\qquad
+\vct{b}
+=
+\begin{bmatrix}
+b_1 \\
+\vdots \\
+b_m
+\end{bmatrix},
+\qquad
+\vct{y}
+=
+\begin{bmatrix}
+y_1 \\
+\vdots \\
+y_m
+\end{bmatrix}
+\]
+
+\section{Forma matricial}
+
+% Idea: compactar todo en una sola ecuacion matricial.
+\[
+\vct{A} \in \C^{m \times n}
+\]
+\[
+\vct{A}
+=
+\begin{bmatrix}
+\vct{a}_1^\ast \\
+\vdots \\
+\vct{a}_m^\ast
+\end{bmatrix}
+\]
+\[
+\vct{u} = \vct{A}\vct{x}
+\]
+\[
+\vct{b} = \abs{\vct{A}\vct{x}}
+\]
+\[
+\vct{y} = \abs{\vct{A}\vct{x}}^2
+\]
+
+\section{Que queremos recuperar}
+
+% Idea: enunciar el problema inverso con la ambiguedad de fase global.
+\[
+\text{hallar } \vct{x}
+\]
+\[
+\text{a partir de } \vct{b} \text{ o } \vct{y}
+\]
+\[
+\vct{x} \sim \vct{x} e^{j\phi}
+\]
+\[
+\vct{A}(\vct{x}e^{j\phi}) = e^{j\phi}\vct{A}\vct{x}
+\]
+\[
+\abs{\vct{A}(\vct{x}e^{j\phi})} = \abs{\vct{A}\vct{x}}
+\]
+\[
+\abs{\vct{A}(\vct{x}e^{j\phi})}^2 = \abs{\vct{A}\vct{x}}^2
+\]
+
+\section{Medir que tan mala es una adivinanza}
+
+% Idea: pasar del problema inverso a una funcion de error.
+\[
+\widehat{\vct{x}} \in \C^n
+\]
+\[
+\widehat{\vct{u}} = \vct{A}\widehat{\vct{x}}
+\]
+\[
+\vct{r}_{\mathrm{amp}}(\widehat{\vct{x}})
+=
+\abs{\vct{A}\widehat{\vct{x}}} - \vct{b}
+\]
+\[
+\vct{r}_{\mathrm{int}}(\widehat{\vct{x}})
+=
+\abs{\vct{A}\widehat{\vct{x}}}^2 - \vct{y}
+\]
+\[
+\mcl{F}_{\mathrm{amp}}(\widehat{\vct{x}})
+=
+\frac{1}{2m}\norm{\vct{r}_{\mathrm{amp}}(\widehat{\vct{x}})}^2
+=
+\frac{1}{2m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \widehat{\vct{x}}} - b_i\right)^2
+\]
+\[
+\mcl{F}_{\mathrm{int}}(\widehat{\vct{x}})
+=
+\frac{1}{4m}\norm{\vct{r}_{\mathrm{int}}(\widehat{\vct{x}})}^2
+=
+\frac{1}{4m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \widehat{\vct{x}}}^2 - y_i\right)^2
+\]
+
+\section{Idea general de optimizacion}
+
+% Idea: estructura universal guess-measure-compare-correct.
+\[
+\widehat{\vct{x}}^{\,0}
+\]
+\[
+\widehat{\vct{x}}^{\,t}
+\longrightarrow
+\mcl{A}\!\left(\widehat{\vct{x}}^{\,t}\right)
+\longrightarrow
+\text{error}
+\longrightarrow
+\widehat{\vct{x}}^{\,t+1}
+\]
+\[
+\widehat{\vct{x}}^{\,t+1} = \widehat{\vct{x}}^{\,t} - \mu \vct{g}_t
+\]
+\[
+\vct{g}_t \approx \nabla \mcl{F}\!\left(\widehat{\vct{x}}^{\,t}\right)
+\]
+\[
+\mcl{F}\!\left(\widehat{\vct{x}}^{\,t+1}\right)
+\le
+\mcl{F}\!\left(\widehat{\vct{x}}^{\,t}\right)
+\]
+
+\section{Inicializacion}
+
+% Idea: antes de iterar, necesitamos una primera buena adivinanza.
+\[
+\widehat{\vct{x}}^{\,0} \approx \text{autovector principal}
+\]
+\[
+\vct{Y} = \frac{1}{m}\vct{A}^\ast \operatorname{Diag}(w) \vct{A}
+\]
+\[
+\widehat{\vct{x}}^{\,0} \propto \vct{v}_{\max}(\vct{Y})
+\]
+\[
+\vct{z}^{\,s+1} = \vct{Y}\vct{z}^{\,s}
+\]
+\[
+\vct{z}^{\,s+1}
+\leftarrow
+\frac{\vct{z}^{\,s+1}}{\norm{\vct{z}^{\,s+1}}}
+\]
+\[
+\widehat{\vct{x}}^{\,0}
+\approx
+\vct{z}^{\,s_{\max}}
+\]
+
+\section{WF}
+
+% Idea: primer algoritmo directo sobre intensidades.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{int}}(\vct{x})
+=
+\min_{\vct{x} \in \C^n}
+\frac{1}{4m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}}^2 - y_i\right)^2
+\]
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+r_i^{\,t} = \abs{u_i^{\,t}}^2 - y_i
+\]
+\[
+q_i^{\,t} = r_i^{\,t} u_i^{\,t}
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+\[
+\text{medir amplitud}
+\longrightarrow
+\text{extraer fase local}
+\longrightarrow
+\text{recortar}
+\longrightarrow
+\text{corregir}
+\]
+\[
+\vct{x}^{\,t}
+\longrightarrow
+\vct{u}^{\,t}
+\longrightarrow
+\vct{r}_{\mathrm{int}}^{\,t}
+\longrightarrow
+\vct{q}^{\,t}
+\longrightarrow
+\vct{g}^{\,t}
+\longrightarrow
+\vct{x}^{\,t+1}
+\]
+
+\section{TWF}
+
+% Idea: mismo problema que WF, pero ignorando mediciones poco confiables.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{int}}(\vct{x})
+=
+\min_{\vct{x} \in \C^n}
+\frac{1}{4m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}}^2 - y_i\right)^2
+\]
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+r_i^{\,t} = \abs{u_i^{\,t}}^2 - y_i
+\]
+\[
+\bar{r}^{\,t} = \frac{1}{m}\sum_{i=1}^m \abs{r_i^{\,t}}
+\]
+\[
+\mathcal{E}_{1,i}
+=
+\left\{
+\alpha_z^{\mathrm{lb}}
+\le
+\frac{\abs{u_i^{\,t}}}{\norm{\vct{x}^{\,t}}}
+\le
+\alpha_z^{\mathrm{ub}}
+\right\}
+\]
+\[
+\mathcal{E}_{2,i}
+=
+\left\{
+\abs{r_i^{\,t}}
+\le
+\alpha_h \bar{r}^{\,t}\frac{\abs{u_i^{\,t}}}{\norm{\vct{x}^{\,t}}}
+\right\}
+\]
+\[
+q_i^{\,t} =
+1_{\mathcal{E}_{1,i}\cap\mathcal{E}_{2,i}}
+\,
+r_i^{\,t}\frac{u_i^{\,t}}{\abs{u_i^{\,t}}^2+\varepsilon}
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+\[
+\text{medir amplitud}
+\longrightarrow
+\text{extraer fase local}
+\longrightarrow
+\text{pesar suavemente}
+\longrightarrow
+\text{corregir}
+\]
+\[
+\text{medir}
+\longrightarrow
+\text{comparar}
+\longrightarrow
+\text{quedarse solo con lo confiable}
+\longrightarrow
+\text{corregir}
+\]
+
+\section{Median-TWF}
+
+% Idea: el umbral ahora depende de la mediana, no de la media.
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+r_i^{\,t} = \abs{u_i^{\,t}}^2 - y_i
+\]
+\[
+\widetilde{r}
+=
+\operatorname{median}
+\left(
+\abs{r_1^{\,t}},
+\dots,
+\abs{r_m^{\,t}}
+\right)
+\]
+\[
+\mathcal{E}^{\mathrm{med}}_{2,i}
+=
+\left\{
+\abs{r_i^{\,t}}
+\le
+\alpha_h \widetilde{r}\frac{\abs{u_i^{\,t}}}{\norm{\vct{x}^{\,t}}}
+\right\}
+\]
+\[
+q_i^{\,t} =
+1_{\mathcal{E}_{1,i}\cap\mathcal{E}^{\mathrm{med}}_{2,i}}
+\,
+r_i^{\,t}\frac{u_i^{\,t}}{\abs{u_i^{\,t}}^2+\varepsilon}
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+\[
+\text{medir amplitud}
+\longrightarrow
+\text{extraer fase local}
+\longrightarrow
+\text{corregir sin recortes}
+\]
+
+\section{TAF}
+
+% Idea: cambiar de intensidades a amplitudes.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{amp}}(\vct{x})
+=
+\min_{\vct{x} \in \C^n}
+\frac{1}{2m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}} - b_i\right)^2
+\]
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+d_i^{\,t} = \frac{u_i^{\,t}}{\max(\abs{u_i^{\,t}},\varepsilon)}
+\]
+\[
+q_i^{\,t} =
+1_{\left\{
+\frac{\abs{u_i^{\,t}}}{b_i} \ge \frac{1}{1+\gamma}
+\right\}}
+\left(u_i^{\,t} - b_i d_i^{\,t}\right)
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+
+\section{RAF}
+
+% Idea: en vez de truncar fuerte, pesar suave.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{amp}}(\vct{x})
+=
+\min_{\vct{x} \in \C^n}
+\frac{1}{2m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}} - b_i\right)^2
+\]
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+d_i^{\,t} = \frac{u_i^{\,t}}{\max(\abs{u_i^{\,t}},\varepsilon)}
+\]
+\[
+\rho_i^{\,t} = \frac{\abs{u_i^{\,t}}}{b_i+\varepsilon}
+\]
+\[
+w_i^{\,t} = \frac{\rho_i^{\,t}}{\rho_i^{\,t} + \beta}
+\]
+\[
+q_i^{\,t} = w_i^{\,t}\left(u_i^{\,t} - b_i d_i^{\,t}\right)
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+
+\section{RWF}
+
+% Idea: el metodo de amplitud mas simple del grupo.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{amp}}(\vct{x})
+=
+\min_{\vct{x} \in \C^n}
+\frac{1}{2m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}} - b_i\right)^2
+\]
+\[
+\vct{u}^{\,t} = \vct{A}\vct{x}^{\,t}
+\]
+\[
+d_i^{\,t} = \frac{u_i^{\,t}}{\max(\abs{u_i^{\,t}},\varepsilon)}
+\]
+\[
+q_i^{\,t} = u_i^{\,t} - b_i d_i^{\,t}
+\]
+\[
+\vct{g}^{\,t} = \frac{1}{m}\vct{A}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}^{\,t}
+\]
+
+\section{ITWF}
+
+% Idea: aprender con pocas mediciones por paso.
+\[
+\mathcal{S}_t \subset \{1,\dots,m\}
+\]
+\[
+\abs{\mathcal{S}_t} = k
+\]
+\[
+\bar{y} = \frac{1}{m}\sum_{i=1}^m y_i
+\]
+\[
+\vct{u}_{\mathcal{S}_t}^{\,t} = \vct{A}_{\mathcal{S}_t}\vct{x}^{\,t}
+\]
+\[
+\mathcal{E}_{3,i}
+=
+\left\{
+y_i \le \alpha_y^2 \bar{y}
+\right\}
+\]
+\[
+q_i^{\,t}
+=
+1_{\mathcal{E}_{1,i}\cap\mathcal{E}_{3,i}}
+\left(\abs{u_i^{\,t}}^2-y_i\right)\frac{u_i^{\,t}}{\abs{u_i^{\,t}}^2+\varepsilon},
+\qquad
+i \in \mathcal{S}_t
+\]
+\[
+\vct{g}_t = \frac{1}{k}\vct{A}_{\mathcal{S}_t}^\ast \vct{q}^{\,t}
+\]
+\[
+\vct{x}^{\,t+1} = \vct{x}^{\,t} - \mu \vct{g}_t
+\]
+\[
+\text{usar pocas mediciones}
+\longrightarrow
+\text{corregir rapido}
+\longrightarrow
+\text{repetir muchas veces}
+\]
+
+\section{PRIME}
+
+% Idea: cambiar la variable x por la matriz X = xx*.
+\[
+\min_{\vct{x} \in \C^n}
+\mcl{F}_{\mathrm{int}}(\vct{x})
+=
+\min_{\vct{x} \in \C^n}
+\frac{1}{4m}\sum_{i=1}^m \left(\abs{\vct{a}_i^\ast \vct{x}}^2 - y_i\right)^2
+\]
+\[
+\vct{X} = \vct{x}\vct{x}^\ast
+\]
+\[
+\vct{X} \succeq 0
+\]
+\[
+\operatorname{rank}(\vct{X})=1
+\]
+\[
+\min_{\vct{X} \succeq 0,\; \operatorname{rank}(\vct{X})=1}
+\frac{1}{4m}\sum_{i=1}^m \left(\operatorname{tr}(\vct{a}_i \vct{a}_i^\ast \vct{X}) - y_i\right)^2
+\]
+\[
+\mcl{Q}(\vct{y}) = \vct{A}^\ast \operatorname{Diag}(\vct{y}) \vct{A}
+\]
+\[
+\mcl{Q}\!\left(\abs{\vct{A}\vct{x}^{\,t}}^2\right)
+=
+\vct{A}^\ast \operatorname{Diag}\!\left(\abs{\vct{A}\vct{x}^{\,t}}^2\right)\vct{A}
+\]
+\[
+\vct{M}_t
+=
+\frac{1}{2}\left(
+\vct{x}^{\,t}(\vct{x}^{\,t})^\ast
++
+\frac{\mcl{Q}(\vct{y})-\mcl{Q}\!\left(\abs{\vct{A}\vct{x}^{\,t}}^2\right)}{L}
++
+\left[
+\vct{x}^{\,t}(\vct{x}^{\,t})^\ast
++
+\frac{\mcl{Q}(\vct{y})-\mcl{Q}\!\left(\abs{\vct{A}\vct{x}^{\,t}}^2\right)}{L}
+\right]^\ast
+\right)
+\]
+\[
+\lambda_t = \lambda_{\max}(\vct{M}_t)
+\]
+\[
+\vct{v}_t = \vct{v}_{\max}(\vct{M}_t)
+\]
+\[
+\vct{x}^{\,t+1} = \sqrt{\lambda_{\max}(\vct{M}_t)} \, \vct{v}_{\max}(\vct{M}_t)
+\]
+\[
+\vct{x}^{\,t+1} = \sqrt{\lambda_t} \, \vct{v}_t
+\]
+\[
+\vct{x}^{\,t}
+\longrightarrow
+\vct{X}^{\,t}
+\longrightarrow
+\vct{M}_t
+\longrightarrow
+(\lambda_t,\vct{v}_t)
+\longrightarrow
+\vct{x}^{\,t+1}
+\]
+
+\section{Resumen final}
+
+% Idea: cerrar con una sola tabla o mapa visual mas adelante.
+\[
+\text{medir}
+\longrightarrow
+\text{comparar}
+\longrightarrow
+\text{corregir}
+\]
+\[
+\text{amplitudes}
+\qquad
+\text{vs}
+\qquad
+\text{intensidades}
+\]
+\[
+\text{gradiente completo}
+\qquad
+\text{vs}
+\qquad
+\text{truncado / pesado / incremental / MM}
+\]
+
+\section*{Notas para la siguiente iteracion}
+
+% Este bloque sirve como guia de escritura futura.
+\begin{itemize}[leftmargin=1.2em]
+  \item Mantener una sola idea nueva por seccion.
+  \item Usar primero escalares, luego vectores, luego matrices.
+  \item Repetir la misma estructura visual en todos los algoritmos:
+  problema, error, update.
+  \item Dejar la notacion completa solo despues de la intuicion.
+\end{itemize}
+
+\end{document}
