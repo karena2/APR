@@ -51,21 +51,16 @@ UPDATE_RULES = {
 
 
 COMMON_EXECUTION_TUNING_PRESETS: List[Tuple[str, str, bool]] = [
-    ("unit_modulus_projected", "spectral", True),
-    ("phase_tangent", "spectral", True),
-    ("euclidean", "spectral", False),
-    ("unit_modulus_projected", "ones", True),
-    ("phase_tangent", "ones", True),
+    ("unit_modulus_projected", "truncated_spectral", True),
+    ("phase_tangent", "truncated_spectral", True),
+    ("euclidean", "truncated_spectral", False),
+    ("unit_modulus_projected", "alternating_projection", True),
+    ("phase_tangent", "alternating_projection", True),
+    ("euclidean", "alternating_projection", False),
 ]
 
 
-METHOD_EXTRA_EXECUTION_TUNING_PRESETS: Dict[str, List[Tuple[str, str, bool]]] = {
-    "wf": [("euclidean", "ones", False), ("euclidean", "random_unit", False), ("euclidean", "taf_warm", False)],
-    "twf": [("euclidean", "ones", False)],
-    "median-twf": [("euclidean", "ones", False)],
-    "itwf": [("euclidean", "ones", False)],
-    "prime": [("euclidean", "ones", False), ("euclidean", "random_unit", False), ("euclidean", "taf_warm", False)],
-}
+METHOD_EXTRA_EXECUTION_TUNING_PRESETS: Dict[str, List[Tuple[str, str, bool]]] = {}
 
 
 @dataclass
@@ -287,6 +282,8 @@ def _spectral_power_init(
     iters: int,
     seed: int,
     eps: float,
+    weight: Optional[torch.Tensor] = None,
+    mask: Optional[torch.Tensor] = None,
 ) -> torch.Tensor:
     bsz, _, n, _ = y.shape
     x = _random_unit_complex(
@@ -297,7 +294,10 @@ def _spectral_power_init(
         y.device,
         _make_generator(seed, y.device),
     )
-    coeff = y.to(physics.cdtype)
+    coeff = y if weight is None else weight
+    if mask is not None:
+        coeff = coeff * mask.to(coeff.dtype)
+    coeff = coeff.to(physics.cdtype)
 
     for _ in range(max(1, iters)):
         u = physics.field(x)
@@ -306,7 +306,7 @@ def _spectral_power_init(
     return x
 
 
-def _proposed_init(
+def _truncated_spectral_init(
     y: torch.Tensor,
     physics: ReviewCodedDiffractionPhysics,
     seed: int,
@@ -315,8 +315,8 @@ def _proposed_init(
 ) -> torch.Tensor:
     bsz, snapshots, n, _ = y.shape
     eps = cfg["eps"]
-    support, keep = _top_measurement_support(y, cfg["init_proposed_p"])
-    kernel = _gaussian_kernel2d(int(cfg["init_proposed_kernel_size"]), float(cfg["init_proposed_sigma"]), physics.dtype, y.device)
+    support, keep = _top_measurement_support(y, cfg["init_truncated_p"])
+    kernel = _gaussian_kernel2d(int(cfg["init_truncated_kernel_size"]), float(cfg["init_truncated_sigma"]), physics.dtype, y.device)
     x = torch.randn((bsz, n * n), generator=_make_generator(seed, y.device), dtype=physics.dtype, device=y.device).to(physics.cdtype)
     x = _normalize_batch_vectors(x, eps)
 
@@ -404,6 +404,19 @@ def _taf_ones_warm_init(
     return _taf_refine_init(x, y, physics, seed=seed, cfg=cfg, init_power_iters=init_power_iters)
 
 
+def _truncated_spectral_taf_warm_init(
+    y: torch.Tensor,
+    physics: ReviewCodedDiffractionPhysics,
+    seed: int,
+    cfg: Dict[str, float],
+    init_power_iters: int,
+) -> torch.Tensor:
+    truncated_iters = max(1, int(init_power_iters) // 2)
+    taf_iters = max(1, int(init_power_iters) - truncated_iters)
+    x = _truncated_spectral_init(y, physics, seed, cfg, truncated_iters)
+    return _taf_refine_init(x, y, physics, seed=seed, cfg=cfg, init_power_iters=taf_iters)
+
+
 def _x_scale(obs: Observation, eps: float) -> torch.Tensor:
     norm_x = torch.linalg.norm(obs.x, dim=1, keepdim=True).clamp_min(eps)
     return norm_x.view(-1, 1, 1, 1) / math.sqrt(obs.x.shape[1])
@@ -429,9 +442,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
         "iters": 200,
         "lr": 1.0,
         "update_rule": "unit_modulus_projected",
-        "init_name": "ones",
+        "init_name": "truncated_spectral",
         "project_init": True,
-        "init_power_iters": 30,
+        "init_power_iters": 100,
         "method_cfg": {
             "taf_alpha": 0.35,
         },
@@ -440,9 +453,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
         "iters": 200,
         "lr": 3.0,
         "update_rule": "euclidean",
-        "init_name": "spectral",
+        "init_name": "truncated_spectral",
         "project_init": False,
-        "init_power_iters": 30,
+        "init_power_iters": 100,
         "method_cfg": {
             "raf_beta": 1.0,
         },
@@ -451,9 +464,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
         "iters": 200,
         "lr": 1.0,
         "update_rule": "euclidean",
-        "init_name": "spectral",
+        "init_name": "truncated_spectral",
         "project_init": False,
-        "init_power_iters": 30,
+        "init_power_iters": 100,
         "method_cfg": {
             "rwf_eps": 0.01,
         },
@@ -462,17 +475,17 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
         "iters": 200,
         "lr": 3.0,
         "update_rule": "phase_tangent",
-        "init_name": "spectral",
+        "init_name": "truncated_spectral",
         "project_init": True,
-        "init_power_iters": 30,
+        "init_power_iters": 100,
     },
     "median-twf": {
         "iters": 200,
         "lr": 3.0,
         "update_rule": "unit_modulus_projected",
-        "init_name": "spectral",
+        "init_name": "truncated_spectral",
         "project_init": True,
-        "init_power_iters": 30,
+        "init_power_iters": 100,
         "method_cfg": {
             "median_twf_alpha": 4.0,
         },
@@ -481,9 +494,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
         "iters": 200,
         "lr": 1.0,
         "update_rule": "unit_modulus_projected",
-        "init_name": "spectral",
+        "init_name": "truncated_spectral",
         "project_init": True,
-        "init_power_iters": 30,
+        "init_power_iters": 100,
         "method_cfg": {
             "itwf_alpha": 8.0,
         },
@@ -492,9 +505,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
         "iters": 60,
         "lr": 60.0,
         "update_rule": "euclidean",
-        "init_name": "taf_warm",
+        "init_name": "truncated_spectral",
         "project_init": False,
-        "init_power_iters": 30,
+        "init_power_iters": 100,
         "method_cfg": {
             "taf_alpha": 0.35,
         },
@@ -503,9 +516,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
         "iters": 60,
         "lr": 0.1,
         "update_rule": "euclidean",
-        "init_name": "taf_warm",
+        "init_name": "truncated_spectral",
         "project_init": False,
-        "init_power_iters": 30,
+        "init_power_iters": 100,
         "method_cfg": {
             "taf_alpha": 0.35,
             "prime_beta": 0.3,
@@ -520,9 +533,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
         "iters": 80,
         "lr": 1.0,
         "update_rule": "unit_modulus_projected",
-        "init_name": "taf_warm",
+        "init_name": "truncated_spectral",
         "project_init": True,
-        "init_power_iters": 30,
+        "init_power_iters": 100,
         "method_cfg": {
             "raf_beta": 1.0,
         },
@@ -531,9 +544,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
         "iters": 0,
         "lr": 0.0,
         "update_rule": "euclidean",
-        "init_name": "taf_ones_warm",
+        "init_name": "truncated_spectral",
         "project_init": False,
-        "init_power_iters": 200,
+        "init_power_iters": 100,
         "method_cfg": {
             "rwf_eps": 0.01,
         },
@@ -542,17 +555,17 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
         "iters": 0,
         "lr": 0.0,
         "update_rule": "phase_tangent",
-        "init_name": "taf_ones_warm",
+        "init_name": "truncated_spectral",
         "project_init": True,
-        "init_power_iters": 200,
+        "init_power_iters": 100,
     },
     "median-twf": {
         "iters": 0,
         "lr": 0.0,
         "update_rule": "unit_modulus_projected",
-        "init_name": "taf_ones_warm",
+        "init_name": "truncated_spectral",
         "project_init": True,
-        "init_power_iters": 200,
+        "init_power_iters": 100,
         "method_cfg": {
             "median_twf_alpha": 4.0,
         },
@@ -561,9 +574,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
         "iters": 0,
         "lr": 0.0,
         "update_rule": "unit_modulus_projected",
-        "init_name": "taf_ones_warm",
+        "init_name": "truncated_spectral",
         "project_init": True,
-        "init_power_iters": 200,
+        "init_power_iters": 100,
         "method_cfg": {
             "itwf_alpha": 8.0,
             "itwf_keep_prob": 0.5,
@@ -573,9 +586,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
         "iters": 0,
         "lr": 0.0,
         "update_rule": "euclidean",
-        "init_name": "taf_ones_warm",
+        "init_name": "truncated_spectral",
         "project_init": False,
-        "init_power_iters": 200,
+        "init_power_iters": 100,
         "method_cfg": {
             "taf_alpha": 0.35,
         },
@@ -584,9 +597,9 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
         "iters": 0,
         "lr": 0.0,
         "update_rule": "euclidean",
-        "init_name": "taf_ones_warm",
+        "init_name": "truncated_spectral",
         "project_init": False,
-        "init_power_iters": 200,
+        "init_power_iters": 100,
         "method_cfg": {
             "taf_alpha": 0.35,
             "prime_beta": 0.3,
@@ -765,8 +778,8 @@ def _build_initial_guess(
             )
             x0 = _spectral_power_init(y, physics, init_power_iters, seed, eps)
         return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
-    if init_name == "proposed":
-        x0 = _proposed_init(y, physics, seed, cfg, init_power_iters)
+    if init_name == "truncated_spectral":
+        x0 = _truncated_spectral_init(y, physics, seed, cfg, init_power_iters)
         return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
     if init_name == "alternating_projection":
         x0 = _alternating_projection_init(y, physics, init_power_iters, seed, eps)
@@ -776,6 +789,9 @@ def _build_initial_guess(
         return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
     if init_name == "taf_ones_warm":
         x0 = _taf_ones_warm_init(y, physics, seed, cfg, init_power_iters)
+        return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
+    if init_name == "truncated_spectral_taf_warm":
+        x0 = _truncated_spectral_taf_warm_init(y, physics, seed, cfg, init_power_iters)
         return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
     if init_name == "random_unit":
         return _random_unit_complex(bsz, n * n, dtype, cdtype, y.device, _make_generator(seed, y.device))
@@ -829,9 +845,9 @@ def _apply_stabilized_step(
 def _method_cfg_from_args(args: argparse.Namespace) -> Dict[str, float]:
     return {
         "eps": args.eps,
-        "init_proposed_p": args.init_proposed_p,
-        "init_proposed_kernel_size": args.init_proposed_kernel_size,
-        "init_proposed_sigma": args.init_proposed_sigma,
+        "init_truncated_p": args.init_truncated_p,
+        "init_truncated_kernel_size": args.init_truncated_kernel_size,
+        "init_truncated_sigma": args.init_truncated_sigma,
         "twf_alpha_h": args.twf_alpha_h,
         "twf_z_lb": args.twf_z_lb,
         "twf_z_ub": args.twf_z_ub,
@@ -1669,8 +1685,8 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--x-init",
         type=str,
-        default="spectral",
-        choices=["ones", "random_unit", "spectral", "proposed", "alternating_projection", "taf_warm", "taf_ones_warm"],
+        default="truncated_spectral",
+        choices=["spectral", "truncated_spectral", "alternating_projection", "taf_warm", "taf_ones_warm", "truncated_spectral_taf_warm", "ones", "random_unit"],
     )
     parser.add_argument("--project-init", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--recon-iters", type=int, default=200)
@@ -1690,10 +1706,10 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--tune-max-iters", type=int, default=200)
     parser.add_argument("--tune-lr-grid",nargs="+", type=float, default=[1e-3, 3e-3, 1e-2, 3e-2, 1e-1, 3e-1, 1.0, 3.0],)
     parser.add_argument("--phase-mode", type=str, default="signed_pi", choices=["signed_pi", "zero_to_2pi", "unit_interval"])
-    parser.add_argument("--init-power-iters", type=int, default=30)
-    parser.add_argument("--init-proposed-p", type=float, default=4.0)
-    parser.add_argument("--init-proposed-kernel-size", type=int, default=5)
-    parser.add_argument("--init-proposed-sigma", type=float, default=1.0)
+    parser.add_argument("--init-power-iters", type=int, default=100)
+    parser.add_argument("--init-truncated-p", type=float, default=3.0)
+    parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
+    parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--data-dir", type=str, default="./data")
     parser.add_argument("--results-dir", type=str, default="./results/reconstruction_methods_review")
     parser.add_argument("--eps", type=float, default=1e-8)

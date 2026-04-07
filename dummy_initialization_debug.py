@@ -18,14 +18,14 @@ def build_argparser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Very simple dummy script to inspect only initialization with one STL10 example.")
     parser.add_argument("--n", type=int, default=96)
     parser.add_argument("--snap-y1", type=int, default=6)
-    parser.add_argument("--x-init", type=str, default="taf_ones_warm", choices=["ones", "random_unit", "spectral", "proposed", "alternating_projection", "taf_warm", "taf_ones_warm"])
+    parser.add_argument("--x-init", type=str, default="truncated_spectral", choices=["ones", "random_unit", "spectral", "truncated_spectral", "alternating_projection", "taf_warm", "taf_ones_warm", "truncated_spectral_taf_warm"])
     parser.add_argument("--project-init", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--init-power-iters", type=int, default=100)
-    parser.add_argument("--init-proposed-p", type=float, default=3.0)
-    parser.add_argument("--init-proposed-p-grid", nargs="+", type=float, default=None)
-    parser.add_argument("--init-proposed-kernel-size", type=int, default=3)
-    parser.add_argument("--init-proposed-kernel-grid", nargs="+", type=int, default=None)
-    parser.add_argument("--init-proposed-sigma", type=float, default=1.0)
+    parser.add_argument("--init-truncated-p", type=float, default=3.0)
+    parser.add_argument("--init-truncated-p-grid", nargs="+", type=float, default=None)
+    parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
+    parser.add_argument("--init-truncated-kernel-grid", nargs="+", type=int, default=None)
+    parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
@@ -61,9 +61,9 @@ def _load_stl10_example(data_dir: str, n: int, sample_index: int, cdtype) -> tup
 def _default_init_cfg() -> dict[str, float]:
     return {
         "eps": 1e-8,
-        "init_proposed_p": 4.0,
-        "init_proposed_kernel_size": 5.0,
-        "init_proposed_sigma": 1.0,
+        "init_truncated_p": 3.0,
+        "init_truncated_kernel_size": 3.0,
+        "init_truncated_sigma": 1.0,
         "taf_alpha": 0.2,
         "twf_alpha_h": 5.0,
         "twf_z_lb": 0.3,
@@ -160,7 +160,7 @@ def _plot_gt_and_recons(x_true: torch.Tensor, rows: list[dict[str, object]], lab
     if best_search_row is not None:
         title = (
             f"STL10 Example And Initialization Reconstructions\n"
-            f"Best proposed config: p={float(best_search_row['p']):g}, "
+            f"Best truncated-spectral config: p={float(best_search_row['p']):g}, "
             f"kernel={int(best_search_row['kernel_size'])}, sigma={float(best_search_row['sigma']):g}"
         )
     fig.suptitle(title, fontsize=13)
@@ -311,27 +311,27 @@ def main(args: argparse.Namespace):
     _plot_measurements(y_full)
 
     cfg = _default_init_cfg()
-    cfg["init_proposed_p"] = float(args.init_proposed_p)
-    cfg["init_proposed_kernel_size"] = float(_normalize_kernel_size(args.init_proposed_kernel_size))
-    cfg["init_proposed_sigma"] = float(args.init_proposed_sigma)
-    p_grid = _prepare_grid(args.init_proposed_p_grid if args.init_proposed_p_grid is not None else [args.init_proposed_p], lambda x: max(1.0, float(x)))
-    kernel_grid = _prepare_grid(args.init_proposed_kernel_grid if args.init_proposed_kernel_grid is not None else [args.init_proposed_kernel_size], _normalize_kernel_size)
+    cfg["init_truncated_p"] = float(args.init_truncated_p)
+    cfg["init_truncated_kernel_size"] = float(_normalize_kernel_size(args.init_truncated_kernel_size))
+    cfg["init_truncated_sigma"] = float(args.init_truncated_sigma)
+    p_grid = _prepare_grid(args.init_truncated_p_grid if args.init_truncated_p_grid is not None else [args.init_truncated_p], lambda x: max(1.0, float(x)))
+    kernel_grid = _prepare_grid(args.init_truncated_kernel_grid if args.init_truncated_kernel_grid is not None else [args.init_truncated_kernel_size], _normalize_kernel_size)
     search_rows: list[dict[str, float]] = []
     best_search_row: dict[str, float] | None = None
     best_rows: list[dict[str, object]] | None = None
 
-    if args.x_init == "proposed" and (len(p_grid) > 1 or len(kernel_grid) > 1):
+    if args.x_init == "truncated_spectral" and (len(p_grid) > 1 or len(kernel_grid) > 1):
         for p in p_grid:
             for kernel_size in kernel_grid:
                 trial_cfg = dict(cfg)
-                trial_cfg["init_proposed_p"] = float(p)
-                trial_cfg["init_proposed_kernel_size"] = float(kernel_size)
+                trial_cfg["init_truncated_p"] = float(p)
+                trial_cfg["init_truncated_kernel_size"] = float(kernel_size)
                 rows = _evaluate_rows(args, x_true, c1, trial_cfg, dtype, cdtype, device)
                 mean_psnr_db, final_psnr_db, mean_loss = _summarize_rows(rows)
                 search_row = {
                     "p": float(p),
                     "kernel_size": int(kernel_size),
-                    "sigma": float(trial_cfg["init_proposed_sigma"]),
+                    "sigma": float(trial_cfg["init_truncated_sigma"]),
                     "mean_psnr_db": float(mean_psnr_db),
                     "final_psnr_db": float(final_psnr_db),
                     "mean_loss": float(mean_loss),
@@ -342,8 +342,8 @@ def main(args: argparse.Namespace):
                     best_rows = rows
 
         assert best_search_row is not None and best_rows is not None
-        cfg["init_proposed_p"] = float(best_search_row["p"])
-        cfg["init_proposed_kernel_size"] = float(best_search_row["kernel_size"])
+        cfg["init_truncated_p"] = float(best_search_row["p"])
+        cfg["init_truncated_kernel_size"] = float(best_search_row["kernel_size"])
         rows = best_rows
     else:
         rows = _evaluate_rows(args, x_true, c1, cfg, dtype, cdtype, device)
@@ -361,8 +361,10 @@ def main(args: argparse.Namespace):
         "init_power_iters": args.init_power_iters, "dataset": "STL10", "phase_mode": "signed_pi",
         "sample_index": args.sample_index, "label_name": label_name, "data_dir": args.data_dir,
         "snr_db": args.snr_db, "seed": args.seed, "precision": args.precision, "device": str(device),
-        "selected_init_proposed_p": float(cfg["init_proposed_p"]), "selected_init_proposed_kernel_size": int(cfg["init_proposed_kernel_size"]),
-        "init_proposed_p_grid": p_grid, "init_proposed_kernel_grid": kernel_grid,
+        "selected_init_truncated_p": float(cfg["init_truncated_p"]),
+        "selected_init_truncated_kernel_size": int(cfg["init_truncated_kernel_size"]),
+        "selected_init_truncated_sigma": float(cfg["init_truncated_sigma"]),
+        "init_truncated_p_grid": p_grid, "init_truncated_kernel_grid": kernel_grid,
     }, indent=2), encoding="utf-8")
 
     best = max(rows, key=lambda row: float(row["init_psnr_db"]))
@@ -370,7 +372,7 @@ def main(args: argparse.Namespace):
     print(f"Using STL10 test image index {args.sample_index} with label '{label_name}'.")
     if best_search_row is not None:
         print(
-            f"Best proposed config by mean PSNR: p={float(best_search_row['p']):g}, "
+            f"Best truncated-spectral config by mean PSNR: p={float(best_search_row['p']):g}, "
             f"kernel={int(best_search_row['kernel_size'])}, sigma={float(best_search_row['sigma']):g}."
         )
     print(
