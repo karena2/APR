@@ -21,7 +21,6 @@ from utils import (
     collect_phase_only_from_loader,
     dct2_lowfreq_basis,
     fft2c,
-    fisher_update_c1_dataset,
     gen_mask_from_basis,
     gen_random_gaussian_masks,
     global_phase_psnr,
@@ -31,36 +30,7 @@ from utils import (
     wrap_to_pi,
 )
 
-
-METHOD_PRETTY_NAMES = {
-    "wf": "WF",
-    "twf": "TWF",
-    "median-twf": "Median-TWF",
-    "taf": "TAF",
-    "raf": "RAF",
-    "rwf": "RWF",
-    "itwf": "ITWF",
-    "prime": "PRIME",
-}
-
-UPDATE_RULES = {
-    "euclidean": "Euclidean",
-    "unit_modulus_projected": "Unit-Modulus Projected",
-    "phase_tangent": "Phase Tangent",
-}
-
-
-COMMON_EXECUTION_TUNING_PRESETS: List[Tuple[str, str, bool]] = [
-    ("unit_modulus_projected", "truncated_spectral", True),
-    ("phase_tangent", "truncated_spectral", True),
-    ("euclidean", "truncated_spectral", False),
-    ("unit_modulus_projected", "alternating_projection", True),
-    ("phase_tangent", "alternating_projection", True),
-    ("euclidean", "alternating_projection", False),
-]
-
-
-METHOD_EXTRA_EXECUTION_TUNING_PRESETS: Dict[str, List[Tuple[str, str, bool]]] = {}
+REVIEW_DATASET_NAME = "STL10"
 
 
 @dataclass
@@ -173,7 +143,7 @@ UpdateFn = Callable[[torch.Tensor, torch.Tensor, float, Dict[str, float]], torch
 
 
 def _default_method_list() -> List[str]:
-    return list(METHOD_PRETTY_NAMES.keys())
+    return ["wf", "twf", "median-twf", "taf", "raf", "rwf", "itwf", "prime"]
 
 
 
@@ -205,11 +175,7 @@ def _serialize_run_cfg(run_cfg: MethodRunConfig) -> Dict[str, object]:
     }
 
 
-def _iter_tuning_candidates(
-    method_name: str,
-    base_method_cfg: Dict[str, float],
-    lr_candidates: List[float],
-) -> List[Dict[str, object]]:
+def _iter_tuning_candidates(method_name: str, base_method_cfg: Dict[str, float], lr_candidates: List[float]) -> List[Dict[str, object]]:
     method_space = METHOD_TUNING_GRIDS[method_name]
     param_names = list(method_space.keys())
     param_values = [
@@ -277,13 +243,8 @@ def _top_measurement_support(y: torch.Tensor, p: float) -> Tuple[torch.Tensor, i
 
 
 def _spectral_power_init(
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    iters: int,
-    seed: int,
-    eps: float,
-    weight: Optional[torch.Tensor] = None,
-    mask: Optional[torch.Tensor] = None,
+    y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, iters: int, seed: int, eps: float,
+    weight: Optional[torch.Tensor] = None, mask: Optional[torch.Tensor] = None,
 ) -> torch.Tensor:
     bsz, _, n, _ = y.shape
     x = _random_unit_complex(
@@ -306,13 +267,7 @@ def _spectral_power_init(
     return x
 
 
-def _truncated_spectral_init(
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    seed: int,
-    cfg: Dict[str, float],
-    init_power_iters: int,
-) -> torch.Tensor:
+def _truncated_spectral_init(y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int) -> torch.Tensor:
     bsz, snapshots, n, _ = y.shape
     eps = cfg["eps"]
     support, keep = _top_measurement_support(y, cfg["init_truncated_p"])
@@ -329,13 +284,7 @@ def _truncated_spectral_init(
     return x * normest
 
 
-def _alternating_projection_init(
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    iters: int,
-    seed: int,
-    eps: float,
-) -> torch.Tensor:
+def _alternating_projection_init(y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, iters: int, seed: int, eps: float) -> torch.Tensor:
     bsz, _, n, _ = y.shape
     x = _random_unit_complex(
         bsz,
@@ -355,13 +304,7 @@ def _alternating_projection_init(
     return x
 
 
-def _taf_warm_init(
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    seed: int,
-    cfg: Dict[str, float],
-    init_power_iters: int,
-) -> torch.Tensor:
+def _taf_warm_init(y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int) -> torch.Tensor:
     x = physics.spectral_init(y)
     if x is None:
         warnings.warn(
@@ -373,12 +316,7 @@ def _taf_warm_init(
 
 
 def _taf_refine_init(
-    x: torch.Tensor,
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    seed: int,
-    cfg: Dict[str, float],
-    init_power_iters: int,
+    x: torch.Tensor, y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int,
 ) -> torch.Tensor:
     update_fn = UPDATES["unit_modulus_projected"]
     rng = _make_generator(seed, y.device)
@@ -392,24 +330,14 @@ def _taf_refine_init(
     return x
 
 
-def _taf_ones_warm_init(
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    seed: int,
-    cfg: Dict[str, float],
-    init_power_iters: int,
-) -> torch.Tensor:
+def _taf_ones_warm_init(y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int) -> torch.Tensor:
     bsz, _, n, _ = y.shape
     x = torch.ones((bsz, n * n), dtype=physics.cdtype, device=y.device)
     return _taf_refine_init(x, y, physics, seed=seed, cfg=cfg, init_power_iters=init_power_iters)
 
 
 def _truncated_spectral_taf_warm_init(
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    seed: int,
-    cfg: Dict[str, float],
-    init_power_iters: int,
+    y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int,
 ) -> torch.Tensor:
     truncated_iters = max(1, int(init_power_iters) // 2)
     taf_iters = max(1, int(init_power_iters) - truncated_iters)
@@ -756,16 +684,8 @@ UPDATES: Dict[str, UpdateFn] = {
 
 
 def _build_initial_guess(
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    init_name: str,
-    seed: int,
-    dtype,
-    cdtype,
-    project_init: bool,
-    cfg: Dict[str, float],
-    update_rule: str,
-    init_power_iters: int,
+    y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, init_name: str, seed: int, dtype, cdtype,
+    project_init: bool, cfg: Dict[str, float], update_rule: str, init_power_iters: int,
 ) -> torch.Tensor:
     eps = cfg["eps"]
     bsz, _, n, _ = y.shape
@@ -805,14 +725,8 @@ def _loss_from_obs(obs: Observation) -> float:
 
 
 def _apply_stabilized_step(
-    x: torch.Tensor,
-    obs: Observation,
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    method_name: str,
-    grad: torch.Tensor,
-    update_fn: UpdateFn,
-    run_cfg: MethodRunConfig,
+    x: torch.Tensor, obs: Observation, y: torch.Tensor, physics: ReviewCodedDiffractionPhysics,
+    method_name: str, grad: torch.Tensor, update_fn: UpdateFn, run_cfg: MethodRunConfig,
 ) -> Tuple[torch.Tensor, Observation]:
     cfg = run_cfg.method_cfg
     if method_name not in STABILIZED_INTENSITY_METHODS:
@@ -909,12 +823,7 @@ def _load_method_overrides(path: Optional[str]) -> Tuple[Optional[Path], Dict[st
     return config_path, overrides
 
 
-def _resolve_run_cfg(
-    method_name: str,
-    base_cfg: Dict[str, float],
-    overrides: Dict[str, MethodRunConfig],
-    args: argparse.Namespace,
-) -> MethodRunConfig:
+def _resolve_run_cfg(method_name: str, base_cfg: Dict[str, float], overrides: Dict[str, MethodRunConfig], args: argparse.Namespace) -> MethodRunConfig:
     default_run_cfg = _default_run_cfg(method_name, args, base_cfg)
     if method_name not in overrides:
         return default_run_cfg
@@ -931,35 +840,14 @@ def _resolve_run_cfg(
 
 
 def _execution_search_presets(method_name: str, seed_cfg: MethodRunConfig) -> List[Tuple[str, str, bool]]:
-    presets: List[Tuple[str, str, bool]] = []
-    seen = set()
-
-    def _append(update_rule: Optional[str], init_name: Optional[str], project_init: Optional[bool]) -> None:
-        if update_rule is None or init_name is None or project_init is None:
-            return
-        key = (str(update_rule), str(init_name), bool(project_init))
-        if key in seen:
-            return
-        seen.add(key)
-        presets.append(key)
-
-    _append(seed_cfg.update_rule, seed_cfg.init_name, seed_cfg.project_init)
-    for preset in COMMON_EXECUTION_TUNING_PRESETS:
-        _append(*preset)
-    for preset in METHOD_EXTRA_EXECUTION_TUNING_PRESETS.get(method_name, []):
-        _append(*preset)
-    return presets
+    del method_name
+    if seed_cfg.update_rule is None or seed_cfg.init_name is None or seed_cfg.project_init is None:
+        return []
+    return [(str(seed_cfg.update_rule), str(seed_cfg.init_name), bool(seed_cfg.project_init))]
 
 
 @torch.no_grad()
-def build_fixed_measurement_dataset(
-    physics: ReviewCodedDiffractionPhysics,
-    x: torch.Tensor,
-    snr_db: float | None,
-    batch_size: int,
-    device: torch.device,
-    cdtype,
-) -> TensorDataset:
+def build_fixed_measurement_dataset(physics: ReviewCodedDiffractionPhysics, x: torch.Tensor, snr_db: float | None, batch_size: int, device: torch.device, cdtype) -> TensorDataset:
     dataset = TensorDataset(x)
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=False)
     y_batches: List[torch.Tensor] = []
@@ -974,14 +862,8 @@ def build_fixed_measurement_dataset(
 
 
 def evaluate_method_on_fixed_measurements(
-    physics: ReviewCodedDiffractionPhysics,
-    dataset: TensorDataset,
-    method_name: str,
-    run_cfg: MethodRunConfig,
-    args: argparse.Namespace,
-    dtype,
-    cdtype,
-    seed: int,
+    physics: ReviewCodedDiffractionPhysics, dataset: TensorDataset, method_name: str, run_cfg: MethodRunConfig,
+    args: argparse.Namespace, dtype, cdtype, seed: int,
 ) -> Dict[str, List[float]]:
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False)
     psnr_sum = torch.zeros(run_cfg.iters + 1, dtype=torch.float64)
@@ -991,16 +873,7 @@ def evaluate_method_on_fixed_measurements(
     for batch_idx, (xb_cpu, yb_cpu) in enumerate(loader):
         xb = xb_cpu.to(device=physics.device, dtype=cdtype)
         yb = yb_cpu.to(device=physics.device, dtype=yb_cpu.dtype)
-        _, history = reconstruct_with_history(
-            y=yb,
-            x_true=xb.reshape(xb.shape[0], -1),
-            physics=physics,
-            method_name=method_name,
-            run_cfg=run_cfg,
-            seed=seed + batch_idx,
-            dtype=dtype,
-            cdtype=cdtype,
-        )
+        _, history = reconstruct_with_history(y=yb, x_true=xb.reshape(xb.shape[0], -1), physics=physics, method_name=method_name, run_cfg=run_cfg, seed=seed + batch_idx, dtype=dtype, cdtype=cdtype)
         weight = xb.shape[0]
         psnr_sum += torch.tensor(history["psnr"], dtype=torch.float64) * weight
         loss_sum += torch.tensor(history["loss"], dtype=torch.float64) * weight
@@ -1014,10 +887,7 @@ def evaluate_method_on_fixed_measurements(
     }
 
 
-def _is_better_tuning_result(
-    candidate: Dict[str, float | str],
-    incumbent: Optional[Dict[str, float | str]],
-) -> bool:
+def _is_better_tuning_result(candidate: Dict[str, float | str], incumbent: Optional[Dict[str, float | str]]) -> bool:
     if incumbent is None:
         return True
 
@@ -1039,14 +909,8 @@ def _is_better_tuning_result(
 
 
 def reconstruct_with_history(
-    y: torch.Tensor,
-    x_true: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    method_name: str,
-    run_cfg: MethodRunConfig,
-    seed: int,
-    dtype,
-    cdtype,
+    y: torch.Tensor, x_true: torch.Tensor, physics: ReviewCodedDiffractionPhysics, method_name: str,
+    run_cfg: MethodRunConfig, seed: int, dtype, cdtype,
 ) -> Tuple[torch.Tensor, Dict[str, List[float]]]:
     method_fn = METHODS[method_name]
     if run_cfg.update_rule is None or run_cfg.init_name is None or run_cfg.project_init is None or run_cfg.init_power_iters is None:
@@ -1054,18 +918,7 @@ def reconstruct_with_history(
     update_rule = run_cfg.update_rule
     update_fn = UPDATES[update_rule]
     cfg = run_cfg.method_cfg
-    x = _build_initial_guess(
-        y,
-        physics,
-        run_cfg.init_name,
-        seed,
-        dtype,
-        cdtype,
-        bool(run_cfg.project_init),
-        cfg,
-        update_rule,
-        int(run_cfg.init_power_iters),
-    )
+    x = _build_initial_guess(y, physics, run_cfg.init_name, seed, dtype, cdtype, bool(run_cfg.project_init), cfg, update_rule, int(run_cfg.init_power_iters))
     rng = _make_generator(seed, y.device)
     state: Dict[str, torch.Tensor] = {}
     obs = physics.observe(x, y, cfg["eps"])
@@ -1073,16 +926,7 @@ def reconstruct_with_history(
 
     for step in range(1, run_cfg.iters + 1):
         grad, state = method_fn(obs, physics, state, cfg, rng)
-        x, obs = _apply_stabilized_step(
-            x=x,
-            obs=obs,
-            y=y,
-            physics=physics,
-            method_name=method_name,
-            grad=grad,
-            update_fn=update_fn,
-            run_cfg=run_cfg,
-        )
+        x, obs = _apply_stabilized_step(x=x, obs=obs, y=y, physics=physics, method_name=method_name, grad=grad, update_fn=update_fn, run_cfg=run_cfg)
         history["iter"].append(float(step))
         history["loss"].append(_loss_from_obs(obs))
         history["psnr"].append(float(global_phase_psnr(x, x_true, reduce="mean")))
@@ -1090,58 +934,84 @@ def reconstruct_with_history(
     return x, history
 
 
-def reconstruct(
-    y: torch.Tensor,
-    physics: ReviewCodedDiffractionPhysics,
-    method_name: str,
-    run_cfg: MethodRunConfig,
-    seed: int,
-    dtype,
-    cdtype,
-) -> torch.Tensor:
+def reconstruct(y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, method_name: str, run_cfg: MethodRunConfig, seed: int, dtype, cdtype) -> torch.Tensor:
     method_fn = METHODS[method_name]
     if run_cfg.update_rule is None or run_cfg.init_name is None or run_cfg.project_init is None or run_cfg.init_power_iters is None:
         raise ValueError(f"Incomplete run config for method {method_name}: {run_cfg}")
     update_rule = run_cfg.update_rule
     update_fn = UPDATES[update_rule]
     cfg = run_cfg.method_cfg
-    x = _build_initial_guess(
-        y,
-        physics,
-        run_cfg.init_name,
-        seed,
-        dtype,
-        cdtype,
-        bool(run_cfg.project_init),
-        cfg,
-        update_rule,
-        int(run_cfg.init_power_iters),
-    )
+    x = _build_initial_guess(y, physics, run_cfg.init_name, seed, dtype, cdtype, bool(run_cfg.project_init), cfg, update_rule, int(run_cfg.init_power_iters))
     rng = _make_generator(seed, y.device)
     state: Dict[str, torch.Tensor] = {}
     obs = physics.observe(x, y, cfg["eps"])
     for _ in range(run_cfg.iters):
         grad, state = method_fn(obs, physics, state, cfg, rng)
-        x, obs = _apply_stabilized_step(
-            x=x,
-            obs=obs,
-            y=y,
-            physics=physics,
-            method_name=method_name,
-            grad=grad,
-            update_fn=update_fn,
-            run_cfg=run_cfg,
-        )
+        x, obs = _apply_stabilized_step(x=x, obs=obs, y=y, physics=physics, method_name=method_name, grad=grad, update_fn=update_fn, run_cfg=run_cfg)
     return x
+
+
+def _display_phase_image(x: torch.Tensor, n: int) -> torch.Tensor:
+    phase = torch.angle(x.reshape(n, n)).detach().cpu()
+    return ((phase + math.pi) / (2.0 * math.pi)).clamp(0.0, 1.0)
+
+
+def _plot_review_example(
+    physics: ReviewCodedDiffractionPhysics, test_x: torch.Tensor, method_name: str, run_cfg: MethodRunConfig,
+    args: argparse.Namespace, dtype, cdtype, output_dir: Path, method_label: str,
+) -> Optional[Path]:
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError:
+        warnings.warn("matplotlib is not available; skipping qualitative review plot.", RuntimeWarning)
+        return None
+
+    if test_x.shape[0] == 0:
+        return None
+
+    example_index = max(0, min(int(args.plot_example_index), test_x.shape[0] - 1))
+    example_seed = args.seed + 200000 + example_index
+    x_true = test_x[example_index : example_index + 1].to(device=physics.device, dtype=cdtype)
+    x_true_flat = x_true.reshape(1, -1)
+    y = physics.measure(x_true, snr_db=args.snr_db)
+    x_init = _build_initial_guess(y=y, physics=physics, init_name=str(run_cfg.init_name), seed=example_seed, dtype=dtype, cdtype=cdtype, project_init=bool(run_cfg.project_init), cfg=run_cfg.method_cfg, update_rule=str(run_cfg.update_rule), init_power_iters=int(run_cfg.init_power_iters))
+    x_rec, history = reconstruct_with_history(y=y, x_true=x_true_flat, physics=physics, method_name=method_name, run_cfg=run_cfg, seed=example_seed, dtype=dtype, cdtype=cdtype)
+    init_psnr_db, x_init_aligned, _ = global_phase_psnr(xh=x_init, xt=x_true_flat, reduce="mean", return_aligned=True, return_error=True)
+    rec_psnr_db, x_rec_aligned, _ = global_phase_psnr(xh=x_rec, xt=x_true_flat, reduce="mean", return_aligned=True, return_error=True)
+
+    n = args.n
+    fig, axes = plt.subplots(1, 3, figsize=(12.0, 4.2))
+    axes[0].imshow(_display_phase_image(x_true_flat, n), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
+    axes[0].set_title("GT")
+    axes[1].imshow(_display_phase_image(x_init_aligned, n), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
+    axes[1].set_title(f"Init\nPSNR={float(init_psnr_db):.2f} dB")
+    axes[2].imshow(_display_phase_image(x_rec_aligned, n), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
+    axes[2].set_title(f"Recon\nPSNR={float(rec_psnr_db):.2f} dB")
+    for ax in axes:
+        ax.axis("off")
+    fig.suptitle(
+        f"Review Example {example_index} ({str(getattr(args, 'review_split', 'test'))}) | {method_name} | {method_label}\n"
+        f"Init={run_cfg.init_name}, Update={run_cfg.update_rule}, Iters={run_cfg.iters}, Final curve PSNR={float(history['psnr'][-1]):.2f} dB",
+        fontsize=12,
+    )
+    fig.tight_layout()
+
+    plot_path = output_dir / f"example_{method_name}_idx{example_index}.png"
+    fig.savefig(plot_path, dpi=180, bbox_inches="tight")
+    if args.show_example_plot:
+        plt.show()
+    else:
+        plt.close(fig)
+    return plot_path
 
 
 def _write_summary_csv(summary_rows: List[Dict[str, float | str]], output_path: Path):
     fieldnames = [
         "method",
-        "method_pretty",
         "update_rule",
         "init_name",
         "project_init",
+        "init_psnr_db",
         "final_psnr_db",
         "best_psnr_db",
         "iter_best_psnr",
@@ -1167,13 +1037,73 @@ def _write_curves_csv(curves: Dict[str, Dict[str, List[float]]], output_dir: Pat
                 writer.writerow([it, psnr_val, loss_val])
 
 
+def _plot_training_curves(curves: Dict[str, Dict[str, List[float]]], output_dir: Path, title_prefix: str) -> List[Path]:
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError:
+        warnings.warn("matplotlib is not available; skipping training-curve plots.", RuntimeWarning)
+        return []
+
+    saved_paths: List[Path] = []
+    if not curves:
+        return saved_paths
+
+    overview_fig, overview_axes = plt.subplots(1, 2, figsize=(13.0, 4.8))
+    for method_name, history in curves.items():
+        label = method_name
+        overview_axes[0].plot(history["iter"], history["psnr"], linewidth=1.8, label=label)
+        overview_axes[1].plot(history["iter"], [max(float(v), 1e-12) for v in history["loss"]], linewidth=1.8, label=label)
+
+        fig, axes = plt.subplots(1, 2, figsize=(12.0, 4.2))
+        axes[0].plot(history["iter"], history["psnr"], linewidth=1.8)
+        axes[0].set_title(f"{label} PSNR")
+        axes[0].set_xlabel("Iteration")
+        axes[0].set_ylabel("Global-Phase PSNR (dB)")
+        axes[0].grid(True, alpha=0.3)
+
+        axes[1].plot(history["iter"], [max(float(v), 1e-12) for v in history["loss"]], linewidth=1.8)
+        axes[1].set_title(f"{label} Loss")
+        axes[1].set_xlabel("Iteration")
+        axes[1].set_ylabel("Loss")
+        axes[1].set_yscale("log")
+        axes[1].grid(True, alpha=0.3)
+
+        fig.suptitle(f"{title_prefix}: {label}", fontsize=12)
+        fig.tight_layout()
+        method_path = output_dir / f"training_curve_{method_name}.png"
+        fig.savefig(method_path, dpi=180, bbox_inches="tight")
+        plt.close(fig)
+        saved_paths.append(method_path)
+
+    overview_axes[0].set_title("PSNR vs Iteration")
+    overview_axes[0].set_xlabel("Iteration")
+    overview_axes[0].set_ylabel("Global-Phase PSNR (dB)")
+    overview_axes[0].grid(True, alpha=0.3)
+    overview_axes[0].legend(fontsize=8)
+
+    overview_axes[1].set_title("Loss vs Iteration")
+    overview_axes[1].set_xlabel("Iteration")
+    overview_axes[1].set_ylabel("Loss")
+    overview_axes[1].set_yscale("log")
+    overview_axes[1].grid(True, alpha=0.3)
+    overview_axes[1].legend(fontsize=8)
+
+    overview_fig.suptitle(f"{title_prefix}: All Methods", fontsize=13)
+    overview_fig.tight_layout()
+    overview_path = output_dir / "training_curves_overview.png"
+    overview_fig.savefig(overview_path, dpi=180, bbox_inches="tight")
+    plt.close(overview_fig)
+    saved_paths.insert(0, overview_path)
+    return saved_paths
+
+
 def _write_tuning_summary_csv(summary_rows: List[Dict[str, float | str]], output_path: Path):
     fieldnames = [
         "method",
-        "method_pretty",
         "update_rule",
         "init_name",
         "project_init",
+        "init_val_psnr_db",
         "best_val_psnr_db",
         "final_val_psnr_db",
         "selected_iters",
@@ -1189,13 +1119,7 @@ def _write_tuning_summary_csv(summary_rows: List[Dict[str, float | str]], output
             writer.writerow(row)
 
 
-def _write_tuning_report(
-    output_path: Path,
-    summary_rows: List[Dict[str, float | str]],
-    args: argparse.Namespace,
-    output_dir: Path,
-    best_configs_path: Path,
-):
+def _write_tuning_report(output_path: Path, summary_rows: List[Dict[str, float | str]], args: argparse.Namespace, output_dir: Path, best_configs_path: Path):
     best = summary_rows[0]
     lines = [
         "# Review Tuning Report",
@@ -1204,23 +1128,23 @@ def _write_tuning_report(
         f"- Image size: `{args.n}x{args.n}`",
         f"- y1 snapshots: `{args.snap_y1}`",
         f"- Coded aperture design: `{args.coded_aperture_design}`",
-        f"- Default update-rule seed: `{UPDATE_RULES[args.update_rule]}`",
+        f"- Default update-rule seed: `{args.update_rule}`",
         f"- Default initialization seed: `{args.x_init}`",
         f"- Phase mode: `{args.phase_mode}`",
         f"- Validation samples used for tuning: `{args.tune_samples}`",
         f"- Maximum iterations explored per trial: `{args.tune_max_iters}`",
         f"- Noise level (SNR): `{args.snr_db} dB`",
-        "- Execution policy search: `enabled (per-method update/init sweep)`",
+        f"- Debug init sync source: `{getattr(args, 'debug_init_source', 'None')}`",
         "",
         "## Ranking by Best Validation PSNR",
         "",
-        "| Rank | Method | Update | Init | Project Init | Best Val PSNR (dB) | Final Val PSNR (dB) | Selected Iters | Recon LR | Trials |",
-        "|---|---|---|---|---|---:|---:|---:|---:|---:|",
+        "| Rank | Method | Update | Init | Project Init | Init Val PSNR (dB) | Best Val PSNR (dB) | Final Val PSNR (dB) | Selected Iters | Recon LR | Trials |",
+        "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|",
     ]
     for idx, row in enumerate(summary_rows, start=1):
         lines.append(
-            f"| {idx} | {row['method_pretty']} | {UPDATE_RULES[str(row['update_rule'])]} | "
-            f"{row['init_name']} | {bool(row['project_init'])} | {float(row['best_val_psnr_db']):.4f} | "
+            f"| {idx} | {row['method']} | {row['update_rule']} | "
+            f"{row['init_name']} | {bool(row['project_init'])} | {float(row['init_val_psnr_db']):.4f} | {float(row['best_val_psnr_db']):.4f} | "
             f"{float(row['final_val_psnr_db']):.4f} | {int(row['selected_iters'])} | "
             f"{float(row['recon_lr']):.3e} | {int(row['search_trials'])} |"
         )
@@ -1230,10 +1154,11 @@ def _write_tuning_report(
             "",
             "## Best Tuned Method",
             "",
-            f"- Method: **{best['method_pretty']}**",
-            f"- Update rule: `{UPDATE_RULES[str(best['update_rule'])]}`",
+            f"- Method: **{best['method']}**",
+            f"- Update rule: `{best['update_rule']}`",
             f"- Initialization: `{best['init_name']}`",
             f"- Project init: `{bool(best['project_init'])}`",
+            f"- Init validation PSNR: `{float(best['init_val_psnr_db']):.4f} dB`",
             f"- Best validation PSNR: **{float(best['best_val_psnr_db']):.4f} dB**",
             f"- Selected iterations: `{int(best['selected_iters'])}`",
             f"- Reconstruction LR: `{float(best['recon_lr']):.3e}`",
@@ -1289,7 +1214,7 @@ def tune_review_methods(
         best_run_cfg: Optional[MethodRunConfig] = None
         total_trials = 0
 
-        pbar = tqdm(candidates, desc=f"Review tuning cfg ({METHOD_PRETTY_NAMES[method_name]})", leave=False)
+        pbar = tqdm(candidates, desc=f"Review tuning cfg ({method_name})", leave=False)
         for candidate in pbar:
             total_trials += 1
             trial_run_cfg = MethodRunConfig(
@@ -1314,10 +1239,10 @@ def tune_review_methods(
             best_idx = max(range(len(history["psnr"])), key=lambda i: history["psnr"][i])
             row: Dict[str, float | str] = {
                 "method": method_name,
-                "method_pretty": METHOD_PRETTY_NAMES[method_name],
                 "update_rule": str(trial_run_cfg.update_rule),
                 "init_name": str(trial_run_cfg.init_name),
                 "project_init": bool(trial_run_cfg.project_init),
+                "init_val_psnr_db": history["psnr"][0],
                 "best_val_psnr_db": history["psnr"][best_idx],
                 "final_val_psnr_db": history["psnr"][-1],
                 "selected_iters": int(history["iter"][best_idx]),
@@ -1382,7 +1307,7 @@ def tune_review_methods(
                     )
                 )
 
-        exec_pbar = tqdm(execution_trials, desc=f"Review tuning exec ({METHOD_PRETTY_NAMES[method_name]})", leave=False)
+        exec_pbar = tqdm(execution_trials, desc=f"Review tuning exec ({method_name})", leave=False)
         for trial_run_cfg in exec_pbar:
             total_trials += 1
             history = evaluate_method_on_fixed_measurements(
@@ -1398,10 +1323,10 @@ def tune_review_methods(
             best_idx = max(range(len(history["psnr"])), key=lambda i: history["psnr"][i])
             row = {
                 "method": method_name,
-                "method_pretty": METHOD_PRETTY_NAMES[method_name],
                 "update_rule": str(trial_run_cfg.update_rule),
                 "init_name": str(trial_run_cfg.init_name),
                 "project_init": bool(trial_run_cfg.project_init),
+                "init_val_psnr_db": history["psnr"][0],
                 "best_val_psnr_db": history["psnr"][best_idx],
                 "final_val_psnr_db": history["psnr"][-1],
                 "selected_iters": int(history["iter"][best_idx]),
@@ -1472,26 +1397,41 @@ def tune_review_methods(
 
 
 def _write_report(output_path: Path, summary_rows: List[Dict[str, float | str]], args: argparse.Namespace, method_overrides_path: Optional[Path]):
+    output_dir = output_path.parent
     lines = [
         "# Review Reconstruction Methods Benchmark",
         "",
-        f"- Default update-rule seed: `{UPDATE_RULES[args.update_rule]}`",
+        f"- Default update-rule seed: `{args.update_rule}`",
         f"- Default initialization seed: `{args.x_init}`",
+        f"- Review split: `{getattr(args, 'review_split', 'test')}`",
+        f"- Review samples: `{int(args.curve_samples)}`",
         f"- Phase mode: `{args.phase_mode}`",
         f"- Normalize operator: `{args.normalize_operator}`",
         f"- Noise level (SNR): `{args.snr_db} dB`",
+        f"- Debug init sync source: `{getattr(args, 'debug_init_source', 'None')}`",
         f"- Method overrides JSON: `{method_overrides_path.as_posix()}`" if method_overrides_path is not None else "- Method overrides JSON: `None`",
         "",
-        "| Rank | Method | Update | Init | Project Init | Final PSNR (dB) | Best PSNR (dB) | Iter@Best | Selected Iters | Recon LR | Final Loss |",
-        "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|",
+        "| Rank | Method | Update | Init | Project Init | Init PSNR (dB) | Final PSNR (dB) | Best PSNR (dB) | Iter@Best | Selected Iters | Recon LR | Final Loss |",
+        "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for rank, row in enumerate(summary_rows, start=1):
         lines.append(
-            f"| {rank} | {row['method_pretty']} | {UPDATE_RULES[str(row['update_rule'])]} | {row['init_name']} | "
-            f"{bool(row['project_init'])} | {float(row['final_psnr_db']):.4f} | "
+            f"| {rank} | {row['method']} | {row['update_rule']} | {row['init_name']} | "
+            f"{bool(row['project_init'])} | {float(row['init_psnr_db']):.4f} | {float(row['final_psnr_db']):.4f} | "
             f"{float(row['best_psnr_db']):.4f} | {float(row['iter_best_psnr']):.0f} | "
             f"{int(row['selected_iters'])} | {float(row['recon_lr']):.3e} | {float(row['final_loss']):.6e} |"
         )
+    lines.extend(
+        [
+            "",
+            "## Artifacts",
+            "",
+            f"- Summary CSV: `{(output_dir / 'summary.csv').as_posix()}`",
+            f"- Curves CSV: `curve_<method>.csv`",
+            f"- Training overview plot: `{(output_dir / 'training_curves_overview.png').as_posix()}`",
+            f"- Per-method training plots: `training_curve_<method>.png`",
+        ]
+    )
     output_path.write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -1506,11 +1446,19 @@ def run_comparison(
     method_overrides_path: Optional[Path],
 ) -> Tuple[List[Dict[str, float | str]], Path]:
     curve_count = min(args.curve_samples, test_x.shape[0])
-    x_curve = test_x[:curve_count].to(device=physics.device, dtype=cdtype)
-    y_curve = physics.measure(x_curve, snr_db=args.snr_db)
+    x_review = test_x[:curve_count].contiguous()
+    review_dataset = build_fixed_measurement_dataset(
+        physics=physics,
+        x=x_review,
+        snr_db=args.snr_db,
+        batch_size=args.batch_size,
+        device=physics.device,
+        cdtype=cdtype,
+    )
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_dir = Path(args.results_dir) / f"review_run_{timestamp}"
+    run_tag = method_names[0] if len(method_names) == 1 else "all_methods"
+    output_dir = Path(args.results_dir) / f"review_run_{run_tag}_{timestamp}"
     output_dir.mkdir(parents=True, exist_ok=True)
 
     curves: Dict[str, Dict[str, List[float]]] = {}
@@ -1519,20 +1467,26 @@ def run_comparison(
         if run_cfg.update_rule is None:
             raise ValueError(f"Incomplete run config for comparison: {method_name} -> {run_cfg}")
         print(
-            f"Running {METHOD_PRETTY_NAMES[method_name]} with "
-            f"{UPDATE_RULES[run_cfg.update_rule]} update and init={run_cfg.init_name}..."
+            f"Running {method_name} with "
+            f"{run_cfg.update_rule} update and init={run_cfg.init_name}..."
         )
-        _, history = reconstruct_with_history(
-            y=y_curve,
-            x_true=x_curve.reshape(curve_count, args.n * args.n),
+        history = evaluate_method_on_fixed_measurements(
             physics=physics,
+            dataset=review_dataset,
             method_name=method_name,
             run_cfg=run_cfg,
+            args=args,
             seed=args.seed + idx,
             dtype=dtype,
             cdtype=cdtype,
         )
         curves[method_name] = history
+        best_idx = max(range(len(history["psnr"])), key=lambda i: history["psnr"][i])
+        print(
+            f"  Init PSNR={float(history['psnr'][0]):.4f} dB | "
+            f"Final PSNR={float(history['psnr'][-1]):.4f} dB | "
+            f"Best PSNR={float(history['psnr'][best_idx]):.4f} dB @ iter {int(history['iter'][best_idx])}"
+        )
 
     summary_rows: List[Dict[str, float | str]] = []
     for method_name, history in curves.items():
@@ -1540,10 +1494,10 @@ def run_comparison(
         summary_rows.append(
             {
                 "method": method_name,
-                "method_pretty": METHOD_PRETTY_NAMES[method_name],
                 "update_rule": str(run_cfgs[method_name].update_rule),
                 "init_name": str(run_cfgs[method_name].init_name),
                 "project_init": bool(run_cfgs[method_name].project_init),
+                "init_psnr_db": history["psnr"][0],
                 "final_psnr_db": history["psnr"][-1],
                 "best_psnr_db": history["psnr"][best_idx],
                 "iter_best_psnr": history["iter"][best_idx],
@@ -1555,110 +1509,15 @@ def run_comparison(
     summary_rows.sort(key=lambda row: float(row["final_psnr_db"]), reverse=True)
 
     _write_curves_csv(curves, output_dir)
+    _plot_training_curves(curves, output_dir, title_prefix="Review Training Curves")
     _write_summary_csv(summary_rows, output_dir / "summary.csv")
     _write_report(output_dir / "report.md", summary_rows, args, method_overrides_path)
     return summary_rows, output_dir
 
 
-def evaluate_full_test(
-    physics: ReviewCodedDiffractionPhysics,
-    test_x: torch.Tensor,
-    method_names: List[str],
-    run_cfgs: Dict[str, MethodRunConfig],
-    args: argparse.Namespace,
-    dtype,
-    cdtype,
-) -> Tuple[List[Dict[str, float | str]], Path]:
-    test_dataset = build_fixed_measurement_dataset(
-        physics=physics,
-        x=test_x,
-        snr_db=args.snr_db,
-        batch_size=args.batch_size,
-        device=physics.device,
-        cdtype=cdtype,
-    )
-    test_dl = DataLoader(test_dataset, batch_size=args.batch_size, shuffle=False)
-
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_dir = Path(args.results_dir) / f"review_full_test_{timestamp}"
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    rows: List[Dict[str, float | str]] = []
-    for method_idx, method_name in enumerate(method_names):
-        total_psnr = 0.0
-        total_count = 0
-        pbar = tqdm(test_dl, desc=f"Full test ({METHOD_PRETTY_NAMES[method_name]})", leave=False)
-        for batch_idx, (xb_cpu, yb_cpu) in enumerate(pbar):
-            xb = xb_cpu.to(device=physics.device, dtype=cdtype)
-            y = yb_cpu.to(device=physics.device, dtype=yb_cpu.dtype)
-            xh = reconstruct(
-                y=y,
-                physics=physics,
-                method_name=method_name,
-                run_cfg=run_cfgs[method_name],
-                seed=args.seed + 1000 * (method_idx + 1) + batch_idx,
-                dtype=dtype,
-                cdtype=cdtype,
-            )
-            bsz = xb.shape[0]
-            psnr_batch = float(global_phase_psnr(xh, xb.reshape(bsz, args.n * args.n), reduce="mean"))
-            total_psnr += psnr_batch * bsz
-            total_count += bsz
-            pbar.set_postfix(psnr=f"{psnr_batch:.2f}")
-        rows.append(
-            {
-                "method": method_name,
-                "method_pretty": METHOD_PRETTY_NAMES[method_name],
-                "update_rule": str(run_cfgs[method_name].update_rule),
-                "init_name": str(run_cfgs[method_name].init_name),
-                "project_init": bool(run_cfgs[method_name].project_init),
-                "avg_psnr_db": total_psnr / max(total_count, 1),
-                "iters": run_cfgs[method_name].iters,
-                "recon_lr": run_cfgs[method_name].lr,
-            }
-        )
-    rows.sort(key=lambda row: float(row["avg_psnr_db"]), reverse=True)
-
-    with (output_dir / "full_test_summary.csv").open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(
-            f,
-            fieldnames=[
-                "method",
-                "method_pretty",
-                "update_rule",
-                "init_name",
-                "project_init",
-                "avg_psnr_db",
-                "iters",
-                "recon_lr",
-            ],
-        )
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(row)
-    return rows, output_dir
-
-
 def _prepare_masks(args: argparse.Namespace, dtype, cdtype, device: torch.device) -> torch.Tensor:
     g = torch.Generator(device=device)
     g.manual_seed(args.seed)
-    if args.coded_aperture_design == "fisher":
-        basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
-        c1_init = gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
-        if args.use_fisher_design:
-            _, _, _, _, _, _, _, trainloader, _ = get_dataset(
-                args.dataset,
-                args.data_dir,
-                args.batch_size,
-                (args.n, args.n),
-                validation_size=0.1,
-                complexify=True,
-                force_gray=True,
-                phase_mode=args.phase_mode,
-            )
-            train_x = collect_phase_only_from_loader(trainloader, args.n_train, "cpu", cdtype)
-            return fisher_update_c1_dataset(c1_init, train_x, steps=args.fisher_steps, lr=args.fisher_lr, sigma=args.fisher_smooth, batch_size=args.batch_size).to(device=device, dtype=dtype)
-        return c1_init
     if args.coded_aperture_design == "random_dct":
         basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
         return gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
@@ -1667,19 +1526,221 @@ def _prepare_masks(args: argparse.Namespace, dtype, cdtype, device: torch.device
     raise ValueError(f"Unknown coded-aperture design: {args.coded_aperture_design}")
 
 
-def build_argparser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Review runner for modular phase retrieval methods.")
-    parser.add_argument("--dataset", type=str, default="STL10", choices=["STL10"])
+def _canonicalize_init_name(init_name: str) -> str:
+    aliases = {
+        "proposed": "truncated_spectral",
+        "proposed_taf_warm": "truncated_spectral_taf_warm",
+    }
+    return aliases.get(str(init_name), str(init_name))
+
+
+def _find_latest_debug_init_config(search_dir: str) -> Optional[Path]:
+    candidates: List[Path] = []
+    search_roots: List[Path] = []
+    seen = set()
+    for raw_root in [search_dir, "./results/initialization_debug"]:
+        key = str(Path(raw_root))
+        if key in seen:
+            continue
+        seen.add(key)
+        search_roots.append(Path(raw_root))
+    for root in search_roots:
+        if root.exists():
+            candidates.extend(root.rglob("run_config.json"))
+    candidates.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+    return candidates[0] if candidates else None
+
+
+def _sync_init_args_from_debug_init_config(args: argparse.Namespace) -> Optional[Path]:
+    if not getattr(args, "sync_init_from_debug_init", False):
+        return None
+    config_path = Path(args.debug_init_config_json) if args.debug_init_config_json else _find_latest_debug_init_config(args.debug_init_results_dir)
+    if config_path is None:
+        return None
+    if not config_path.exists():
+        raise FileNotFoundError(f"Debug-init config not found: {config_path}")
+
+    blob = json.loads(config_path.read_text(encoding="utf-8"))
+    args.project_init = bool(blob.get("project_init", args.project_init))
+    args.init_power_iters = int(blob.get("init_power_iters", args.init_power_iters))
+    args.init_truncated_p = float(blob.get("selected_init_truncated_p", blob.get("selected_init_proposed_p", args.init_truncated_p)))
+    args.init_truncated_kernel_size = int(blob.get("selected_init_truncated_kernel_size", blob.get("selected_init_proposed_kernel_size", args.init_truncated_kernel_size)))
+    args.init_truncated_sigma = float(blob.get("selected_init_truncated_sigma", blob.get("selected_init_proposed_sigma", args.init_truncated_sigma)))
+    args.debug_init_source = str(config_path)
+
+    source_init_name = blob.get("x_init")
+    if source_init_name is not None:
+        args.debug_init_name = _canonicalize_init_name(str(source_init_name))
+
+    print(
+        "Synced init settings from debug_init config: "
+        f"{config_path.as_posix()} | p={float(args.init_truncated_p):g}, "
+        f"kernel={int(args.init_truncated_kernel_size)}, sigma={float(args.init_truncated_sigma):g}, "
+        f"init_power_iters={int(args.init_power_iters)}, project_init={bool(args.project_init)}"
+    )
+    return config_path
+
+
+def _apply_review_defaults(args: argparse.Namespace) -> argparse.Namespace:
+    defaults = {
+        "dataset": REVIEW_DATASET_NAME,
+        "n": 96,
+        "snap_y1": 6,
+        "coded_aperture_design": "random_gaussian",
+        "normalize_operator": True,
+        "kx": 8,
+        "ky": 8,
+        "methods": _default_method_list(),
+        "method": None,
+        "update_rule": "unit_modulus_projected",
+        "x_init": "truncated_spectral",
+        "project_init": True,
+        "recon_iters": 200,
+        "recon_lr": 3e-1,
+        "method_overrides_json": "./review_method_overrides.json" if Path("./review_method_overrides.json").exists() else None,
+        "sync_init_from_debug_init": True,
+        "debug_init_config_json": None,
+        "debug_init_results_dir": "./results/debug_init",
+        "snr_db": 30.0,
+        "seed": 0,
+        "precision": 32,
+        "batch_size": 32,
+        "plot_example": True,
+        "plot_example_index": 0,
+        "show_example_plot": True,
+        "phase_mode": "signed_pi",
+        "init_power_iters": 100,
+        "init_truncated_p": 3.0,
+        "init_truncated_kernel_size": 3,
+        "init_truncated_sigma": 1.0,
+        "data_dir": "./data",
+        "results_dir": "./results/reconstruction_methods_review",
+        "eps": 1e-8,
+        "twf_alpha_h": 5.0,
+        "twf_z_lb": 0.3,
+        "twf_z_ub": 5.0,
+        "median_twf_alpha": 3.0,
+        "taf_alpha": 0.2,
+        "raf_beta": 0.5,
+        "raf_use_mask": False,
+        "rwf_eps": 1e-3,
+        "itwf_alpha": 5.0,
+        "itwf_keep_prob": 0.2,
+        "prime_beta": 0.5,
+        "prime_eps": 1e-3,
+        "run_comparison": True,
+        "review_split": "test",
+        "samples": 512,
+    }
+    for key, value in defaults.items():
+        if not hasattr(args, key):
+            setattr(args, key, value)
+    if getattr(args, "method", None):
+        args.methods = [str(args.method)]
+    elif not hasattr(args, "methods") or args.methods is None:
+        args.methods = _default_method_list()
+    else:
+        args.methods = [str(name) for name in args.methods]
+    if hasattr(args, "samples"):
+        args.curve_samples = int(args.samples)
+    elif not hasattr(args, "curve_samples"):
+        args.curve_samples = int(defaults["samples"])
+    return args
+
+
+def _load_review_phase_data(
+    args: argparse.Namespace,
+    cdtype,
+    need_test: bool = True,
+    need_val: bool = False,
+) -> Tuple[Optional[torch.Tensor], Optional[torch.Tensor]]:
+    _, _, _, _, dst_train, _, testloader, trainloader, valloader = get_dataset(
+        REVIEW_DATASET_NAME,
+        args.data_dir,
+        args.batch_size,
+        (args.n, args.n),
+        validation_size=0.1,
+        complexify=True,
+        force_gray=True,
+        phase_mode=args.phase_mode,
+    )
+    if str(getattr(args, "review_split", "test")) == "train":
+        review_loader = DataLoader(trainloader.dataset if trainloader is not None else dst_train, batch_size=args.batch_size, shuffle=False, drop_last=True)
+    else:
+        review_loader = testloader
+    test_x = collect_phase_only_from_loader(review_loader, args.curve_samples, "cpu", cdtype) if need_test else None
+    val_x = collect_phase_only_from_loader(valloader, args.tune_samples, "cpu", cdtype) if need_val else None
+    return test_x, val_x
+
+
+def _build_review_run_cfgs(args: argparse.Namespace) -> Tuple[Optional[Path], Dict[str, MethodRunConfig]]:
+    method_overrides_path, overrides = _load_method_overrides(args.method_overrides_json)
+    base_cfg = _method_cfg_from_args(args)
+    run_cfgs = {
+        name: _resolve_run_cfg(name, base_cfg, overrides, args)
+        for name in args.methods
+    }
+    return method_overrides_path, run_cfgs
+
+
+def _prepare_review_context(
+    args: argparse.Namespace,
+    need_test: bool = True,
+    need_val: bool = False,
+) -> Tuple[torch.device, torch.dtype, torch.dtype, ReviewCodedDiffractionPhysics, Optional[torch.Tensor], Optional[torch.Tensor], Optional[Path], Dict[str, MethodRunConfig]]:
+    _apply_review_defaults(args)
+    torch.manual_seed(args.seed)
+    _sync_init_args_from_debug_init_config(args)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    dtype, cdtype = get_dtypes(args.precision)
+    test_x, val_x = _load_review_phase_data(args, cdtype, need_test=need_test, need_val=need_val)
+    c1 = _prepare_masks(args, dtype, cdtype, device)
+    physics = ReviewCodedDiffractionPhysics(c1, dtype, cdtype, device, normalize_operator=args.normalize_operator)
+    method_overrides_path, run_cfgs = _build_review_run_cfgs(args)
+    return device, dtype, cdtype, physics, test_x, val_x, method_overrides_path, run_cfgs
+
+
+def run_review_tuning(args: argparse.Namespace) -> Tuple[List[Dict[str, float | str]], Dict[str, MethodRunConfig], Path, Path]:
+    device, dtype, cdtype, physics, _, val_x, _, run_cfgs = _prepare_review_context(args, need_test=False, need_val=True)
+    if val_x is None:
+        raise RuntimeError("Validation data was not collected for tuning.")
+    print(f"Tuning review configs | Init seed: {args.x_init} | Phase mode: {args.phase_mode} | Device: {device}")
+    tuning_rows, tuned_run_cfgs, tuning_out_dir, tuned_json_path = tune_review_methods(
+        physics=physics,
+        val_x=val_x,
+        method_names=args.methods,
+        seed_run_cfgs=run_cfgs,
+        args=args,
+        dtype=dtype,
+        cdtype=cdtype,
+    )
+    print(f"Review tuning report: {(tuning_out_dir / 'tuning_report.md').as_posix()}")
+    print(f"Best configs JSON: {tuned_json_path.as_posix()}")
+    if tuning_rows:
+        best = tuning_rows[0]
+        print(
+            f"Best tuned method on validation: {best['method']} "
+            f"(init {float(best['init_val_psnr_db']):.4f} dB, best {float(best['best_val_psnr_db']):.4f} dB)"
+        )
+    return tuning_rows, tuned_run_cfgs, tuning_out_dir, tuned_json_path
+
+
+def build_argparser(include_tuning: bool = False) -> argparse.ArgumentParser:
+    if not include_tuning:
+        parser = argparse.ArgumentParser(description="Simplified review runner for modular phase retrieval methods.")
+        parser.add_argument("--split", dest="review_split", type=str, default="test", choices=["train", "test"], help="Dataset split used for the review run.")
+        parser.add_argument("--samples", type=int, default=512, help="Number of images used in the single review run.")
+        parser.add_argument("--method", type=str, default=None, choices=sorted(METHODS.keys()), help="Single reconstruction method to debug.")
+        return parser
+
+    parser = argparse.ArgumentParser(description="Validation tuning for the modular phase-retrieval review benchmark.")
+    parser.add_argument("--dataset", type=str, default=REVIEW_DATASET_NAME, choices=[REVIEW_DATASET_NAME])
     parser.add_argument("--n", type=int, default=96)
     parser.add_argument("--snap-y1", type=int, default=6)
-    parser.add_argument("--coded-aperture-design", type=str, default="random_gaussian", choices=["fisher", "random_dct", "random_gaussian"])
-    parser.add_argument("--use-fisher-design", action=argparse.BooleanOptionalAction, default=False)
+    parser.add_argument("--coded-aperture-design", type=str, default="random_gaussian", choices=["random_dct", "random_gaussian"])
     parser.add_argument("--normalize-operator", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--kx", type=int, default=8)
     parser.add_argument("--ky", type=int, default=8)
-    parser.add_argument("--fisher-steps", type=int, default=120)
-    parser.add_argument("--fisher-lr", type=float, default=0.05)
-    parser.add_argument("--fisher-smooth", type=float, default=0.8)
     parser.add_argument("--methods", nargs="+", default=_default_method_list(), choices=sorted(METHODS.keys()))
     parser.add_argument("--update-rule", type=str, default="unit_modulus_projected", choices=sorted(UPDATES.keys()))
     parser.add_argument(
@@ -1692,19 +1753,17 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--recon-iters", type=int, default=200)
     parser.add_argument("--recon-lr", type=float, default=3e-1)
     parser.add_argument("--curve-samples", type=int, default=512)
-    parser.add_argument("--run-tuning",action=argparse.BooleanOptionalAction, default=True, help="Run validation tuning before comparison/full-test to maximize per-method performance.",)
-    parser.add_argument("--run-comparison", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument("--run-full-test", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument("--method-overrides-json", type=str, default=None)
-    parser.add_argument("--snr-db", type=float, default=30.0, help="Intensity-domain SNR in dB; use finite values to enable noisy measurements.")
-    parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
-    parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--n-train", type=int, default=20000)
-    parser.add_argument("--n-test", type=int, default=5000)
     parser.add_argument("--tune-samples", type=int, default=512)
     parser.add_argument("--tune-max-iters", type=int, default=200)
     parser.add_argument("--tune-lr-grid",nargs="+", type=float, default=[1e-3, 3e-3, 1e-2, 3e-2, 1e-1, 3e-1, 1.0, 3.0],)
+    parser.add_argument("--method-overrides-json", type=str, default=None)
+    parser.add_argument("--sync-init-from-debug-init", "--sync-init-from-dummy", action=argparse.BooleanOptionalAction, default=True, dest="sync_init_from_debug_init")
+    parser.add_argument("--debug-init-config-json", "--dummy-init-config-json", type=str, default=None, dest="debug_init_config_json")
+    parser.add_argument("--debug-init-results-dir", "--dummy-init-results-dir", type=str, default="./results/debug_init", dest="debug_init_results_dir")
+    parser.add_argument("--snr-db", type=float, default=30.0)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
+    parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--phase-mode", type=str, default="signed_pi", choices=["signed_pi", "zero_to_2pi", "unit_interval"])
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-truncated-p", type=float, default=3.0)
@@ -1728,64 +1787,25 @@ def build_argparser() -> argparse.ArgumentParser:
     return parser
 
 
+def build_tuning_argparser() -> argparse.ArgumentParser:
+    return build_argparser(include_tuning=True)
+
+
 def main(args: argparse.Namespace):
-    torch.manual_seed(args.seed)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    dtype, cdtype = get_dtypes(args.precision)
-
-    _, _, _, _, _, _, testloader, _, valloader = get_dataset(
-        args.dataset,
-        args.data_dir,
-        args.batch_size,
-        (args.n, args.n),
-        validation_size=0.1,
-        complexify=True,
-        force_gray=True,
-        phase_mode=args.phase_mode,
-    )
-    test_x = collect_phase_only_from_loader(testloader, args.n_test, "cpu", cdtype)
-    val_x = None
-    if args.run_tuning:
-        val_x = collect_phase_only_from_loader(valloader, args.tune_samples, "cpu", cdtype)
-
-    c1 = _prepare_masks(args, dtype, cdtype, device)
-    physics = ReviewCodedDiffractionPhysics(c1, dtype, cdtype, device, normalize_operator=args.normalize_operator)
-
-    method_overrides_path, overrides = _load_method_overrides(args.method_overrides_json)
-    base_cfg = _method_cfg_from_args(args)
-    run_cfgs = {
-        name: _resolve_run_cfg(name, base_cfg, overrides, args)
-        for name in args.methods
-    }
+    device, dtype, cdtype, physics, test_x, _, method_overrides_path, run_cfgs = _prepare_review_context(args, need_test=True, need_val=False)
+    if test_x is None:
+        raise RuntimeError("Test data was not collected for review.")
+    summary_rows: List[Dict[str, float | str]] = []
+    comparison_out_dir: Optional[Path] = None
 
     print(
-        f"Update rule: {UPDATE_RULES[args.update_rule]} | Init: {args.x_init} | "
-        f"Phase mode: {args.phase_mode} | Device: {device}"
+        f"Review split: {args.review_split} | Samples: {int(args.curve_samples)} | "
+        f"Dataset: {args.dataset} | Device: {device}"
     )
-
-    if args.run_tuning:
-        if val_x is None:
-            raise RuntimeError("Validation data was not collected for tuning.")
-        tuning_rows, run_cfgs, tuning_out_dir, tuned_json_path = tune_review_methods(
-            physics=physics,
-            val_x=val_x,
-            method_names=args.methods,
-            seed_run_cfgs=run_cfgs,
-            args=args,
-            dtype=dtype,
-            cdtype=cdtype,
-        )
-        method_overrides_path = tuned_json_path
-        print(f"Review tuning report: {(tuning_out_dir / 'tuning_report.md').as_posix()}")
-        if tuning_rows:
-            best = tuning_rows[0]
-            print(
-                f"Best tuned method on validation: {best['method_pretty']} "
-                f"({float(best['best_val_psnr_db']):.4f} dB)"
-            )
+    print(f"Methods: {', '.join(args.methods)}")
 
     if args.run_comparison:
-        summary_rows, out_dir = run_comparison(
+        summary_rows, comparison_out_dir = run_comparison(
             physics,
             test_x,
             args.methods,
@@ -1795,16 +1815,40 @@ def main(args: argparse.Namespace):
             cdtype,
             method_overrides_path,
         )
-        print(f"Review comparison report: {(out_dir / 'report.md').as_posix()}")
+        print(f"Review comparison report: {(comparison_out_dir / 'report.md').as_posix()}")
+        print(f"Review training overview plot: {(comparison_out_dir / 'training_curves_overview.png').as_posix()}")
         if summary_rows:
             best = summary_rows[0]
-            print(f"Best method on review curve set: {best['method_pretty']} ({float(best['final_psnr_db']):.4f} dB)")
-    if args.run_full_test:
-        rows, out_dir = evaluate_full_test(physics, test_x, args.methods, run_cfgs, args, dtype, cdtype)
-        print(f"Review full-test summary: {(out_dir / 'full_test_summary.csv').as_posix()}")
-        if rows:
-            best = rows[0]
-            print(f"Best method on full test: {best['method_pretty']} ({float(best['avg_psnr_db']):.4f} dB)")
+            summary_label = "Selected method on review set" if len(summary_rows) == 1 else "Best method on review set"
+            print(
+                f"{summary_label}: {best['method']} "
+                f"(init {float(best['init_psnr_db']):.4f} dB, final {float(best['final_psnr_db']):.4f} dB)"
+            )
+
+    if args.plot_example and args.methods:
+        example_method_name = None
+        example_method_label = "selected review method"
+        example_output_dir = comparison_out_dir or Path(args.results_dir)
+
+        if summary_rows:
+            example_method_name = str(summary_rows[0]["method"])
+            example_method_label = "selected review method" if len(summary_rows) == 1 else "best review method"
+        else:
+            example_method_name = str(args.methods[0])
+
+        plot_path = _plot_review_example(
+            physics=physics,
+            test_x=test_x,
+            method_name=example_method_name,
+            run_cfg=run_cfgs[example_method_name],
+            args=args,
+            dtype=dtype,
+            cdtype=cdtype,
+            output_dir=example_output_dir,
+            method_label=example_method_label,
+        )
+        if plot_path is not None:
+            print(f"Qualitative example plot: {plot_path.as_posix()}")
 
 
 if __name__ == "__main__":

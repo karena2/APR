@@ -15,7 +15,7 @@ from utils import gen_random_gaussian_masks, get_dataset, get_dtypes, global_pha
 
 
 def build_argparser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Very simple dummy script to inspect only initialization with one STL10 example.")
+    parser = argparse.ArgumentParser(description="Very simple debug_init script to inspect only initialization with one STL10 example.")
     parser.add_argument("--n", type=int, default=96)
     parser.add_argument("--snap-y1", type=int, default=6)
     parser.add_argument("--x-init", type=str, default="truncated_spectral", choices=["ones", "random_unit", "spectral", "truncated_spectral", "alternating_projection", "taf_warm", "taf_ones_warm", "truncated_spectral_taf_warm"])
@@ -31,7 +31,7 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--sample-index", type=int, default=0)
     parser.add_argument("--data-dir", type=str, default="./data")
-    parser.add_argument("--results-dir", type=str, default="./results/initialization_debug")
+    parser.add_argument("--results-dir", type=str, default="./results/debug_init")
     return parser
 
 
@@ -295,7 +295,7 @@ def main(args: argparse.Namespace):
     dtype, cdtype = get_dtypes(args.precision)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_dir = Path(args.results_dir) / f"init_debug_{timestamp}"
+    output_dir = Path(args.results_dir) / f"debug_init_{timestamp}"
     output_dir.mkdir(parents=True, exist_ok=True)
 
     x_true, label_name = _load_stl10_example(data_dir=args.data_dir, n=args.n, sample_index=args.sample_index, cdtype=cdtype)

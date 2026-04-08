@@ -20,7 +20,6 @@ from utils import (
     collect_phase_only_from_loader,
     dct2_lowfreq_basis,
     fft2c,
-    fisher_update_c1_dataset,
     gen_random_gaussian_masks,
     gen_mask_from_basis,
     global_phase_psnr,
@@ -953,11 +952,6 @@ def _write_report(
         f"- Coded aperture design: `{args.coded_aperture_design}`",
         f"- Update rule: `{args.update_rule}`",
         (
-            f"- Fisher steps: `{args.fisher_steps}`"
-            if args.coded_aperture_design == "fisher"
-            else "- Fisher steps: `N/A (random masks)`"
-        ),
-        (
             f"- Comparison policy: `validation-tuned configs per method`"
             if method_settings is not None
             else f"- Reconstruction iterations: `{args.recon_iters}`"
@@ -1629,14 +1623,9 @@ def build_argparser():
     parser.add_argument("--dataset", type=str, default="STL10", choices=["STL10"])
     parser.add_argument("--n", type=int, default=96, help="Image side length. STL10 default is 96.")
     parser.add_argument("--snap-y1", type=int, default=6, help="Number of y1 phase masks.")
-    parser.add_argument("--coded-aperture-design", type=str, default="random_gaussian", choices=["fisher", "random_dct", "random_gaussian"], help="Design for y1 coded apertures.",)
-    parser.add_argument("--use-fisher-design", action=argparse.BooleanOptionalAction, default=False,
-        help="Enable Fisher mask optimization when --coded-aperture-design=fisher.",)
+    parser.add_argument("--coded-aperture-design", type=str, default="random_gaussian", choices=["random_dct", "random_gaussian"], help="Design for y1 coded apertures.",)
     parser.add_argument("--kx", type=int, default=8, help="DCT subspace size in x for mask design.")
     parser.add_argument("--ky", type=int, default=8, help="DCT subspace size in y for mask design.")
-    parser.add_argument("--fisher-steps", type=int, default=120, help="Fisher update steps for y1 mask design.")
-    parser.add_argument("--fisher-lr", type=float, default=0.05, help="Fisher update learning rate.")
-    parser.add_argument("--fisher-smooth", type=float, default=0.8, help="Gaussian smoothing in Fisher updates.")
 
     parser.add_argument("--recon-iters", type=int, default=200, help="Reconstruction iterations for each method.")
     parser.add_argument("--recon-lr", type=float, default=0.0005, help="Reconstruction step size.")
@@ -1656,7 +1645,6 @@ def build_argparser():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--n-train", type=int, default=20000, help="Training samples used for Fisher masks.")
     parser.add_argument("--n-test", type=int, default=5000, help="Test samples loaded from STL10.")
     parser.add_argument("--phase-mode", type=str, default="signed_pi", choices=["signed_pi", "zero_to_2pi", "unit_interval"], help="Phase encoding applied when complexifying dataset images.")
     parser.add_argument("--tune-samples", type=int, default=512, help="Validation samples used for hyperparameter tuning.")
@@ -1707,7 +1695,7 @@ def main(args):
     print(f"Update rule: {args.update_rule}")
     print(f"Device: {device}")
     print(f"Phase encoding: {args.phase_mode}")
-    _, _, _, _, _, _, testloader, trainloader, valloader = get_dataset(
+    _, _, _, _, _, _, testloader, _, valloader = get_dataset(
         args.dataset,
         args.data_dir,
         args.batch_size,
@@ -1726,27 +1714,10 @@ def main(args):
     g = torch.Generator(device=device)
     g.manual_seed(args.seed)
 
-    if args.coded_aperture_design == "fisher":
-        basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
-        c1_init = gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
-        if args.use_fisher_design:
-            train_x = collect_phase_only_from_loader(trainloader, args.n_train, "cpu", cdtype)
-            print("Designing y1 masks with Fisher surrogate...")
-            c1 = fisher_update_c1_dataset(
-                c1_init,
-                train_x,
-                steps=args.fisher_steps,
-                lr=args.fisher_lr,
-                sigma=args.fisher_smooth,
-                batch_size=args.batch_size,
-            )
-        else:
-            c1 = c1_init
-            print("Fisher design disabled; using initial random DCT masks (no Fisher update).")
-    elif args.coded_aperture_design == "random_dct":
+    if args.coded_aperture_design == "random_dct":
         basis = dct2_lowfreq_basis(args.n, args.kx, args.ky, dtype, device)
         c1 = gen_mask_from_basis(basis, g, args.n, args.snap_y1, dtype).to(device=device, dtype=dtype)
-        print("Using random DCT y1 coded apertures (no Fisher update).")
+        print("Using random DCT y1 coded apertures.")
     elif args.coded_aperture_design == "random_gaussian":
         c1 = gen_random_gaussian_masks(
             rng=g,
@@ -1755,7 +1726,7 @@ def main(args):
             dtype=dtype,
             device=device,
         ).to(device=device, dtype=dtype)
-        print("Using random Gaussian y1 coded apertures (no Fisher update).")
+        print("Using random Gaussian y1 coded apertures.")
     else:
         raise ValueError(f"Unknown coded-aperture design: {args.coded_aperture_design}")
 

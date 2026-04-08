@@ -280,66 +280,6 @@ def gen_random_gaussian_masks(
     return c
 
 
-def gauss_smooth2d(img: torch.Tensor, sigma: float = 0.8) -> torch.Tensor:
-    n = img.shape[-1]
-    dtype = img.dtype
-    device = img.device
-    ax = torch.arange(-n // 2, n // 2, device=device, dtype=dtype)
-    xx, yy = torch.meshgrid(ax, ax, indexing="xy")
-    ker = torch.exp(-0.5 * (xx ** 2 + yy ** 2) / (torch.as_tensor(sigma, dtype=dtype, device=device) ** 2 + 1e-9))
-    ker = torch.fft.fftshift(ker / ker.sum())
-    img_f = torch.fft.fft2(img)
-    ker_f = torch.fft.fft2(ker)
-    return torch.real(torch.fft.ifft2(img_f * ker_f))
-
-
-def fisher_update_c1_dataset(
-    c1_imgs: torch.Tensor,
-    dataset: torch.Tensor,
-    steps: int = 120,
-    lr: float = 0.05,
-    sigma: float = 0.8,
-    eps: float = 1e-9,
-    batch_size: int | None = None,
-) -> torch.Tensor:
-    """
-    Fisher-surrogate update for Fourier masks c1 using a phase-only dataset.
-    dataset can stay on CPU; each mini-batch is moved to the mask device.
-    """
-    device = c1_imgs.device
-    dtype = c1_imgs.dtype
-    cdtype = torch.complex64 if dtype == torch.float32 else torch.complex128
-
-    c1 = c1_imgs.clone()
-    s1, n, _ = c1.shape
-    total = dataset.shape[0]
-    bs = total if batch_size is None else min(batch_size, total)
-
-    for _ in tqdm(range(steps), desc="Fisher c1", leave=False):
-        phase = torch.exp(1j * c1.to(cdtype)).unsqueeze(0)
-        g_acc = torch.zeros_like(c1, dtype=dtype, device=device)
-        seen = 0
-
-        for start in range(0, total, bs):
-            xb = dataset[start : start + bs].to(device=device, dtype=cdtype)
-            bsz = xb.shape[0]
-
-            x = xb.unsqueeze(1).expand(bsz, s1, n, n)
-            u1 = fft2c(x * phase)
-            y1 = (u1.abs() ** 2).to(dtype)
-            w = 1.0 / (y1 + eps)
-            b_term = ifft2c(w.to(cdtype) * u1.conj())
-            g_batch = -2.0 * torch.imag(phase * x * b_term).to(dtype)
-            g_acc = g_acc + g_batch.mean(dim=0) * bsz
-            seen += bsz
-
-        g = g_acc / max(seen, 1)
-        g = torch.stack([gauss_smooth2d(g[s], sigma=sigma) for s in range(s1)], dim=0)
-        c1 = wrap_to_pi(c1 + lr * g)
-
-    return c1
-
-
 def add_awgn_from_snr(signal: torch.Tensor, snr_db: float | None, eps: float = 1e-12) -> torch.Tensor:
     """Add Gaussian noise to target SNR (dB); no-op if snr_db is None/<=0."""
     if snr_db is None or snr_db <= 0 or torch.isinf(torch.tensor(snr_db)):
