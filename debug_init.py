@@ -18,7 +18,7 @@ def build_argparser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Very simple debug_init script to inspect only initialization with one STL10 example.")
     parser.add_argument("--n", type=int, default=96)
     parser.add_argument("--snap-y1", type=int, default=6)
-    parser.add_argument("--x-init", type=str, default="truncated_spectral", choices=["ones", "random_unit", "spectral", "truncated_spectral", "alternating_projection", "taf_warm", "taf_ones_warm", "truncated_spectral_taf_warm"])
+    parser.add_argument("--x-init", type=str, default="truncated_spectral", choices=["truncated_spectral", "alternating_projection"])
     parser.add_argument("--project-init", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-truncated-p", type=float, default=3.0)
@@ -64,18 +64,6 @@ def _default_init_cfg() -> dict[str, float]:
         "init_truncated_p": 3.0,
         "init_truncated_kernel_size": 3.0,
         "init_truncated_sigma": 1.0,
-        "taf_alpha": 0.2,
-        "twf_alpha_h": 5.0,
-        "twf_z_lb": 0.3,
-        "twf_z_ub": 5.0,
-        "median_twf_alpha": 3.0,
-        "raf_beta": 0.5,
-        "raf_use_mask": 0.0,
-        "rwf_eps": 1e-3,
-        "itwf_alpha": 5.0,
-        "itwf_keep_prob": 0.2,
-        "prime_beta": 0.5,
-        "prime_eps": 1e-3,
     }
 
 

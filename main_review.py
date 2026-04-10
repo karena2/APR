@@ -27,7 +27,6 @@ from utils import (
     get_dataset,
     get_dtypes,
     ifft2c,
-    wrap_to_pi,
 )
 
 REVIEW_DATASET_NAME = "STL10"
@@ -132,18 +131,12 @@ class ReviewCodedDiffractionPhysics:
             direction=u / (abs_u + eps),
         )
 
-    def spectral_init(self, y: torch.Tensor) -> torch.Tensor | None:
-        if self.phase_retrieval is None:
-            return None
-        return self.phase_retrieval.A_dagger(y.to(device=self.device, dtype=self.dtype)).reshape(y.shape[0], -1).to(self.cdtype)
-
-
 MethodFn = Callable[[Observation, ReviewCodedDiffractionPhysics, Dict[str, torch.Tensor], Dict[str, float], Optional[torch.Generator]], Tuple[torch.Tensor, Dict[str, torch.Tensor]]]
 UpdateFn = Callable[[torch.Tensor, torch.Tensor, float, Dict[str, float]], torch.Tensor]
 
 
 def _default_method_list() -> List[str]:
-    return ["wf", "twf", "median-twf", "taf", "raf", "rwf", "itwf", "prime"]
+    return ["taf", "raf", "rwf"]
 
 
 
@@ -242,35 +235,10 @@ def _top_measurement_support(y: torch.Tensor, p: float) -> Tuple[torch.Tensor, i
     return support.reshape_as(y), keep
 
 
-def _spectral_power_init(
-    y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, iters: int, seed: int, eps: float,
-    weight: Optional[torch.Tensor] = None, mask: Optional[torch.Tensor] = None,
-) -> torch.Tensor:
-    bsz, _, n, _ = y.shape
-    x = _random_unit_complex(
-        bsz,
-        n * n,
-        physics.dtype,
-        physics.cdtype,
-        y.device,
-        _make_generator(seed, y.device),
-    )
-    coeff = y if weight is None else weight
-    if mask is not None:
-        coeff = coeff * mask.to(coeff.dtype)
-    coeff = coeff.to(physics.cdtype)
-
-    for _ in range(max(1, iters)):
-        u = physics.field(x)
-        x = physics.field_adjoint(coeff * u)
-        x = _normalize_batch_vectors(x, eps)
-    return x
-
-
 def _truncated_spectral_init(y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int) -> torch.Tensor:
-    bsz, snapshots, n, _ = y.shape
+    bsz, _, n, _ = y.shape
     eps = cfg["eps"]
-    support, keep = _top_measurement_support(y, cfg["init_truncated_p"])
+    support, _ = _top_measurement_support(y, cfg["init_truncated_p"])
     kernel = _gaussian_kernel2d(int(cfg["init_truncated_kernel_size"]), float(cfg["init_truncated_sigma"]), physics.dtype, y.device)
     x = torch.randn((bsz, n * n), generator=_make_generator(seed, y.device), dtype=physics.dtype, device=y.device).to(physics.cdtype)
     x = _normalize_batch_vectors(x, eps)
@@ -303,66 +271,12 @@ def _alternating_projection_init(y: torch.Tensor, physics: ReviewCodedDiffractio
         x = _normalize_batch_vectors(x, eps)
     return x
 
-
-def _taf_warm_init(y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int) -> torch.Tensor:
-    x = physics.spectral_init(y)
-    if x is None:
-        warnings.warn(
-            "DeepInverse spectral init unavailable; using manual power spectral init.",
-            RuntimeWarning,
-        )
-        x = _spectral_power_init(y, physics, init_power_iters, seed, cfg["eps"])
-    return _taf_refine_init(x, y, physics, seed, cfg, init_power_iters)
-
-
-def _taf_refine_init(
-    x: torch.Tensor, y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int,
-) -> torch.Tensor:
-    update_fn = UPDATES["unit_modulus_projected"]
-    rng = _make_generator(seed, y.device)
-    state: Dict[str, torch.Tensor] = {}
-    obs = physics.observe(x, y, cfg["eps"])
-
-    for _ in range(max(1, init_power_iters)):
-        grad, state = taf_gradient(obs, physics, state, cfg, rng)
-        x = update_fn(x, grad, 1.0, cfg)
-        obs = physics.observe(x, y, cfg["eps"])
-    return x
-
-
-def _taf_ones_warm_init(y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int) -> torch.Tensor:
-    bsz, _, n, _ = y.shape
-    x = torch.ones((bsz, n * n), dtype=physics.cdtype, device=y.device)
-    return _taf_refine_init(x, y, physics, seed=seed, cfg=cfg, init_power_iters=init_power_iters)
-
-
-def _truncated_spectral_taf_warm_init(
-    y: torch.Tensor, physics: ReviewCodedDiffractionPhysics, seed: int, cfg: Dict[str, float], init_power_iters: int,
-) -> torch.Tensor:
-    truncated_iters = max(1, int(init_power_iters) // 2)
-    taf_iters = max(1, int(init_power_iters) - truncated_iters)
-    x = _truncated_spectral_init(y, physics, seed, cfg, truncated_iters)
-    return _taf_refine_init(x, y, physics, seed=seed, cfg=cfg, init_power_iters=taf_iters)
-
-
-def _x_scale(obs: Observation, eps: float) -> torch.Tensor:
-    norm_x = torch.linalg.norm(obs.x, dim=1, keepdim=True).clamp_min(eps)
-    return norm_x.view(-1, 1, 1, 1) / math.sqrt(obs.x.shape[1])
-
-
-def _inv_conj(u: torch.Tensor, eps: float) -> torch.Tensor:
-    return u / (u.abs().square() + eps)
-
-
-STABILIZED_INTENSITY_METHODS = {"wf", "prime"}
+STABILIZED_INTENSITY_METHODS: set[str] = set()
 STABILIZED_BACKTRACK_SHRINK = 0.5
 STABILIZED_BACKTRACK_MAX_STEPS = 12
 STABILIZED_BACKTRACK_RELAXATION = 1.05
 
-METHOD_EXTRA_LR_GRID: Dict[str, List[float]] = {
-    "wf": [10.0, 30.0, 60.0, 100.0, 300.0],
-    "prime": [10.0, 30.0, 100.0, 300.0],
-}
+METHOD_EXTRA_LR_GRID: Dict[str, List[float]] = {}
 
 
 METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
@@ -399,59 +313,6 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
             "rwf_eps": 0.01,
         },
     },
-    "twf": {
-        "iters": 200,
-        "lr": 3.0,
-        "update_rule": "phase_tangent",
-        "init_name": "truncated_spectral",
-        "project_init": True,
-        "init_power_iters": 100,
-    },
-    "median-twf": {
-        "iters": 200,
-        "lr": 3.0,
-        "update_rule": "unit_modulus_projected",
-        "init_name": "truncated_spectral",
-        "project_init": True,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "median_twf_alpha": 4.0,
-        },
-    },
-    "itwf": {
-        "iters": 200,
-        "lr": 1.0,
-        "update_rule": "unit_modulus_projected",
-        "init_name": "truncated_spectral",
-        "project_init": True,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "itwf_alpha": 8.0,
-        },
-    },
-    "wf": {
-        "iters": 60,
-        "lr": 60.0,
-        "update_rule": "euclidean",
-        "init_name": "truncated_spectral",
-        "project_init": False,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "taf_alpha": 0.35,
-        },
-    },
-    "prime": {
-        "iters": 60,
-        "lr": 0.1,
-        "update_rule": "euclidean",
-        "init_name": "truncated_spectral",
-        "project_init": False,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "taf_alpha": 0.35,
-            "prime_beta": 0.3,
-        },
-    },
 }
 
 
@@ -479,108 +340,13 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
             "rwf_eps": 0.01,
         },
     },
-    "twf": {
-        "iters": 0,
-        "lr": 0.0,
-        "update_rule": "phase_tangent",
-        "init_name": "truncated_spectral",
-        "project_init": True,
-        "init_power_iters": 100,
-    },
-    "median-twf": {
-        "iters": 0,
-        "lr": 0.0,
-        "update_rule": "unit_modulus_projected",
-        "init_name": "truncated_spectral",
-        "project_init": True,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "median_twf_alpha": 4.0,
-        },
-    },
-    "itwf": {
-        "iters": 0,
-        "lr": 0.0,
-        "update_rule": "unit_modulus_projected",
-        "init_name": "truncated_spectral",
-        "project_init": True,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "itwf_alpha": 8.0,
-            "itwf_keep_prob": 0.5,
-        },
-    },
-    "wf": {
-        "iters": 0,
-        "lr": 0.0,
-        "update_rule": "euclidean",
-        "init_name": "truncated_spectral",
-        "project_init": False,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "taf_alpha": 0.35,
-        },
-    },
-    "prime": {
-        "iters": 0,
-        "lr": 0.0,
-        "update_rule": "euclidean",
-        "init_name": "truncated_spectral",
-        "project_init": False,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "taf_alpha": 0.35,
-            "prime_beta": 0.3,
-        },
-    },
 }
-
-
-def _measurement_count(obs: Observation) -> int:
-    return max(int(obs.y[0].numel()), 1)
-
-
-def _normalize_intensity_gradient(grad: torch.Tensor, obs: Observation) -> torch.Tensor:
-    return grad / float(_measurement_count(obs))
 
 
 def _method_lr_candidates(method_name: str, seed_lr: float, shared_grid: List[float]) -> List[float]:
     candidates = list(shared_grid)
     candidates.extend(METHOD_EXTRA_LR_GRID.get(method_name, []))
     return _merge_search_values(seed_lr, candidates)
-
-
-def _twf_field_band_mask(obs: Observation, cfg: Dict[str, float]) -> torch.Tensor:
-    scale = _x_scale(obs, cfg["eps"])
-    return (obs.abs_u >= cfg["twf_z_lb"] * scale) & (obs.abs_u <= cfg["twf_z_ub"] * scale)
-
-
-def _twf_residual_mask(obs: Observation, alpha_h: float, cfg: Dict[str, float]) -> torch.Tensor:
-    scale = _x_scale(obs, cfg["eps"])
-    resid_mean = obs.residual_int.abs().mean(dim=(1, 2, 3), keepdim=True)
-    rhs = alpha_h * resid_mean * obs.abs_u / scale.clamp_min(cfg["eps"])
-    return obs.residual_int.abs() <= rhs.clamp_min(cfg["eps"])
-
-
-def wf_gradient(obs, physics, state, cfg, generator):
-    del state, cfg, generator
-    grad = physics.intensity_vjp(obs.x, obs.residual_int)
-    return _normalize_intensity_gradient(grad, obs), {}
-
-
-def twf_gradient(obs, physics, state, cfg, generator):
-    del state, generator
-    mask = _twf_field_band_mask(obs, cfg) & _twf_residual_mask(obs, cfg["twf_alpha_h"], cfg)
-    q = mask.to(obs.abs_u.dtype).to(physics.cdtype) * obs.residual_int.to(physics.cdtype) * _inv_conj(obs.u, cfg["eps"])
-    return physics.field_adjoint(q), {}
-
-
-def median_twf_gradient(obs, physics, state, cfg, generator):
-    del state, generator
-    med = obs.residual_int.abs().reshape(obs.residual_int.shape[0], -1).median(dim=1).values.view(-1, 1, 1, 1)
-    mask = _twf_field_band_mask(obs, cfg) & (obs.residual_int.abs() <= cfg["median_twf_alpha"] * med)
-    q = mask.to(obs.abs_u.dtype).to(physics.cdtype) * obs.residual_int.to(physics.cdtype) * _inv_conj(obs.u, cfg["eps"])
-    return physics.field_adjoint(q), {}
 
 
 def taf_gradient(obs, physics, state, cfg, generator):
@@ -606,59 +372,20 @@ def rwf_gradient(obs, physics, state, cfg, generator):
     return physics.field_adjoint(q), {}
 
 
-def itwf_gradient(obs, physics, state, cfg, generator):
-    del state
-    mask = _twf_field_band_mask(obs, cfg) & _twf_residual_mask(obs, cfg["itwf_alpha"], cfg)
-    if generator is None:
-        sample = torch.rand_like(obs.residual_int)
-    else:
-        sample = torch.rand(obs.residual_int.shape, dtype=obs.residual_int.dtype, device=obs.residual_int.device, generator=generator)
-    sample = (sample < cfg["itwf_keep_prob"]).to(obs.residual_int.dtype) / max(cfg["itwf_keep_prob"], 1e-8)
-    q = mask.to(obs.abs_u.dtype) * sample * obs.residual_int
-    q = q.to(physics.cdtype) * _inv_conj(obs.u, cfg["eps"])
-    return physics.field_adjoint(q), {}
-
-
-def prime_gradient(obs, physics, state, cfg, generator):
-    del generator
-    weights = obs.abs_u / (obs.abs_u + cfg["prime_beta"])
-    q = weights.to(physics.cdtype) * obs.residual_int.to(physics.cdtype) * obs.u
-    grad = _normalize_intensity_gradient(physics.field_adjoint(q), obs)
-    h_scalar = (weights * obs.abs_u.square()).mean(dim=(1, 2, 3), keepdim=True).reshape(-1, 1).clamp_min(cfg["prime_eps"])
-    state["last_h_scalar"] = h_scalar
-    return grad / h_scalar, state
-
-
 METHODS: Dict[str, MethodFn] = {
-    "wf": wf_gradient,
-    "twf": twf_gradient,
-    "median-twf": median_twf_gradient,
     "taf": taf_gradient,
     "raf": raf_gradient,
     "rwf": rwf_gradient,
-    "itwf": itwf_gradient,
-    "prime": prime_gradient,
 }
 
 
 METHOD_TUNING_GRIDS: Dict[str, Dict[str, List[float]]] = {
-    "wf": {},
-    "twf": {"twf_alpha_h": [2.0, 3.0, 4.0, 5.0, 6.0, 8.0]},
-    "median-twf": {"median_twf_alpha": [1.0, 1.5, 2.0, 2.5, 3.0, 4.0]},
     "taf": {"taf_alpha": [0.05, 0.1, 0.2, 0.35, 0.5]},
     "raf": {
         "taf_alpha": [0.05, 0.1, 0.2, 0.35],
         "raf_beta": [0.1, 0.3, 0.5, 1.0, 2.0],
     },
     "rwf": {"rwf_eps": [1e-4, 3e-4, 1e-3, 3e-3, 1e-2]},
-    "itwf": {
-        "itwf_alpha": [2.0, 3.0, 4.0, 5.0, 6.0, 8.0],
-        "itwf_keep_prob": [0.1, 0.2, 0.3, 0.5, 0.8],
-    },
-    "prime": {
-        "prime_beta": [0.05, 0.1, 0.3, 0.5, 1.0, 2.0],
-        "prime_eps": [1e-4, 1e-3, 1e-2],
-    },
 }
 
 
@@ -671,15 +398,9 @@ def unit_modulus_projected_update(x: torch.Tensor, grad: torch.Tensor, lr: float
     return _project_unit_modulus(x - lr * grad, cfg["eps"])
 
 
-def phase_tangent_update(x: torch.Tensor, grad: torch.Tensor, lr: float, cfg: Dict[str, float]) -> torch.Tensor:
-    phase = wrap_to_pi(torch.angle(x) - lr * (grad * x.conj()).imag)
-    return torch.exp(1j * phase.to(x.dtype))
-
-
 UPDATES: Dict[str, UpdateFn] = {
     "euclidean": euclidean_update,
     "unit_modulus_projected": unit_modulus_projected_update,
-    "phase_tangent": phase_tangent_update,
 }
 
 
@@ -688,35 +409,12 @@ def _build_initial_guess(
     project_init: bool, cfg: Dict[str, float], update_rule: str, init_power_iters: int,
 ) -> torch.Tensor:
     eps = cfg["eps"]
-    bsz, _, n, _ = y.shape
-    if init_name == "spectral":
-        x0 = physics.spectral_init(y)
-        if x0 is None:
-            warnings.warn(
-                "DeepInverse spectral init unavailable; using manual power spectral init.",
-                RuntimeWarning,
-            )
-            x0 = _spectral_power_init(y, physics, init_power_iters, seed, eps)
-        return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
     if init_name == "truncated_spectral":
         x0 = _truncated_spectral_init(y, physics, seed, cfg, init_power_iters)
         return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
     if init_name == "alternating_projection":
         x0 = _alternating_projection_init(y, physics, init_power_iters, seed, eps)
         return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
-    if init_name == "taf_warm":
-        x0 = _taf_warm_init(y, physics, seed, cfg, init_power_iters)
-        return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
-    if init_name == "taf_ones_warm":
-        x0 = _taf_ones_warm_init(y, physics, seed, cfg, init_power_iters)
-        return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
-    if init_name == "truncated_spectral_taf_warm":
-        x0 = _truncated_spectral_taf_warm_init(y, physics, seed, cfg, init_power_iters)
-        return _project_unit_modulus(x0, eps) if project_init and update_rule != "euclidean" else x0
-    if init_name == "random_unit":
-        return _random_unit_complex(bsz, n * n, dtype, cdtype, y.device, _make_generator(seed, y.device))
-    if init_name == "ones":
-        return torch.ones((bsz, n * n), dtype=cdtype, device=y.device)
     raise ValueError(f"Unknown init: {init_name}")
 
 
@@ -762,18 +460,10 @@ def _method_cfg_from_args(args: argparse.Namespace) -> Dict[str, float]:
         "init_truncated_p": args.init_truncated_p,
         "init_truncated_kernel_size": args.init_truncated_kernel_size,
         "init_truncated_sigma": args.init_truncated_sigma,
-        "twf_alpha_h": args.twf_alpha_h,
-        "twf_z_lb": args.twf_z_lb,
-        "twf_z_ub": args.twf_z_ub,
-        "median_twf_alpha": args.median_twf_alpha,
         "taf_alpha": args.taf_alpha,
         "raf_beta": args.raf_beta,
         "raf_use_mask": float(args.raf_use_mask),
         "rwf_eps": args.rwf_eps,
-        "itwf_alpha": args.itwf_alpha,
-        "itwf_keep_prob": args.itwf_keep_prob,
-        "prime_beta": args.prime_beta,
-        "prime_eps": args.prime_eps,
     }
 
 
@@ -781,8 +471,6 @@ def _merge_method_cfg(base_cfg: Dict[str, float], override_cfg: Optional[Dict[st
     cfg = dict(base_cfg)
     if override_cfg:
         cfg.update({k: float(v) for k, v in override_cfg.items()})
-    if "twf_alpha_h" not in cfg and "twf_alpha" in cfg:
-        cfg["twf_alpha_h"] = cfg["twf_alpha"]
     return cfg
 
 
@@ -1529,7 +1217,6 @@ def _prepare_masks(args: argparse.Namespace, dtype, cdtype, device: torch.device
 def _canonicalize_init_name(init_name: str) -> str:
     aliases = {
         "proposed": "truncated_spectral",
-        "proposed_taf_warm": "truncated_spectral_taf_warm",
     }
     return aliases.get(str(init_name), str(init_name))
 
@@ -1616,18 +1303,10 @@ def _apply_review_defaults(args: argparse.Namespace) -> argparse.Namespace:
         "data_dir": "./data",
         "results_dir": "./results/reconstruction_methods_review",
         "eps": 1e-8,
-        "twf_alpha_h": 5.0,
-        "twf_z_lb": 0.3,
-        "twf_z_ub": 5.0,
-        "median_twf_alpha": 3.0,
         "taf_alpha": 0.2,
         "raf_beta": 0.5,
         "raf_use_mask": False,
         "rwf_eps": 1e-3,
-        "itwf_alpha": 5.0,
-        "itwf_keep_prob": 0.2,
-        "prime_beta": 0.5,
-        "prime_eps": 1e-3,
         "run_comparison": True,
         "review_split": "test",
         "samples": 512,
@@ -1743,12 +1422,7 @@ def build_argparser(include_tuning: bool = False) -> argparse.ArgumentParser:
     parser.add_argument("--ky", type=int, default=8)
     parser.add_argument("--methods", nargs="+", default=_default_method_list(), choices=sorted(METHODS.keys()))
     parser.add_argument("--update-rule", type=str, default="unit_modulus_projected", choices=sorted(UPDATES.keys()))
-    parser.add_argument(
-        "--x-init",
-        type=str,
-        default="truncated_spectral",
-        choices=["spectral", "truncated_spectral", "alternating_projection", "taf_warm", "taf_ones_warm", "truncated_spectral_taf_warm", "ones", "random_unit"],
-    )
+    parser.add_argument("--x-init", type=str, default="truncated_spectral", choices=["truncated_spectral", "alternating_projection"])
     parser.add_argument("--project-init", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--recon-iters", type=int, default=200)
     parser.add_argument("--recon-lr", type=float, default=3e-1)
@@ -1772,18 +1446,10 @@ def build_argparser(include_tuning: bool = False) -> argparse.ArgumentParser:
     parser.add_argument("--data-dir", type=str, default="./data")
     parser.add_argument("--results-dir", type=str, default="./results/reconstruction_methods_review")
     parser.add_argument("--eps", type=float, default=1e-8)
-    parser.add_argument("--twf-alpha-h", type=float, default=5.0)
-    parser.add_argument("--twf-z-lb", type=float, default=0.3)
-    parser.add_argument("--twf-z-ub", type=float, default=5.0)
-    parser.add_argument("--median-twf-alpha", type=float, default=3.0)
     parser.add_argument("--taf-alpha", type=float, default=0.2)
     parser.add_argument("--raf-beta", type=float, default=0.5)
     parser.add_argument("--raf-use-mask", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--rwf-eps", type=float, default=1e-3)
-    parser.add_argument("--itwf-alpha", type=float, default=5.0)
-    parser.add_argument("--itwf-keep-prob", type=float, default=0.2)
-    parser.add_argument("--prime-beta", type=float, default=0.5)
-    parser.add_argument("--prime-eps", type=float, default=1e-3)
     return parser
 
 

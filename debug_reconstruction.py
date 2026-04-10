@@ -41,7 +41,7 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--debug-init-config-json", type=str, default=None, dest="debug_init_config_json")
     parser.add_argument("--debug-init-results-dir", type=str, default=None, dest="debug_init_results_dir")
     parser.add_argument("--update-rule", type=str, default=None, choices=sorted(UPDATES.keys()))
-    parser.add_argument("--x-init", type=str, default="truncated_spectral",choices=["spectral", "truncated_spectral", "alternating_projection", "taf_warm", "taf_ones_warm", "truncated_spectral_taf_warm", "ones", "random_unit"],)
+    parser.add_argument("--x-init", type=str, default="truncated_spectral", choices=["truncated_spectral", "alternating_projection"])
     parser.add_argument("--project-init", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--iters", type=int, default=None)
     parser.add_argument("--lr", type=float, default=None)
@@ -49,18 +49,10 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--init-truncated-p", type=float, default=None)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=None)
     parser.add_argument("--init-truncated-sigma", type=float, default=None)
-    parser.add_argument("--twf-alpha-h", type=float, default=None)
-    parser.add_argument("--twf-z-lb", type=float, default=None)
-    parser.add_argument("--twf-z-ub", type=float, default=None)
-    parser.add_argument("--median-twf-alpha", type=float, default=None)
     parser.add_argument("--taf-alpha", type=float, default=None)
     parser.add_argument("--raf-beta", type=float, default=None)
     parser.add_argument("--raf-use-mask", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--rwf-eps", type=float, default=None)
-    parser.add_argument("--itwf-alpha", type=float, default=None)
-    parser.add_argument("--itwf-keep-prob", type=float, default=None)
-    parser.add_argument("--prime-beta", type=float, default=None)
-    parser.add_argument("--prime-eps", type=float, default=None)
     return parser
 
 
@@ -79,8 +71,7 @@ def _capture_cli_overrides(args: argparse.Namespace) -> dict[str, object]:
         "n", "snap_y1", "snr_db", "seed", "precision", "batch_size", "data_dir", "method_overrides_json",
         "sync_init_from_debug_init", "debug_init_config_json", "debug_init_results_dir", "update_rule", "x_init",
         "project_init", "iters", "lr", "init_power_iters", "init_truncated_p", "init_truncated_kernel_size",
-        "init_truncated_sigma", "twf_alpha_h", "twf_z_lb", "twf_z_ub", "median_twf_alpha", "taf_alpha",
-        "raf_beta", "raf_use_mask", "rwf_eps", "itwf_alpha", "itwf_keep_prob", "prime_beta", "prime_eps",
+        "init_truncated_sigma", "taf_alpha", "raf_beta", "raf_use_mask", "rwf_eps",
     ]
     return {name: getattr(args, name) for name in names if hasattr(args, name) and getattr(args, name) is not None}
 
