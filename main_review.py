@@ -136,7 +136,7 @@ UpdateFn = Callable[[torch.Tensor, torch.Tensor, float, Dict[str, float]], torch
 
 
 def _default_method_list() -> List[str]:
-    return ["taf", "raf", "rwf"]
+    return ["taf", "raf", "raf_masked", "rwf"]
 
 
 
@@ -302,6 +302,19 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
             "raf_beta": 1.0,
         },
     },
+    "raf_masked": {
+        "iters": 200,
+        "lr": 3.0,
+        "update_rule": "euclidean",
+        "init_name": "truncated_spectral",
+        "project_init": False,
+        "init_power_iters": 100,
+        "method_cfg": {
+            "taf_alpha": 0.2,
+            "raf_beta": 1.0,
+            "raf_use_mask": 1.0,
+        },
+    },
     "rwf": {
         "iters": 200,
         "lr": 1.0,
@@ -327,6 +340,19 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
         "init_power_iters": 100,
         "method_cfg": {
             "raf_beta": 1.0,
+        },
+    },
+    "raf_masked": {
+        "iters": 80,
+        "lr": 1.0,
+        "update_rule": "unit_modulus_projected",
+        "init_name": "truncated_spectral",
+        "project_init": True,
+        "init_power_iters": 100,
+        "method_cfg": {
+            "taf_alpha": 0.2,
+            "raf_beta": 1.0,
+            "raf_use_mask": 1.0,
         },
     },
     "rwf": {
@@ -375,13 +401,15 @@ def rwf_gradient(obs, physics, state, cfg, generator):
 METHODS: Dict[str, MethodFn] = {
     "taf": taf_gradient,
     "raf": raf_gradient,
+    "raf_masked": raf_gradient,
     "rwf": rwf_gradient,
 }
 
 
 METHOD_TUNING_GRIDS: Dict[str, Dict[str, List[float]]] = {
     "taf": {"taf_alpha": [0.05, 0.1, 0.2, 0.35, 0.5]},
-    "raf": {
+    "raf": {"raf_beta": [0.1, 0.3, 0.5, 1.0, 2.0]},
+    "raf_masked": {
         "taf_alpha": [0.05, 0.1, 0.2, 0.35],
         "raf_beta": [0.1, 0.3, 0.5, 1.0, 2.0],
     },
