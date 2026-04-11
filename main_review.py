@@ -281,7 +281,35 @@ METHOD_EXTRA_LR_GRID: Dict[str, List[float]] = {}
 
 METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
     "taf": {
-        "iters": 200,
+        "iters": 300,
+        "lr": 1.0,
+        "update_rule": "unit_modulus_projected",
+        "init_name": "truncated_spectral",
+        "project_init": True,
+        "init_power_iters": 100,
+        "method_cfg": {
+            "taf_alpha": 0.5,
+            "raf_beta": 0.5,
+            "raf_use_mask": 0.0,
+            "rwf_eps": 0.001,
+        },
+    },
+    "raf": {
+        "iters": 26,
+        "lr": 1.0,
+        "update_rule": "unit_modulus_projected",
+        "init_name": "truncated_spectral",
+        "project_init": True,
+        "init_power_iters": 100,
+        "method_cfg": {
+            "taf_alpha": 0.2,
+            "raf_beta": 0.5,
+            "raf_use_mask": 0.0,
+            "rwf_eps": 0.001,
+        },
+    },
+    "raf_masked": {
+        "iters": 800,
         "lr": 1.0,
         "update_rule": "unit_modulus_projected",
         "init_name": "truncated_spectral",
@@ -289,41 +317,23 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
         "init_power_iters": 100,
         "method_cfg": {
             "taf_alpha": 0.35,
+            "raf_beta": 0.3,
+            "raf_use_mask": 1.0,
+            "rwf_eps": 0.001,
         },
     },
-    "raf": {
-        "iters": 200,
-        "lr": 3.0,
-        "update_rule": "euclidean",
-        "init_name": "truncated_spectral",
-        "project_init": False,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "raf_beta": 1.0,
-        },
-    },
-    "raf_masked": {
-        "iters": 200,
-        "lr": 3.0,
+    "rwf": {
+        "iters": 87,
+        "lr": 0.001,
         "update_rule": "euclidean",
         "init_name": "truncated_spectral",
         "project_init": False,
         "init_power_iters": 100,
         "method_cfg": {
             "taf_alpha": 0.2,
-            "raf_beta": 1.0,
-            "raf_use_mask": 1.0,
-        },
-    },
-    "rwf": {
-        "iters": 200,
-        "lr": 1.0,
-        "update_rule": "euclidean",
-        "init_name": "truncated_spectral",
-        "project_init": False,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "rwf_eps": 0.01,
+            "raf_beta": 0.5,
+            "raf_use_mask": 0.0,
+            "rwf_eps": 0.003,
         },
     },
 }
@@ -331,41 +341,6 @@ METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF: Dict[str, Dict[str, object]] = {
 
 METHOD_DEFAULT_RUN_CFG_OVERRIDES_NOISY: Dict[str, Dict[str, object]] = {
     **METHOD_DEFAULT_RUN_CFG_OVERRIDES_INF,
-    "raf": {
-        "iters": 80,
-        "lr": 1.0,
-        "update_rule": "unit_modulus_projected",
-        "init_name": "truncated_spectral",
-        "project_init": True,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "raf_beta": 1.0,
-        },
-    },
-    "raf_masked": {
-        "iters": 80,
-        "lr": 1.0,
-        "update_rule": "unit_modulus_projected",
-        "init_name": "truncated_spectral",
-        "project_init": True,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "taf_alpha": 0.2,
-            "raf_beta": 1.0,
-            "raf_use_mask": 1.0,
-        },
-    },
-    "rwf": {
-        "iters": 0,
-        "lr": 0.0,
-        "update_rule": "euclidean",
-        "init_name": "truncated_spectral",
-        "project_init": False,
-        "init_power_iters": 100,
-        "method_cfg": {
-            "rwf_eps": 0.01,
-        },
-    },
 }
 
 
