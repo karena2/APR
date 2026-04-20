@@ -662,6 +662,64 @@ and the full forward operator stacks all of them:
 The associated measurements are again amplitudes or intensities of the stacked
 field.
 
+Physically, one should think of \(\vct{x}_\star\) not as an abstract vector,
+but as the sampled complex optical field immediately after the object. Its
+magnitude describes how strongly each spatial location transmits or reflects
+the incident illumination, while its phase encodes path-length delays caused by
+height variations, refractive index changes, or propagation through the sample.
+This is why phase retrieval is needed in the first place: in coherent imaging,
+the object is naturally described by a complex field, but standard detectors do
+not directly report that field.
+
+The diagonal matrices \(\vct{D}_\ell\) model masks placed in the optical path.
+Their diagonal structure is not a mathematical convenience; it expresses a
+local physical action. Each mask pixel multiplies the field at the
+corresponding spatial coordinate by a complex coefficient, typically changing
+its amplitude, its phase, or both. In other words, the mask does not mix distant
+pixels with one another at the modulation stage; it acts pointwise in space.
+That is exactly why the model is diagonal before propagation and only becomes
+globally coupled after the Fourier transform.
+
+The Fourier operator \(\mcl{F}\) appears because, under the usual far-field
+or focal-plane approximation, free-space propagation converts the field leaving
+the mask into its diffraction pattern. A useful physical picture is that each
+object pixel emits a wave, and the detector records the interference of all
+those waves after propagation. The Fourier transform is the discrete model of
+that interference map: low spatial frequencies describe slowly varying
+structure, while high frequencies capture fine detail. Thus
+\[
+\vct{u}^{(\ell)} = \mcl{F}(\vct{D}_\ell \vct{x}_\star)
+\]
+means that we first modulate the exiting field locally with a mask and then let
+the modulated wave propagate to the sensor plane, where all coordinates are now
+mixed through interference.
+
+This also clarifies why the measurements are magnitudes or intensities rather
+than complex values. Optical detectors are sensitive to energy delivered over a
+finite exposure time, so they effectively average the rapidly oscillating
+electromagnetic field and return a quantity proportional to
+\(\abs{\vct{u}^{(\ell)}}^2\). The phase of \(\vct{u}^{(\ell)}\) is therefore
+not observed directly even though it is physically present in the wave. The
+inverse problem asks us to reconstruct the underlying complex field from these
+intensity-only interference patterns.
+
+A single diffraction pattern is often insufficient because many different
+complex fields can produce the same measured intensity after propagation. The
+masks help by forcing the object to interfere with itself in several different
+ways. Each choice of \(\vct{D}_\ell\) reshuffles the relative phases before
+Fourier propagation, producing a new intensity pattern that reveals different
+information about the same object. In physical terms, coded diffraction creates
+diversity in the experiment; in mathematical terms, it enriches the operator so
+that the unknown phase becomes identifiable under suitable conditions.
+
+From this viewpoint, the adjoint operator \(\mcl{A}^\ast\) also has a concrete
+interpretation. If \(\mcl{A}\) represents modulation followed by propagation,
+then \(\mcl{A}^\ast\) corresponds to backpropagating information from the
+detector plane and undoing the masks. Many iterative algorithms alternate
+between these two actions because they mirror the physical experiment: forward
+propagation predicts what the detector should see, and adjoint propagation
+transports measurement discrepancies back to the object domain.
+
 This model is especially relevant for practical reconstruction because it
 captures the fact that the sensing process is structured, not generic. It also
 explains why many algorithms are written only in terms of \(\mcl{A}\) and
