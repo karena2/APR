@@ -1,4 +1,6 @@
 data/
 __pycache__/
 results/
+runs/
+.pytest_cache/
     

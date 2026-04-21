@@ -59,9 +59,9 @@ def _import_deepinv_prior_symbols():
     last_exc = None
     for _ in range(2):
         try:
-            from deepinv.optim.prior import TVPrior, WaveletDenoiser
+            from deepinv.optim.prior import TVPrior
 
-            return TVPrior, WaveletDenoiser
+            return TVPrior
         except Exception as exc:  # pragma: no cover
             last_exc = exc
     if last_exc is None:  # pragma: no cover
@@ -74,11 +74,9 @@ def _import_deepinv_model_symbols():
     last_exc = None
     for _ in range(2):
         try:
-            from deepinv.models.bm3d import BM3D
-            from deepinv.models.dncnn import DnCNN
             from deepinv.models.drunet import DRUNet
 
-            return BM3D, DnCNN, DRUNet
+            return DRUNet
         except Exception as exc:  # pragma: no cover
             last_exc = exc
     if last_exc is None:  # pragma: no cover
@@ -95,11 +93,9 @@ class PriorAdapter:
 
     def apply(self, x: torch.Tensor) -> torch.Tensor:
         rep = _complex_to_prior_representation(x, self.domain)
-        if self.name == "waveletdenoiser":
+        if self.name == "tvdenoiser":
             rep_out = self.operator(rep, ths=self.strength)
-        elif self.name == "tvdenoiser":
-            rep_out = self.operator(rep, ths=self.strength)
-        elif self.name in {"bm3d", "dncnn", "drunet"}:
+        elif self.name == "drunet":
             rep_scaled = _scale_prior_representation_for_learned_denoiser(rep)
             rep_out = _unscale_prior_representation_from_learned_denoiser(
                 self.operator(rep_scaled, sigma=self.strength),
@@ -139,16 +135,12 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--raf-beta", type=float, default=None)
     parser.add_argument("--raf-use-mask", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--rwf-eps", type=float, default=None)
-    parser.add_argument("--prior-name", type=str, default="bm3d", choices=["waveletdenoiser", "tvdenoiser", "bm3d", "dncnn", "drunet"])
-    parser.add_argument("--prior-domain", type=str, default="cossin", choices=["phase", "cossin"])
-    parser.add_argument("--prior-strength", type=float, default=0.5) # default 0.025)
+    parser.add_argument("--prior-name", type=str, default="drunet", choices=["tvdenoiser", "drunet"])
+    parser.add_argument("--prior-domain", type=str, default="phase", choices=["phase", "cossin"])
+    parser.add_argument("--prior-strength", type=float, default=0.012)  # default=0.013,0.02
     parser.add_argument("--prior-every", type=int, default=1)
     parser.add_argument("--tv-iters", type=int, default=100)
-    parser.add_argument("--wavelet-level", type=int, default=2)
-    parser.add_argument("--wavelet-name", type=str, default="db8")
-    parser.add_argument("--wavelet-nonlinearity", type=str, default="soft", choices=["soft", "hard", "topk"])
-    parser.add_argument("--deep-prior-pretrained", type=str, default="none")
-    parser.add_argument("--dncnn-depth", type=int, default=20)
+    parser.add_argument("--deep-prior-pretrained", type=str, default="download")
     return parser
 
 
@@ -240,44 +232,20 @@ def _resolve_deep_prior_pretrained(args: argparse.Namespace, channels: int) -> s
         return None
     if value == "download" and channels not in {1, 3}:
         raise ValueError(
-            f"pretrained='download' is only valid for 1 or 3 channels in DnCNN/DRUNet, but prior-domain='{args.prior_domain}' produces {channels} channels."
+            f"pretrained='download' is only valid for 1 or 3 channels in DRUNet, but prior-domain='{args.prior_domain}' produces {channels} channels."
         )
     return value
 
 
 def _build_prior(args: argparse.Namespace, device: torch.device) -> PriorAdapter:
-    TVPrior, WaveletDenoiser = _import_deepinv_prior_symbols()
-    BM3D, DnCNN, DRUNet = _import_deepinv_model_symbols()
+    TVPrior = _import_deepinv_prior_symbols()
+    DRUNet = _import_deepinv_model_symbols()
     channels = 1 if str(args.prior_domain) == "phase" else 2
-    if args.prior_name == "waveletdenoiser":
-        operator = WaveletDenoiser(
-            level=int(args.wavelet_level),
-            wv=str(args.wavelet_name),
-            non_linearity=str(args.wavelet_nonlinearity),
-            device=device,
-            is_complex=False,
-        ).to(device)
-        return PriorAdapter(name="waveletdenoiser", domain=str(args.prior_domain), operator=operator, strength=float(args.prior_strength))
-
     if args.prior_name == "tvdenoiser":
         operator = TVPrior(n_it_max=int(args.tv_iters)).TVModel.to(device)
         return PriorAdapter(name="tvdenoiser", domain=str(args.prior_domain), operator=operator, strength=float(args.prior_strength))
 
-    if args.prior_name == "bm3d":
-        operator = BM3D().to(device)
-        return PriorAdapter(name="bm3d", domain=str(args.prior_domain), operator=operator, strength=float(args.prior_strength))
-
     pretrained = _resolve_deep_prior_pretrained(args, channels)
-
-    if args.prior_name == "dncnn":
-        operator = DnCNN(
-            in_channels=channels,
-            out_channels=channels,
-            depth=int(args.dncnn_depth),
-            pretrained=pretrained,
-            device=device,
-        ).to(device)
-        return PriorAdapter(name="dncnn", domain=str(args.prior_domain), operator=operator, strength=float(args.prior_strength))
 
     if args.prior_name == "drunet":
         operator = DRUNet(
