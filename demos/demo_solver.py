@@ -218,6 +218,11 @@ def main() -> None:
                 image_size=args.image_size,
                 path=run_dir / "reconstruction.png",
                 title=f"{label_name} | init={args.init} | solver={solver_name} | likelihood={args.likelihood}",
+                init_psnr_db=float(state.history["psnr"][0]) if state.history.get("psnr") else None,
+                final_psnr_db=float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
+                final_loss=float(state.history["loss"][-1]) if state.history.get("loss") else None,
+                refined_psnr_db=float(state.metadata["refined_psnr"]) if "refined_psnr" in state.metadata else None,
+                refined_loss=float(state.metadata["refined_loss"]) if "refined_loss" in state.metadata else None,
             )
 
             row = {

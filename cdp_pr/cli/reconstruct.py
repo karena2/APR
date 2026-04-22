@@ -205,6 +205,11 @@ def main() -> None:
                 f"{cfg.dataset_name} {cfg.split} idx={cfg.sample_index} | "
                 f"init={cfg.init} | solver={cfg.solver} | likelihood={cfg.likelihood}"
             ),
+            init_psnr_db=float(state.history["psnr"][0]) if state.history.get("psnr") else None,
+            final_psnr_db=float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
+            final_loss=float(state.history["loss"][-1]) if state.history.get("loss") else None,
+            refined_psnr_db=float(state.metadata["refined_psnr"]) if "refined_psnr" in state.metadata else None,
+            refined_loss=float(state.metadata["refined_loss"]) if "refined_loss" in state.metadata else None,
         )
         report["artifacts"] = {
             "history_csv": history_csv.as_posix(),

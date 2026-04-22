@@ -196,6 +196,11 @@ def _save_sample_artifacts(run_dir: Path, sample_index: int, label_name: str, x_
             f"init={cfg.init} | solver={cfg.solver} | prior={cfg.prior} | "
             f"likelihood={cfg.likelihood} | refiner={cfg.refiner}"
         ),
+        init_psnr_db=float(state.history["psnr"][0]) if state.history.get("psnr") else None,
+        final_psnr_db=float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
+        final_loss=float(state.history["loss"][-1]) if state.history.get("loss") else None,
+        refined_psnr_db=float(state.metadata["refined_psnr"]) if "refined_psnr" in state.metadata else None,
+        refined_loss=float(state.metadata["refined_loss"]) if "refined_loss" in state.metadata else None,
     )
     return {
         "history_csv": history_csv.as_posix(),

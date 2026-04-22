@@ -67,6 +67,11 @@ def save_reconstruction_plot(
     image_size: int,
     path: str | Path,
     title: str,
+    init_psnr_db: float | None = None,
+    final_psnr_db: float | None = None,
+    final_loss: float | None = None,
+    refined_psnr_db: float | None = None,
+    refined_loss: float | None = None,
 ) -> Path | None:
     try:
         import matplotlib.pyplot as plt
@@ -79,13 +84,25 @@ def save_reconstruction_plot(
     x_init_aligned = align_to_ground_truth(x_init, x_true)
     x_hat_aligned = align_to_ground_truth(x_hat, x_true)
 
-    fig, axes = plt.subplots(1, 3, figsize=(12.0, 4.2))
+    fig, axes = plt.subplots(1, 3, figsize=(12.0, 4.8))
     axes[0].imshow(phase_image(x_true, image_size), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
     axes[0].set_title("GT")
     axes[1].imshow(phase_image(x_init_aligned, image_size), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
-    axes[1].set_title("Init")
+    init_title = "Init"
+    if init_psnr_db is not None:
+        init_title = f"Init\nPSNR={float(init_psnr_db):.2f} dB"
+    axes[1].set_title(init_title)
     axes[2].imshow(phase_image(x_hat_aligned, image_size), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
-    axes[2].set_title("Recon")
+    recon_lines = ["Recon"]
+    if final_psnr_db is not None:
+        recon_lines.append(f"PSNR={float(final_psnr_db):.2f} dB")
+    if final_loss is not None:
+        recon_lines.append(f"Loss={float(final_loss):.3e}")
+    if refined_psnr_db is not None:
+        recon_lines.append(f"Refined PSNR={float(refined_psnr_db):.2f} dB")
+    if refined_loss is not None:
+        recon_lines.append(f"Refined Loss={float(refined_loss):.3e}")
+    axes[2].set_title("\n".join(recon_lines))
     for ax in axes:
         ax.axis("off")
     fig.suptitle(title, fontsize=12)
