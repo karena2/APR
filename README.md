@@ -1,0 +1,147 @@
+# CDP-PR
+
+Framework modular para `coded diffraction pattern phase retrieval`.
+
+El proyecto toma una imagen compleja en fase, simula mediciones de intensidad bajo multiples mascaras aleatorias y reconstruye la señal con una tuberia desacoplada:
+
+`initializer -> solver -> likelihood -> prior -> refiner`
+
+## Estructura
+
+- [blocks](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks): inicializadores, solvers, likelihoods, priors y refiners.
+- [config](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/config): `CDPConfig` y perfiles listos.
+- [core](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/core): operador CDP, estado y registro de componentes.
+- [utils](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/utils): datos, metricas, artefactos y compatibilidad opcional con `deepinv`.
+- [experiment.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/experiment.py): orquestacion end-to-end.
+- [reconstruct.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/reconstruct.py): corrida individual.
+- [benchmark.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/benchmark.py): comparacion por suites.
+- [tune.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/tune.py): busqueda en grid.
+- [demos](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/demos): demos para estudiar cada bloque por separado.
+
+## Componentes disponibles
+
+Inicializadores:
+- `spectral`
+- `robust_spectral`
+- `null_init`
+- `orthogonality_promoting`
+
+Solvers:
+- `ap`
+- `raar`
+- `wirtinger_flow`
+- `taf`
+
+Likelihoods:
+- `amplitude_l2`
+- `poisson`
+- `huber`
+
+Priors:
+- `none`
+- `tv_legacy`
+- `drunet_legacy`
+- `diffusion`
+- `latent_generator`
+
+Refiners:
+- `none`
+- `consensus`
+- `langevin`
+
+## Requisitos
+
+- `torch` es obligatorio.
+- `torchvision` se usa para cargar datasets como `STL10`.
+- `matplotlib` es opcional, pero necesario para generar figuras.
+- `deepinv` solo hace falta si quieres usar `drunet_legacy`, `diffusion` o `latent_generator`.
+
+## Configuracion
+
+La configuracion vive en [config/schema.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/config/schema.py) como `CDPConfig`.
+
+Perfiles disponibles en [config/profiles.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/config/profiles.py):
+- `fast`
+- `balanced`
+- `quality`
+
+## Uso rapido
+
+Reconstruccion individual:
+
+```bash
+python reconstruct.py \
+  --profile balanced \
+  --dataset-name STL10 \
+  --split test \
+  --sample-index 0 \
+  --save-dir ./runs/example
+```
+
+Benchmark:
+
+```bash
+python benchmark.py \
+  --profile balanced \
+  --suite-preset phase2_official \
+  --sample-preset phase2_small \
+  --dataset-name STL10 \
+  --split test \
+  --summary-name phase2_small \
+  --save-dir ./runs/benchmark
+```
+
+Tuning:
+
+```bash
+python tune.py \
+  --profile balanced \
+  --suite-preset phase2_official \
+  --sample-preset smoke \
+  --tuning-preset phase2_quick \
+  --dataset-name STL10 \
+  --split test \
+  --summary-name tune_phase2 \
+  --save-dir ./runs/tune
+```
+
+## Demos
+
+Comparacion de inicializadores:
+
+```bash
+python demos/demo_init.py \
+  --dataset-name STL10 \
+  --split test \
+  --sample-indices 0 1 2 \
+  --save-dir ./runs/demo_init
+```
+
+Comparacion de solvers:
+
+```bash
+python demos/demo_solver.py \
+  --dataset-name STL10 \
+  --split test \
+  --sample-indices 0 1 2 \
+  --save-dir ./runs/demo_solver
+```
+
+Tambien existen:
+- `demos/demo_likelihood.py`
+- `demos/demo_refiner.py`
+- `demos/demo_prior.py`
+
+## Artefactos
+
+Las corridas guardan JSON, CSV e imagenes cuando aplica, por ejemplo:
+- `bootstrap_report.json`
+- `history.csv`
+- `history.png`
+- `reconstruction.png`
+
+Los benchmarks y demos tambien generan resumentes agregados por corrida.
+
+## Nota
+
+El dataset se carga en modo fase compleja monocanal. El operador CDP actual usa mascaras gaussianas aleatorias y ruido AWGN opcional via `snr_db`.

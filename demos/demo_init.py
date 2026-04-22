@@ -14,17 +14,17 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from cdp_pr.blocks.init import robust_spectral as _robust_spectral  # noqa: F401
-from cdp_pr.blocks.init import spectral as _spectral  # noqa: F401
-from cdp_pr.blocks.init import null as _null  # noqa: F401
-from cdp_pr.blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
-from cdp_pr.blocks.init.base import INITIALIZER_REGISTRY
-from cdp_pr.config.schema import CDPConfig
-from cdp_pr.core.operator_cdp import CDPOperator
-from cdp_pr.utils.io import ensure_parent_dir, write_json
-from cdp_pr.utils.metrics import align_to_ground_truth, compute_global_phase_psnr, phase_image
-from cdp_pr.utils.data import iter_phase_samples
-from utils import gen_random_gaussian_masks, get_dtypes
+from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
+from blocks.init import spectral as _spectral  # noqa: F401
+from blocks.init import null as _null  # noqa: F401
+from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
+from blocks.init.base import INITIALIZER_REGISTRY
+from config.schema import CDPConfig
+from core.operator_cdp import CDPOperator
+from utils.common import gen_random_gaussian_masks, get_dtypes
+from utils.io import ensure_parent_dir, write_json
+from utils.metrics import align_to_ground_truth, compute_global_phase_psnr, phase_image
+from utils.data import iter_phase_samples
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--data-dir", type=str, default="./data")
     parser.add_argument("--synthetic", action="store_true")
-    parser.add_argument("--save-dir", type=str, default="./runs/cdp_pr/demo_init")
+    parser.add_argument("--save-dir", type=str, default="./runs/demo_init")
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--init-truncated-p", type=float, default=3.0)
@@ -62,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _build_config(args: argparse.Namespace, init_name: str, save_dir: str) -> CDPConfig:
     return CDPConfig(
         init=init_name,
-        solver="admm",
+        solver="ap",
         prior="none",
         likelihood="amplitude_l2",
         refiner="none",

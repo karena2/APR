@@ -14,34 +14,35 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from cdp_pr.blocks.init import robust_spectral as _robust_spectral  # noqa: F401
-from cdp_pr.blocks.init import spectral as _spectral  # noqa: F401
-from cdp_pr.blocks.init import null as _null  # noqa: F401
-from cdp_pr.blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
-from cdp_pr.blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
-from cdp_pr.blocks.likelihoods import huber as _huber  # noqa: F401
-from cdp_pr.blocks.likelihoods import poisson as _poisson  # noqa: F401
-from cdp_pr.blocks.priors import identity as _identity_prior  # noqa: F401
-from cdp_pr.blocks.refiners import consensus as _consensus  # noqa: F401
-from cdp_pr.blocks.refiners import langevin as _langevin  # noqa: F401
-from cdp_pr.blocks.refiners import none as _none_refiner  # noqa: F401
-from cdp_pr.blocks.solvers import admm as _admm  # noqa: F401
-from cdp_pr.blocks.solvers import ap as _ap  # noqa: F401
-from cdp_pr.blocks.solvers import raar as _raar  # noqa: F401
-from cdp_pr.config.schema import CDPConfig
-from cdp_pr.core.operator_cdp import CDPOperator
-from cdp_pr.experiment import CDPExperiment
-from cdp_pr.utils.artifacts import save_history_plot, save_reconstruction_plot, write_history_csv
-from cdp_pr.utils.data import iter_phase_samples
-from cdp_pr.utils.io import ensure_parent_dir, write_json
-from utils import gen_random_gaussian_masks, get_dtypes
+from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
+from blocks.init import spectral as _spectral  # noqa: F401
+from blocks.init import null as _null  # noqa: F401
+from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
+from blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
+from blocks.likelihoods import huber as _huber  # noqa: F401
+from blocks.likelihoods import poisson as _poisson  # noqa: F401
+from blocks.priors import identity as _identity_prior  # noqa: F401
+from blocks.refiners import consensus as _consensus  # noqa: F401
+from blocks.refiners import langevin as _langevin  # noqa: F401
+from blocks.refiners import none as _none_refiner  # noqa: F401
+from blocks.solvers import ap as _ap  # noqa: F401
+from blocks.solvers import raar as _raar  # noqa: F401
+from blocks.solvers import taf as _taf  # noqa: F401
+from blocks.solvers import wirtinger_flow as _wirtinger_flow  # noqa: F401
+from config.schema import CDPConfig
+from core.operator_cdp import CDPOperator
+from experiment import CDPExperiment
+from utils.artifacts import save_history_plot, save_reconstruction_plot, write_history_csv
+from utils.common import gen_random_gaussian_masks, get_dtypes
+from utils.data import iter_phase_samples
+from utils.io import ensure_parent_dir, write_json
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Compare CDP refiners using the same initializer, solver and likelihood.")
     parser.add_argument("--refiners", nargs="+", default=["none", "consensus", "langevin"], choices=["none", "consensus", "langevin"])
     parser.add_argument("--init", type=str, default="robust_spectral", choices=["spectral", "robust_spectral", "null_init", "orthogonality_promoting"])
-    parser.add_argument("--solver", type=str, default="admm", choices=["ap", "raar", "admm"])
+    parser.add_argument("--solver", type=str, default="taf", choices=["ap", "raar", "wirtinger_flow", "taf"])
     parser.add_argument("--likelihood", type=str, default="amplitude_l2", choices=["amplitude_l2", "poisson", "huber"])
     parser.add_argument("--image-size", type=int, default=96)
     parser.add_argument("--num-masks", type=int, default=8)
@@ -55,10 +56,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--data-dir", type=str, default="./data")
     parser.add_argument("--synthetic", action="store_true")
-    parser.add_argument("--save-dir", type=str, default="./runs/cdp_pr/demo_refiner")
+    parser.add_argument("--save-dir", type=str, default="./runs/demo_refiner")
     parser.add_argument("--max-iters", type=int, default=100)
     parser.add_argument("--step-size", type=float, default=1.0)
-    parser.add_argument("--admm-rho", type=float, default=0.5)
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--init-truncated-p", type=float, default=3.0)
@@ -70,6 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--poisson-eps", type=float, default=1e-8)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--raar-beta", type=float, default=0.5)
+    parser.add_argument("--taf-gamma", type=float, default=0.7)
     parser.add_argument("--refiner-steps", type=int, default=10)
     parser.add_argument("--refiner-step-size", type=float, default=1e-2)
     parser.add_argument("--refiner-noise-std", type=float, default=1e-3)
@@ -95,7 +96,6 @@ def _build_config(args: argparse.Namespace, refiner_name: str, save_dir: str) ->
         num_masks=args.num_masks,
         max_iters=args.max_iters,
         step_size=args.step_size,
-        admm_rho=args.admm_rho,
         init_power_iters=args.init_power_iters,
         init_project=args.init_project,
         init_truncated_p=args.init_truncated_p,
@@ -106,6 +106,8 @@ def _build_config(args: argparse.Namespace, refiner_name: str, save_dir: str) ->
         huber_delta=args.huber_delta,
         poisson_eps=args.poisson_eps,
         eps=args.eps,
+        raar_beta=args.raar_beta,
+        taf_gamma=args.taf_gamma,
         snr_db=args.snr_db,
         seed=args.seed,
         precision=args.precision,
@@ -115,7 +117,6 @@ def _build_config(args: argparse.Namespace, refiner_name: str, save_dir: str) ->
         batch_size=args.batch_size,
         data_dir=args.data_dir,
         save_dir=save_dir,
-        legacy_options={"raar_beta": float(args.raar_beta)},
         refiner_steps=args.refiner_steps,
         refiner_step_size=args.refiner_step_size,
         refiner_noise_std=args.refiner_noise_std,
@@ -311,7 +312,8 @@ def main() -> None:
                     num_masks=args.num_masks,
                     max_iters=args.max_iters,
                     step_size=args.step_size,
-                    admm_rho=args.admm_rho,
+                    raar_beta=args.raar_beta,
+                    taf_gamma=args.taf_gamma,
                     init_power_iters=args.init_power_iters,
                     init_project=args.init_project,
                     init_truncated_p=args.init_truncated_p,
@@ -331,7 +333,6 @@ def main() -> None:
                     batch_size=args.batch_size,
                     data_dir=args.data_dir,
                     save_dir=args.save_dir,
-                    legacy_options={"raar_beta": float(args.raar_beta)},
                     refiner_steps=args.refiner_steps,
                     refiner_step_size=args.refiner_step_size,
                     refiner_noise_std=args.refiner_noise_std,
