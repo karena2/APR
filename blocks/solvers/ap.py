@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from blocks.init.spectral import _project_unit_modulus
+from blocks.init.truncated_spectral import _project_unit_modulus
 from blocks.solvers.base import SOLVER_REGISTRY, Solver
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator

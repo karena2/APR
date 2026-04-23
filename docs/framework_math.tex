@@ -165,9 +165,9 @@ Las inicializaciones construyen una estimacion \(\vx_0\) a partir de \(\vy\). En
 \]
 \end{itemize}
 
-\subsection{Spectral}
+\subsection{Truncated Spectral}
 
-La inicializacion \texttt{spectral} aplica iteraciones tipo power method con reemplazo de amplitud:
+La inicializacion \texttt{truncated\_spectral} aplica iteraciones tipo power method con reemplazo de amplitud:
 \begin{align*}
 \vu_k &= \cA(\vx_k), \\
 \vu_k' &= \sqrt{\vy} \odotm \frac{\vu_k}{|\vu_k| + \varepsilon}, \\

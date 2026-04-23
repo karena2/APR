@@ -22,7 +22,8 @@ class CDPConfig:
     taf_gamma: float = 0.7
     init_power_iters: int = 100
     init_project: bool = True
-    init_truncated_p: float = 3.0
+    init_truncated_spectral_alpha: float = 3.0
+    init_robust_truncated_p: float = 3.0
     init_truncated_kernel_size: int = 3
     init_truncated_sigma: float = 1.0
     init_null_frac: float = 0.5
@@ -55,6 +56,7 @@ class CDPConfig:
     data_dir: str = "./data"
     save_dir: str = "./runs/example"
     sample_index: int = 0
+
     @property
     def save_path(self) -> Path:
         return Path(self.save_dir)

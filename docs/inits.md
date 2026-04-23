@@ -13,21 +13,31 @@ En todos los casos:
 
 Eso ultimo es importante: en este framework la fase pura tiene mucho peso, asi que varias inits terminan sobre la variedad de modulo uno.
 
-## Spectral
+## Truncated Spectral
 
-Archivo: [blocks/init/spectral.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/init/spectral.py:1)
+Archivo: [blocks/init/truncated_spectral.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/init/truncated_spectral.py:1)
 
-Usa iteraciones tipo power method con reemplazo de amplitud:
+Ahora `truncated_spectral` implementa la variante truncada que antes vivia en `codex-emma`.
+
+### Mascara truncada
+
+Se construye una mascara binaria con
+
+`M = 1{ y <= alpha * mean(y) }`
+
+donde `alpha = init_truncated_spectral_alpha`.
+
+### Iteracion
 
 1. dado `x_k`, calcula `u_k = A(x_k)`
-2. reemplaza amplitud por la medida:
-   `u'_k = sqrt(y) * u_k / (|u_k| + eps)`
-3. retroproyecta:
-   `x_{k+1} = A^*(u'_k)`
-4. normaliza:
+2. pondera por intensidad truncada:
+   `x_{k+1} = A^*((y odot M) odot u_k)`
+3. normaliza:
    `x_{k+1} <- x_{k+1} / ||x_{k+1}||`
 
-Conceptualmente, es una inicializacion espectral/amplitude-replacement muy cercana a unas pocas iteraciones de proyeccion alternante previas al solver principal.
+Al final vuelve a escalar con `sqrt(mean(y))` y opcionalmente proyecta a modulo unidad.
+
+Conceptualmente, esto si es una inicializacion espectral truncada sobre intensidad, no reemplazo de amplitud.
 
 ## Robust Spectral
 
@@ -41,7 +51,7 @@ Se define un soporte binario `S` sobre las entradas mas grandes de `y`:
 
 `S_j = 1` si `y_j` esta entre el top `ceil(m / p)`,
 
-donde `m` es el numero total de mediciones y `p = init_truncated_p`.
+donde `m` es el numero total de mediciones y `p = init_robust_truncated_p`.
 
 ### Iteracion
 
@@ -108,7 +118,8 @@ La intuicion sigue siendo que una buena senal debe ser casi ortogonal a ciertas 
 
 ## Resumen
 
-- `spectral`: reemplazo de amplitud y retroproyeccion.
+- `truncated_spectral`: reemplazo de amplitud y retroproyeccion.
+- `truncated_spectral`: inicializacion espectral truncada por umbral global sobre intensidad.
 - `robust_spectral`: operador truncado sobre mediciones fuertes mas suavizado gaussiano.
 - `null_init`: minimizacion de energia en mediciones debiles.
 - `orthogonality_promoting`: misma idea que `null_init`, con distinta fraccion y paso.

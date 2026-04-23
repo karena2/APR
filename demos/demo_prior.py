@@ -15,7 +15,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
-from blocks.init import spectral as _spectral  # noqa: F401
+from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
@@ -56,7 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--prior-params-path", type=str, default=DEFAULT_PRIOR_PARAMS_PATH.as_posix())
     parser.add_argument("--use-prior-param-defaults", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument("--init", type=str, default="robust_spectral", choices=["spectral", "robust_spectral", "null_init", "orthogonality_promoting"])
+    parser.add_argument("--init", type=str, default="robust_spectral", choices=["truncated_spectral", "robust_spectral", "null_init", "orthogonality_promoting"])
     parser.add_argument("--solver", type=str, default="taf", choices=["ap", "raar", "wirtinger_flow", "taf"])
     parser.add_argument("--likelihood", type=str, default="amplitude_l2", choices=["amplitude_l2", "poisson", "huber"])
     parser.add_argument("--image-size", type=int, default=96)
@@ -87,8 +87,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--latent-lr", type=float, default=1e-2)
     parser.add_argument("--latent-model-path", type=str, default="none")
     parser.add_argument("--init-power-iters", type=int, default=100)
-    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=False)
-    parser.add_argument("--init-truncated-p", type=float, default=3.0)
+    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=None)
+    parser.add_argument("--init-robust-truncated-p", type=float, default=None)
+    parser.add_argument("--init-truncated-p", type=float, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--init-null-frac", type=float, default=0.5)
@@ -109,6 +111,16 @@ def _resolve_device(device_name: str) -> torch.device:
 
 def _build_config(args: argparse.Namespace, prior_name: str, save_dir: str, prior_param_overrides: dict[str, object] | None = None) -> CDPConfig:
     prior_param_overrides = {} if prior_param_overrides is None else dict(prior_param_overrides)
+    defaults = CDPConfig()
+    deprecated_trunc_p = args.init_truncated_p
+    init_truncated_spectral_alpha = args.init_truncated_spectral_alpha
+    if init_truncated_spectral_alpha is None:
+        init_truncated_spectral_alpha = (
+            deprecated_trunc_p if deprecated_trunc_p is not None else defaults.init_truncated_spectral_alpha
+        )
+    init_robust_truncated_p = args.init_robust_truncated_p
+    if init_robust_truncated_p is None:
+        init_robust_truncated_p = deprecated_trunc_p if deprecated_trunc_p is not None else defaults.init_robust_truncated_p
 
     def _value(name: str):
         return prior_param_overrides.get(name, getattr(args, name))
@@ -136,7 +148,8 @@ def _build_config(args: argparse.Namespace, prior_name: str, save_dir: str, prio
         latent_model_path=_value("latent_model_path"),
         init_power_iters=args.init_power_iters,
         init_project=args.init_project,
-        init_truncated_p=args.init_truncated_p,
+        init_truncated_spectral_alpha=init_truncated_spectral_alpha,
+        init_robust_truncated_p=init_robust_truncated_p,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
         init_null_frac=args.init_null_frac,
@@ -360,7 +373,20 @@ def main() -> None:
                     latent_model_path=args.latent_model_path,
                     init_power_iters=args.init_power_iters,
                     init_project=args.init_project,
-                    init_truncated_p=args.init_truncated_p,
+                    init_truncated_spectral_alpha=(
+                        args.init_truncated_spectral_alpha
+                        if args.init_truncated_spectral_alpha is not None
+                        else (
+                            args.init_truncated_p
+                            if args.init_truncated_p is not None
+                            else CDPConfig().init_truncated_spectral_alpha
+                        )
+                    ),
+                    init_robust_truncated_p=(
+                        args.init_robust_truncated_p
+                        if args.init_robust_truncated_p is not None
+                        else (args.init_truncated_p if args.init_truncated_p is not None else CDPConfig().init_robust_truncated_p)
+                    ),
                     init_truncated_kernel_size=args.init_truncated_kernel_size,
                     init_truncated_sigma=args.init_truncated_sigma,
                     init_null_frac=args.init_null_frac,

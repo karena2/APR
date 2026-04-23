@@ -4,7 +4,7 @@
 \contentsline {subsection}{\numberline {1.3}Flujo de una corrida}{3}{subsection.1.3}%
 \contentsline {subsection}{\numberline {1.4}Configuracion Vigente del Repositorio}{3}{subsection.1.4}%
 \contentsline {section}{\numberline {2}Inicializaciones}{3}{section.2}%
-\contentsline {subsection}{\numberline {2.1}Spectral}{4}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.1}Truncated Spectral}{4}{subsection.2.1}%
 \contentsline {paragraph}{Referencia bibliografica.}{4}{section*.2}%
 \contentsline {subsection}{\numberline {2.2}Robust Spectral}{4}{subsection.2.2}%
 \contentsline {paragraph}{Referencia bibliografica.}{4}{section*.3}%

@@ -6,7 +6,7 @@ import torch
 import torch.nn.functional as F
 
 from blocks.init.base import INITIALIZER_REGISTRY, Initializer
-from blocks.init.spectral import _make_generator, _normalize_batch_vectors, _project_unit_modulus
+from blocks.init.truncated_spectral import _make_generator, _normalize_batch_vectors, _project_unit_modulus
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
 
@@ -46,7 +46,7 @@ class RobustSpectralInitializer(Initializer):
     def build(self, y: torch.Tensor, operator: CDPOperator, cfg: CDPConfig) -> torch.Tensor:
         bsz, _, n, _ = y.shape
         eps = float(cfg.eps)
-        support = _top_measurement_support(y, float(cfg.init_truncated_p))
+        support = _top_measurement_support(y, float(cfg.init_robust_truncated_p))
         kernel = _gaussian_kernel2d(
             int(cfg.init_truncated_kernel_size),
             float(cfg.init_truncated_sigma),

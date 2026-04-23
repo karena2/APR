@@ -3,7 +3,7 @@ from __future__ import annotations
 
 RUN_PROFILES: dict[str, dict[str, object]] = {
     "fast": {
-        "init": "spectral",
+        "init": "truncated_spectral",
         "solver": "ap",
         "prior": "none",
         "likelihood": "amplitude_l2",

@@ -21,7 +21,7 @@ El proyecto toma una imagen compleja en fase, simula mediciones de intensidad ba
 ## Componentes disponibles
 
 Inicializadores:
-- `spectral`
+- `truncated_spectral`
 - `robust_spectral`
 - `null_init`
 - `orthogonality_promoting`
@@ -65,6 +65,8 @@ Defaults importantes del estado actual del repo:
 - Perfil `balanced`: `prior="tv_legacy"` y `likelihood="amplitude_l2"`.
 - Perfil `quality`: `prior="drunet_legacy"` y `likelihood="amplitude_l2"`.
 - Presets de priors para demos en [params/prior_defaults.json](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/params/prior_defaults.json).
+- Parametros de init separados:
+  `init_truncated_spectral_alpha` controla `truncated_spectral` y `init_robust_truncated_p` controla `robust_spectral`.
 
 Perfiles disponibles en [config/profiles.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/config/profiles.py):
 - `fast`

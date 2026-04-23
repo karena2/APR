@@ -35,7 +35,7 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
         "taf_gamma": [0.4, 0.7, 1.0],
     },
     "init_robust": {
-        "init_truncated_p": [2.0, 3.0, 4.0],
+        "init_robust_truncated_p": [2.0, 3.0, 4.0],
         "init_truncated_sigma": [0.5, 1.0, 1.5],
     },
     "prior_strength": {
@@ -69,19 +69,29 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--grid-max-iters", nargs="+", type=int, default=None)
     parser.add_argument("--grid-step-size", nargs="+", type=float, default=None)
     parser.add_argument("--grid-prior-strength", nargs="+", type=float, default=None)
-    parser.add_argument("--grid-init-truncated-p", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-init-truncated-spectral-alpha", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-init-robust-truncated-p", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-init-truncated-p", nargs="+", type=float, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--grid-init-truncated-sigma", nargs="+", type=float, default=None)
     return parser
 
 
 def _collect_grid(args) -> dict[str, list[object]]:
+    deprecated_grid_init_truncated_p = args.grid_init_truncated_p
+    init_truncated_spectral_alpha = args.grid_init_truncated_spectral_alpha
+    if init_truncated_spectral_alpha is None and deprecated_grid_init_truncated_p is not None:
+        init_truncated_spectral_alpha = deprecated_grid_init_truncated_p
+    init_robust_truncated_p = args.grid_init_robust_truncated_p
+    if init_robust_truncated_p is None and deprecated_grid_init_truncated_p is not None:
+        init_robust_truncated_p = deprecated_grid_init_truncated_p
     grid = {
         "raar_beta": args.grid_raar_beta,
         "taf_gamma": args.grid_taf_gamma,
         "max_iters": args.grid_max_iters,
         "step_size": args.grid_step_size,
         "prior_strength": args.grid_prior_strength,
-        "init_truncated_p": args.grid_init_truncated_p,
+        "init_truncated_spectral_alpha": init_truncated_spectral_alpha,
+        "init_robust_truncated_p": init_robust_truncated_p,
         "init_truncated_sigma": args.grid_init_truncated_sigma,
     }
     grid = {key: value for key, value in grid.items() if value is not None}

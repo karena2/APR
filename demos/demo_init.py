@@ -15,7 +15,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
-from blocks.init import spectral as _spectral  # noqa: F401
+from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
@@ -32,8 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--inits",
         nargs="+",
-        default=["spectral", "robust_spectral", "null_init", "orthogonality_promoting"],
-        choices=["spectral", "robust_spectral", "null_init", "orthogonality_promoting"],
+        default=["truncated_spectral", "robust_spectral", "null_init", "orthogonality_promoting"],
+        choices=["truncated_spectral", "robust_spectral", "null_init", "orthogonality_promoting"],
     )
     parser.add_argument("--image-size", type=int, default=96)
     parser.add_argument("--num-masks", type=int, default=8)
@@ -49,8 +49,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--synthetic", action="store_true")
     parser.add_argument("--save-dir", type=str, default="./runs/demo_init")
     parser.add_argument("--init-power-iters", type=int, default=100)
-    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=False)
-    parser.add_argument("--init-truncated-p", type=float, default=3.0)
+    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=None)
+    parser.add_argument("--init-robust-truncated-p", type=float, default=None)
+    parser.add_argument("--init-truncated-p", type=float, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--init-null-frac", type=float, default=0.5)
@@ -60,6 +62,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _build_config(args: argparse.Namespace, init_name: str, save_dir: str) -> CDPConfig:
+    defaults = CDPConfig()
+    deprecated_trunc_p = args.init_truncated_p
+    init_truncated_spectral_alpha = args.init_truncated_spectral_alpha
+    if init_truncated_spectral_alpha is None:
+        init_truncated_spectral_alpha = (
+            deprecated_trunc_p if deprecated_trunc_p is not None else defaults.init_truncated_spectral_alpha
+        )
+    init_robust_truncated_p = args.init_robust_truncated_p
+    if init_robust_truncated_p is None:
+        init_robust_truncated_p = deprecated_trunc_p if deprecated_trunc_p is not None else defaults.init_robust_truncated_p
     return CDPConfig(
         init=init_name,
         solver="ap",
@@ -70,7 +82,8 @@ def _build_config(args: argparse.Namespace, init_name: str, save_dir: str) -> CD
         max_iters=0,
         init_power_iters=args.init_power_iters,
         init_project=args.init_project,
-        init_truncated_p=args.init_truncated_p,
+        init_truncated_spectral_alpha=init_truncated_spectral_alpha,
+        init_robust_truncated_p=init_robust_truncated_p,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
         init_null_frac=args.init_null_frac,
@@ -223,7 +236,7 @@ def main() -> None:
             row = {
                 "sample_index": int(sample_index),
                 "label_name": label_name,
-                "init": init_name,
+                "init": initializer.name,
                 "init_psnr_db": compute_global_phase_psnr(x_init, x_true),
                 "init_loss": _initializer_loss(x_init, y, operator, cfg.eps),
                 "x_init_aligned": x_init_aligned.detach().clone(),
@@ -283,7 +296,20 @@ def main() -> None:
                     save_dir=args.save_dir,
                     init_power_iters=args.init_power_iters,
                     init_project=args.init_project,
-                    init_truncated_p=args.init_truncated_p,
+                    init_truncated_spectral_alpha=(
+                        args.init_truncated_spectral_alpha
+                        if args.init_truncated_spectral_alpha is not None
+                        else (
+                            args.init_truncated_p
+                            if args.init_truncated_p is not None
+                            else CDPConfig().init_truncated_spectral_alpha
+                        )
+                    ),
+                    init_robust_truncated_p=(
+                        args.init_robust_truncated_p
+                        if args.init_robust_truncated_p is not None
+                        else (args.init_truncated_p if args.init_truncated_p is not None else CDPConfig().init_robust_truncated_p)
+                    ),
                     init_truncated_kernel_size=args.init_truncated_kernel_size,
                     init_truncated_sigma=args.init_truncated_sigma,
                     init_null_frac=args.init_null_frac,

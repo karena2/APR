@@ -3,7 +3,7 @@ from __future__ import annotations
 import torch
 
 from blocks.init.base import INITIALIZER_REGISTRY, Initializer
-from blocks.init.spectral import _make_generator, _normalize_batch_vectors, _project_unit_modulus
+from blocks.init.truncated_spectral import _make_generator, _normalize_batch_vectors, _project_unit_modulus
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
 

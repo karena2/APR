@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import asdict
 
 from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
-from blocks.init import spectral as _spectral  # noqa: F401
+from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY

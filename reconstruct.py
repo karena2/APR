@@ -6,7 +6,7 @@ import json
 import torch
 
 from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
-from blocks.init import spectral as _spectral  # noqa: F401
+from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
@@ -35,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     defaults = CDPConfig()
     parser = argparse.ArgumentParser(description="Minimal clean CLI for the rebuilt CDP framework.")
     parser.add_argument("--profile", default=None, choices=sorted(RUN_PROFILES))
-    parser.add_argument("--init", default=defaults.init, choices=["spectral", "robust_spectral", "null_init", "orthogonality_promoting"])
+    parser.add_argument("--init", default=defaults.init, choices=["truncated_spectral", "robust_spectral", "null_init", "orthogonality_promoting"])
     parser.add_argument("--solver", default=defaults.solver, choices=["ap", "raar", "wirtinger_flow", "taf"])
     parser.add_argument("--prior", default=defaults.prior, choices=["none", "diffusion", "latent_generator", "tv_legacy", "drunet_legacy"])
     parser.add_argument("--likelihood", default=defaults.likelihood, choices=["amplitude_l2", "poisson", "huber"])
@@ -60,7 +60,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--latent-model-path", type=str, default=defaults.latent_model_path)
     parser.add_argument("--init-power-iters", type=int, default=defaults.init_power_iters)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=defaults.init_project)
-    parser.add_argument("--init-truncated-p", type=float, default=defaults.init_truncated_p)
+    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=None)
+    parser.add_argument("--init-robust-truncated-p", type=float, default=None)
+    parser.add_argument("--init-truncated-p", type=float, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=defaults.init_truncated_kernel_size)
     parser.add_argument("--init-truncated-sigma", type=float, default=defaults.init_truncated_sigma)
     parser.add_argument("--init-null-frac", type=float, default=defaults.init_null_frac)
@@ -83,6 +85,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _build_config(args: argparse.Namespace) -> CDPConfig:
+    defaults = CDPConfig()
+    deprecated_trunc_p = args.init_truncated_p
+    init_truncated_spectral_alpha = args.init_truncated_spectral_alpha
+    if init_truncated_spectral_alpha is None:
+        init_truncated_spectral_alpha = (
+            deprecated_trunc_p if deprecated_trunc_p is not None else defaults.init_truncated_spectral_alpha
+        )
+    init_robust_truncated_p = args.init_robust_truncated_p
+    if init_robust_truncated_p is None:
+        init_robust_truncated_p = deprecated_trunc_p if deprecated_trunc_p is not None else defaults.init_robust_truncated_p
     cfg = CDPConfig(
         init=args.init,
         solver=args.solver,
@@ -109,7 +121,8 @@ def _build_config(args: argparse.Namespace) -> CDPConfig:
         latent_model_path=args.latent_model_path,
         init_power_iters=args.init_power_iters,
         init_project=args.init_project,
-        init_truncated_p=args.init_truncated_p,
+        init_truncated_spectral_alpha=init_truncated_spectral_alpha,
+        init_robust_truncated_p=init_robust_truncated_p,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
         init_null_frac=args.init_null_frac,
