@@ -177,6 +177,9 @@ La inicializacion \texttt{spectral} aplica iteraciones tipo power method con ree
 
 Es, en esencia, una combinacion de reemplazo de amplitud y retroproyeccion.
 
+\paragraph{Referencia bibliografica.}
+Esta inicializacion sigue la familia de metodos espectrales y de power iterations usadas como warm start en phase retrieval, en particular la linea de Wirtinger Flow \cite{candes2015wf}.
+
 \subsection{Robust Spectral}
 
 La variante \texttt{robust\_spectral} selecciona primero un soporte binario \(\mS\) sobre las mediciones fuertes, reteniendo aproximadamente el top \(\lceil m/p \rceil\), donde \(m\) es el numero total de mediciones y \(p = \texttt{init\_truncated\_p}\).
@@ -198,6 +201,9 @@ Matematicamente, esto aproxima una iteracion de potencia sobre el operador trunc
 \]
 mas un suavizado espacial.
 
+\paragraph{Referencia bibliografica.}
+La idea de truncar mediciones extremas para robustecer la inicializacion conecta con Truncated Wirtinger Flow y variantes truncadas posteriores \cite{chen2017twf}.
+
 \subsection{Null Initialization}
 
 La inicializacion \texttt{null\_init} construye un soporte \(\mW\) con una fraccion de las entradas mas pequenas de \(\vy\), controlada por \texttt{init\_null\_frac}. La idea es minimizar la energia del campo en esas mediciones debiles:
@@ -216,6 +222,9 @@ La implementacion hace descenso proyectado:
 \]
 con \(\eta = 1.0\).
 
+\paragraph{Referencia bibliografica.}
+La intuicion de explotar las mediciones de baja energia para construir una inicializacion de tipo null vector viene de la literatura de phase retrieval basada en ortogonalidad y mediciones pequenas \cite{wang2018sparta}.
+
 \subsection{Orthogonality Promoting}
 
 La inicializacion \texttt{orthogonality\_promoting} comparte la misma estructura base que \texttt{null\_init}, pero usa:
@@ -228,6 +237,9 @@ En la practica, el update es
 \[
 \vx_{k+1} = \operatorname{Normalize}\!\left(\vx_k - 2 \cA^*(\mW \odotm \cA(\vx_k))\right).
 \]
+
+\paragraph{Referencia bibliografica.}
+Esta variante corresponde a la familia de inicializaciones \emph{orthogonality-promoting} usadas por SPARTA y trabajos relacionados \cite{wang2018sparta}.
 
 \section{Solvers}
 
@@ -243,6 +255,9 @@ El solver \texttt{ap} implementa \emph{alternating projections}. En cada iteraci
 \end{align*}
 
 Es la forma mas directa de imponer consistencia con la amplitud medida.
+
+\paragraph{Referencia bibliografica.}
+El esquema de alternating projections desciende directamente del algoritmo clasico de Gerchberg--Saxton para recuperacion de fase \cite{gerchberg1972}.
 
 \subsection{RAAR}
 
@@ -263,6 +278,9 @@ Con esto, el update es
 
 Aqui \(\beta = \texttt{raar\_beta}\).
 
+\paragraph{Referencia bibliografica.}
+RAAR proviene del algoritmo \emph{Relaxed Averaged Alternating Reflections}, introducido por Luke para problemas de factibilidad no convexa \cite{luke2005raar}.
+
 \subsection{Wirtinger Flow}
 
 El solver \texttt{wirtinger\_flow} hace descenso por gradiente sobre una loss de intensidad. Si
@@ -280,6 +298,9 @@ El update es
 \vx_{k+1} = \vx_k - \eta \nabla f(\vx_k),
 \]
 con \(\eta = \texttt{step\_size}\).
+
+\paragraph{Referencia bibliografica.}
+La formulacion sigue la linea de Wirtinger Flow para phase retrieval no convexo \cite{candes2015wf}.
 
 \subsection{TAF}
 
@@ -302,6 +323,9 @@ El update es
 \vx_{k+1} = \vx_k - \eta \nabla f_{\text{taf}}(\vx_k),
 \]
 con \(\eta = \texttt{step\_size}\).
+
+\paragraph{Referencia bibliografica.}
+El truncamiento sobre el gradiente de amplitud sigue la familia de Truncated Amplitude Flow propuesta para phase retrieval \cite{wang2018taf}.
 
 \section{Likelihoods}
 
@@ -331,6 +355,9 @@ El proximal sobre el campo actua solo sobre la amplitud:
 \prox(\mathbf{q}) &= \text{amp} \cdot \text{dir}.
 \end{align*}
 
+\paragraph{Referencia bibliografica.}
+La perdida en amplitud es la base de la familia Amplitude Flow y Reweighted Amplitude Flow, que hoy sigue siendo una referencia practica fuerte para phase retrieval \cite{wang2018raf}.
+
 \subsection{Poisson}
 
 La loss es la negativa de log-verosimilitud Poisson promedio sobre intensidad:
@@ -358,6 +385,9 @@ y luego
 \[
 \prox(\mathbf{q}) = a^* \frac{\mathbf{q}}{|\mathbf{q}|+\varepsilon}.
 \]
+
+\paragraph{Referencia bibliografica.}
+La verosimilitud Poisson es el modelo fisico natural cuando las mediciones responden a conteo de fotones; una referencia directa para phase retrieval en bajo conteo es \cite{li2022poisson}.
 
 \subsection{Huber}
 
@@ -393,6 +423,9 @@ y despues
 a^* = \max(0, \sqrt{\vy} + s^*).
 \]
 
+\paragraph{Referencia bibliografica.}
+La penalizacion Huber es la construccion clasica para robustez suave frente a outliers y fue introducida en estadistica robusta por Huber \cite{huber1964}.
+
 \section{Priors}
 
 Los priors actuan sobre la senal compleja, pero casi todos convierten primero \(\vx\) a una representacion real intermedia.
@@ -426,6 +459,9 @@ Es simplemente la identidad:
 \cP(\vx)=\vx.
 \]
 
+\paragraph{Referencia bibliografica.}
+Este bloque no corresponde a un prior regularizante de la literatura; se incluye como baseline sin regularizacion explicita.
+
 \subsection{TV Legacy}
 
 El prior \texttt{tv\_legacy} convierte \(\vx\) a una representacion real y aplica denoising TV por canal. La energia implicita es del tipo
@@ -434,6 +470,9 @@ El prior \texttt{tv\_legacy} convierte \(\vx\) a una representacion real y aplic
 \]
 
 La implementacion usa diferencias finitas horizontales y verticales, y una iteracion primal-dual sencilla por canal.
+
+\paragraph{Referencia bibliografica.}
+Este prior corresponde a la familia de regularizacion por variacion total inaugurada por Rudin, Osher y Fatemi \cite{rudin1992tv}.
 
 \subsection{DRUNet Legacy}
 
@@ -448,6 +487,9 @@ donde:
 \item \(\cD_\sigma\) es DRUNet con \(\sigma = \texttt{prior\_strength}\).
 \end{itemize}
 
+\paragraph{Referencia bibliografica.}
+Como prior aprendido, este bloque sigue el paradigma Plug-and-Play con denoiser profundo. Una referencia central para este uso de DRUNet es \cite{zhang2022dpir}.
+
 \subsection{Diffusion Adapter}
 
 La estructura es similar a \texttt{drunet\_legacy}, pero usando el backbone \texttt{ADMUNet}:
@@ -456,6 +498,9 @@ La estructura es similar a \texttt{drunet\_legacy}, pero usando el backbone \tex
 \]
 
 En la implementacion actual no se ejecuta una cadena diffusion completa; se usa el backbone como operador feed-forward condicionado por \(\sigma\).
+
+\paragraph{Referencia bibliografica.}
+El backbone usado aqui se inspira en la linea de modelos de difusion basados en U-Net para generacion y restauracion, con referencia canonica en \cite{dhariwal2021adm}.
 
 \subsection{Latent Generator}
 
@@ -476,6 +521,80 @@ donde
 \[
 \alpha = \operatorname{clip}(\texttt{prior\_strength}, 0, 1).
 \]
+
+\paragraph{Referencia bibliografica.}
+La idea de restringir la solucion a una variedad generativa latente conecta con autoencoders y priors generativos; una referencia clasica para la compresion latente profunda es \cite{hinton2006ae}.
+
+\section{Referencias Bibliograficas}
+
+\begin{thebibliography}{99}
+
+\bibitem{gerchberg1972}
+R. W. Gerchberg and W. O. Saxton,
+``A practical algorithm for the determination of phase from image and diffraction plane pictures,''
+\emph{Optik}, vol. 35, pp. 237--246, 1972.
+
+\bibitem{luke2005raar}
+D. R. Luke,
+``Relaxed averaged alternating reflections for diffraction imaging,''
+\emph{Inverse Problems}, vol. 21, no. 1, pp. 37--50, 2005.
+
+\bibitem{candes2015wf}
+E. J. Cand\`es, X. Li, and M. Soltanolkotabi,
+``Phase retrieval via Wirtinger flow: Theory and algorithms,''
+\emph{IEEE Transactions on Information Theory}, vol. 61, no. 4, pp. 1985--2007, 2015.
+
+\bibitem{chen2017twf}
+Y. Chen and E. J. Cand\`es,
+``Solving random quadratic systems of equations is nearly as easy as solving linear systems,''
+\emph{Communications on Pure and Applied Mathematics}, vol. 70, no. 5, pp. 822--883, 2017.
+
+\bibitem{wang2018taf}
+G. Wang, G. B. Giannakis, and Y. C. Eldar,
+``Solving systems of random quadratic equations via truncated amplitude flow,''
+\emph{IEEE Transactions on Information Theory}, vol. 64, no. 2, pp. 773--794, 2018.
+
+\bibitem{wang2018sparta}
+G. Wang, G. B. Giannakis, and Y. C. Eldar,
+``SPARTA: Sparse phase retrieval via truncated amplitude flow,''
+\emph{IEEE Transactions on Signal Processing}, vol. 66, no. 2, pp. 479--491, 2018.
+
+\bibitem{wang2018raf}
+G. Wang, G. B. Giannakis, Y. Saad, and J. Chen,
+``Phase retrieval via reweighted amplitude flow,''
+\emph{IEEE Transactions on Signal Processing}, vol. 66, no. 11, pp. 2818--2833, 2018.
+
+\bibitem{li2022poisson}
+J. Li, K. Lange, and J. A. Fessler,
+``Poisson phase retrieval in very low-count regimes,''
+\emph{IEEE Transactions on Computational Imaging}, vol. 8, pp. 1277--1290, 2022.
+
+\bibitem{huber1964}
+P. J. Huber,
+``Robust estimation of a location parameter,''
+\emph{The Annals of Mathematical Statistics}, vol. 35, no. 1, pp. 73--101, 1964.
+
+\bibitem{rudin1992tv}
+L. I. Rudin, S. Osher, and E. Fatemi,
+``Nonlinear total variation based noise removal algorithms,''
+\emph{Physica D: Nonlinear Phenomena}, vol. 60, no. 1--4, pp. 259--268, 1992.
+
+\bibitem{zhang2022dpir}
+K. Zhang, Y. Li, W. Zuo, L. Zhang, L. Van Gool, and R. Timofte,
+``Plug-and-Play Image Restoration With Deep Denoiser Prior,''
+\emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 44, no. 10, pp. 6360--6376, 2022.
+
+\bibitem{dhariwal2021adm}
+P. Dhariwal and A. Nichol,
+``Diffusion models beat GANs on image synthesis,''
+in \emph{Advances in Neural Information Processing Systems 34}, 2021.
+
+\bibitem{hinton2006ae}
+G. E. Hinton and R. R. Salakhutdinov,
+``Reducing the dimensionality of data with neural networks,''
+\emph{Science}, vol. 313, no. 5786, pp. 504--507, 2006.
+
+\end{thebibliography}
 
 \section{Comentario Final}
 

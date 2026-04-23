@@ -5,23 +5,40 @@
 \contentsline {subsection}{\numberline {1.4}Configuracion Vigente del Repositorio}{3}{subsection.1.4}%
 \contentsline {section}{\numberline {2}Inicializaciones}{3}{section.2}%
 \contentsline {subsection}{\numberline {2.1}Spectral}{4}{subsection.2.1}%
+\contentsline {paragraph}{Referencia bibliografica.}{4}{section*.2}%
 \contentsline {subsection}{\numberline {2.2}Robust Spectral}{4}{subsection.2.2}%
+\contentsline {paragraph}{Referencia bibliografica.}{4}{section*.3}%
 \contentsline {subsection}{\numberline {2.3}Null Initialization}{4}{subsection.2.3}%
+\contentsline {paragraph}{Referencia bibliografica.}{5}{section*.4}%
 \contentsline {subsection}{\numberline {2.4}Orthogonality Promoting}{5}{subsection.2.4}%
+\contentsline {paragraph}{Referencia bibliografica.}{5}{section*.5}%
 \contentsline {section}{\numberline {3}Solvers}{5}{section.3}%
 \contentsline {subsection}{\numberline {3.1}AP}{5}{subsection.3.1}%
+\contentsline {paragraph}{Referencia bibliografica.}{5}{section*.6}%
 \contentsline {subsection}{\numberline {3.2}RAAR}{5}{subsection.3.2}%
+\contentsline {paragraph}{Referencia bibliografica.}{6}{section*.7}%
 \contentsline {subsection}{\numberline {3.3}Wirtinger Flow}{6}{subsection.3.3}%
+\contentsline {paragraph}{Referencia bibliografica.}{6}{section*.8}%
 \contentsline {subsection}{\numberline {3.4}TAF}{6}{subsection.3.4}%
-\contentsline {section}{\numberline {4}Likelihoods}{6}{section.4}%
+\contentsline {paragraph}{Referencia bibliografica.}{6}{section*.9}%
+\contentsline {section}{\numberline {4}Likelihoods}{7}{section.4}%
 \contentsline {subsection}{\numberline {4.1}Amplitude L2}{7}{subsection.4.1}%
+\contentsline {paragraph}{Referencia bibliografica.}{7}{section*.10}%
 \contentsline {subsection}{\numberline {4.2}Poisson}{7}{subsection.4.2}%
-\contentsline {subsection}{\numberline {4.3}Huber}{7}{subsection.4.3}%
+\contentsline {paragraph}{Referencia bibliografica.}{8}{section*.11}%
+\contentsline {subsection}{\numberline {4.3}Huber}{8}{subsection.4.3}%
+\contentsline {paragraph}{Referencia bibliografica.}{8}{section*.12}%
 \contentsline {section}{\numberline {5}Priors}{8}{section.5}%
 \contentsline {subsection}{\numberline {5.1}Representaciones}{8}{subsection.5.1}%
-\contentsline {subsection}{\numberline {5.2}Prior \texttt {none}}{8}{subsection.5.2}%
-\contentsline {subsection}{\numberline {5.3}TV Legacy}{8}{subsection.5.3}%
-\contentsline {subsection}{\numberline {5.4}DRUNet Legacy}{8}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.2}Prior \texttt {none}}{9}{subsection.5.2}%
+\contentsline {paragraph}{Referencia bibliografica.}{9}{section*.13}%
+\contentsline {subsection}{\numberline {5.3}TV Legacy}{9}{subsection.5.3}%
+\contentsline {paragraph}{Referencia bibliografica.}{9}{section*.14}%
+\contentsline {subsection}{\numberline {5.4}DRUNet Legacy}{9}{subsection.5.4}%
+\contentsline {paragraph}{Referencia bibliografica.}{9}{section*.15}%
 \contentsline {subsection}{\numberline {5.5}Diffusion Adapter}{9}{subsection.5.5}%
-\contentsline {subsection}{\numberline {5.6}Latent Generator}{9}{subsection.5.6}%
-\contentsline {section}{\numberline {6}Comentario Final}{9}{section.6}%
+\contentsline {paragraph}{Referencia bibliografica.}{9}{section*.16}%
+\contentsline {subsection}{\numberline {5.6}Latent Generator}{10}{subsection.5.6}%
+\contentsline {paragraph}{Referencia bibliografica.}{10}{section*.17}%
+\contentsline {section}{\numberline {6}Referencias Bibliograficas}{10}{section.6}%
+\contentsline {section}{\numberline {7}Comentario Final}{11}{section.7}%

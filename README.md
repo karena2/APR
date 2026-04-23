@@ -60,6 +60,12 @@ Priors:
 
 La configuracion vive en [config/schema.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/config/schema.py) como `CDPConfig`.
 
+Defaults importantes del estado actual del repo:
+- `likelihood="amplitude_l2"` en la configuracion base.
+- Perfil `balanced`: `prior="tv_legacy"` y `likelihood="amplitude_l2"`.
+- Perfil `quality`: `prior="drunet_legacy"` y `likelihood="amplitude_l2"`.
+- Presets de priors para demos en [params/prior_defaults.json](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/params/prior_defaults.json).
+
 Perfiles disponibles en [config/profiles.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/config/profiles.py):
 - `fast`
 - `balanced`
@@ -142,6 +148,26 @@ python demos/demo_likelihood.py \
   --save-dir ./runs/demo_likelihood
 ```
 
+Para comparar priors con sus presets guardados:
+
+```bash
+python demos/demo_prior.py \
+  --dataset-name STL10 \
+  --split test \
+  --sample-indices 0 1 2 \
+  --save-dir ./runs/demo_prior
+```
+
+Comportamiento actual de `demo_prior`:
+- Si no pasas `--priors`, usa la lista `default_demo_priors` definida en `params/prior_defaults.json`.
+- Si pasas un prior concreto, carga automaticamente sus hiperparametros afinados desde ese archivo.
+- Si pasas `--priors best`, usa el prior indicado en `best_prior`.
+- Si ademas pasas flags por CLI como `--prior-strength`, esos valores pisan al preset del archivo.
+
+Presets actuales de priors:
+- `default_demo_priors = [none, tv_legacy]`
+- `best_prior = none`
+
 ## Artefactos
 
 Las corridas guardan JSON, CSV e imagenes cuando aplica, por ejemplo:
@@ -151,6 +177,14 @@ Las corridas guardan JSON, CSV e imagenes cuando aplica, por ejemplo:
 - `reconstruction.png`
 
 Los benchmarks y demos tambien generan resumentes agregados por corrida.
+
+## Documentacion
+
+La documentacion matematica del framework esta en:
+- [docs/framework_math.tex](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/docs/framework_math.tex)
+- [docs/framework_math.pdf](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/docs/framework_math.pdf)
+
+El PDF fue actualizado para reflejar la configuracion vigente del proyecto, incluyendo la tuberia sin refiners, los likelihoods actuales, los perfiles activos y los presets de priors usados por los demos.
 
 ## Nota
 
