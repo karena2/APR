@@ -17,9 +17,6 @@ from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
 from blocks.priors import identity as _identity_prior  # noqa: F401
 from blocks.priors import latent_generator_adapter as _latent_generator  # noqa: F401
 from blocks.priors import tv_legacy as _tv_legacy  # noqa: F401
-from blocks.refiners import consensus as _consensus  # noqa: F401
-from blocks.refiners import langevin as _langevin  # noqa: F401
-from blocks.refiners import none as _none_refiner  # noqa: F401
 from blocks.solvers import ap as _ap  # noqa: F401
 from blocks.solvers import raar as _raar  # noqa: F401
 from blocks.solvers import taf as _taf  # noqa: F401
@@ -42,7 +39,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--solver", default=defaults.solver, choices=["ap", "raar", "wirtinger_flow", "taf"])
     parser.add_argument("--prior", default=defaults.prior, choices=["none", "diffusion", "latent_generator", "tv_legacy", "drunet_legacy"])
     parser.add_argument("--likelihood", default=defaults.likelihood, choices=["amplitude_l2", "poisson", "huber"])
-    parser.add_argument("--refiner", default=defaults.refiner, choices=["none", "langevin", "consensus"])
     parser.add_argument("--image-size", type=int, default=defaults.image_size)
     parser.add_argument("--num-masks", type=int, default=defaults.num_masks)
     parser.add_argument("--mask-type", type=str, default=defaults.mask_type, choices=["gaussian"])
@@ -62,11 +58,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--latent-steps", type=int, default=defaults.latent_steps)
     parser.add_argument("--latent-lr", type=float, default=defaults.latent_lr)
     parser.add_argument("--latent-model-path", type=str, default=defaults.latent_model_path)
-    parser.add_argument("--refiner-steps", type=int, default=defaults.refiner_steps)
-    parser.add_argument("--refiner-step-size", type=float, default=defaults.refiner_step_size)
-    parser.add_argument("--refiner-noise-std", type=float, default=defaults.refiner_noise_std)
-    parser.add_argument("--consensus-weight-z", type=float, default=defaults.consensus_weight_z)
-    parser.add_argument("--consensus-weight-field", type=float, default=defaults.consensus_weight_field)
     parser.add_argument("--init-power-iters", type=int, default=defaults.init_power_iters)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=defaults.init_project)
     parser.add_argument("--init-truncated-p", type=float, default=defaults.init_truncated_p)
@@ -97,7 +88,6 @@ def _build_config(args: argparse.Namespace) -> CDPConfig:
         solver=args.solver,
         prior=args.prior,
         likelihood=args.likelihood,
-        refiner=args.refiner,
         image_size=args.image_size,
         num_masks=args.num_masks,
         mask_type=args.mask_type,
@@ -117,11 +107,6 @@ def _build_config(args: argparse.Namespace) -> CDPConfig:
         latent_steps=args.latent_steps,
         latent_lr=args.latent_lr,
         latent_model_path=args.latent_model_path,
-        refiner_steps=args.refiner_steps,
-        refiner_step_size=args.refiner_step_size,
-        refiner_noise_std=args.refiner_noise_std,
-        consensus_weight_z=args.consensus_weight_z,
-        consensus_weight_field=args.consensus_weight_field,
         init_power_iters=args.init_power_iters,
         init_project=args.init_project,
         init_truncated_p=args.init_truncated_p,
@@ -192,10 +177,6 @@ def main() -> None:
             report["init_psnr_db"] = float(state.history["psnr"][0])
             report["final_psnr_db"] = float(state.history["psnr"][-1])
             report["best_psnr_db"] = float(max(state.history["psnr"]))
-        if "refined_loss" in state.metadata:
-            report["refined_loss"] = float(state.metadata["refined_loss"])
-        if "refined_psnr" in state.metadata:
-            report["refined_psnr_db"] = float(state.metadata["refined_psnr"])
 
         history_csv = write_history_csv(state.history, cfg.save_path / "history.csv")
         history_plot = save_history_plot(state.history, cfg.save_path / "history.png")
@@ -212,8 +193,6 @@ def main() -> None:
             init_psnr_db=float(state.history["psnr"][0]) if state.history.get("psnr") else None,
             final_psnr_db=float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
             final_loss=float(state.history["loss"][-1]) if state.history.get("loss") else None,
-            refined_psnr_db=float(state.metadata["refined_psnr"]) if "refined_psnr" in state.metadata else None,
-            refined_loss=float(state.metadata["refined_loss"]) if "refined_loss" in state.metadata else None,
         )
         report["artifacts"] = {
             "history_csv": history_csv.as_posix(),

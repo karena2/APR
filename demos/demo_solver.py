@@ -22,7 +22,6 @@ from blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
 from blocks.likelihoods import huber as _huber  # noqa: F401
 from blocks.likelihoods import poisson as _poisson  # noqa: F401
 from blocks.priors import identity as _identity_prior  # noqa: F401
-from blocks.refiners import none as _none_refiner  # noqa: F401
 from blocks.solvers import ap as _ap  # noqa: F401
 from blocks.solvers import raar as _raar  # noqa: F401
 from blocks.solvers import taf as _taf  # noqa: F401
@@ -83,7 +82,6 @@ def _build_config(args: argparse.Namespace, solver_name: str, save_dir: str) -> 
         solver=solver_name,
         prior="none",
         likelihood=args.likelihood,
-        refiner="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
         max_iters=args.max_iters,
@@ -222,8 +220,6 @@ def main() -> None:
                 init_psnr_db=float(state.history["psnr"][0]) if state.history.get("psnr") else None,
                 final_psnr_db=float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
                 final_loss=float(state.history["loss"][-1]) if state.history.get("loss") else None,
-                refined_psnr_db=float(state.metadata["refined_psnr"]) if "refined_psnr" in state.metadata else None,
-                refined_loss=float(state.metadata["refined_loss"]) if "refined_loss" in state.metadata else None,
             )
 
             row = {

@@ -10,7 +10,6 @@ class CDPConfig:
     solver: str = "raar"
     prior: str = "none"
     likelihood: str = "amplitude_l2"
-    refiner: str = "none"
 
     image_size: int = 96
     num_masks: int = 8
@@ -41,11 +40,6 @@ class CDPConfig:
     latent_steps: int = 50
     latent_lr: float = 1e-2
     latent_model_path: str = "none"
-    refiner_steps: int = 10
-    refiner_step_size: float = 1e-2
-    refiner_noise_std: float = 1e-3
-    consensus_weight_z: float = 1.0
-    consensus_weight_field: float = 1.0
 
     huber_delta: float = 0.05
     poisson_eps: float = 1e-8

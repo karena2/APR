@@ -4,11 +4,11 @@ Framework modular para `coded diffraction pattern phase retrieval`.
 
 El proyecto toma una imagen compleja en fase, simula mediciones de intensidad bajo multiples mascaras aleatorias y reconstruye la señal con una tuberia desacoplada:
 
-`initializer -> solver -> likelihood -> prior -> refiner`
+`initializer -> solver -> likelihood -> prior`
 
 ## Estructura
 
-- [blocks](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks): inicializadores, solvers, likelihoods, priors y refiners.
+- [blocks](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks): inicializadores, solvers, likelihoods y priors.
 - [config](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/config): `CDPConfig` y perfiles listos.
 - [core](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/core): operador CDP, estado y registro de componentes.
 - [utils](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/utils): datos, metricas, artefactos y compatibilidad opcional con `deepinv`.
@@ -37,17 +37,17 @@ Likelihoods:
 - `poisson`
 - `huber`
 
+Recomendacion practica:
+- `amplitude_l2` como baseline general y default del repo.
+- `poisson` cuando quieras un modelo mas fiel a conteo de fotones o bajo conteo.
+- `huber` como opcion robusta si aparecen outliers o mediciones degradadas.
+
 Priors:
 - `none`
 - `tv_legacy`
 - `drunet_legacy`
 - `diffusion`
 - `latent_generator`
-
-Refiners:
-- `none`
-- `consensus`
-- `langevin`
 
 ## Requisitos
 
@@ -129,8 +129,18 @@ python demos/demo_solver.py \
 
 Tambien existen:
 - `demos/demo_likelihood.py`
-- `demos/demo_refiner.py`
 - `demos/demo_prior.py`
+
+Para comparar likelihoods con el baseline principal:
+
+```bash
+python demos/demo_likelihood.py \
+  --likelihoods amplitude_l2 poisson huber \
+  --dataset-name STL10 \
+  --split test \
+  --sample-indices 0 1 2 \
+  --save-dir ./runs/demo_likelihood
+```
 
 ## Artefactos
 

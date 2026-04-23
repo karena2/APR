@@ -17,10 +17,6 @@ from blocks.priors import identity as _identity_prior  # noqa: F401
 from blocks.priors import latent_generator_adapter as _latent_generator  # noqa: F401
 from blocks.priors import tv_legacy as _tv_legacy  # noqa: F401
 from blocks.priors.base import PRIOR_REGISTRY
-from blocks.refiners import consensus as _consensus  # noqa: F401
-from blocks.refiners import langevin as _langevin  # noqa: F401
-from blocks.refiners import none as _none_refiner  # noqa: F401
-from blocks.refiners.base import REFINER_REGISTRY
 from blocks.solvers import ap as _ap  # noqa: F401
 from blocks.solvers import raar as _raar  # noqa: F401
 from blocks.solvers import taf as _taf  # noqa: F401
@@ -38,7 +34,6 @@ class CDPExperiment:
         self.solver = SOLVER_REGISTRY.build(cfg.solver)
         self.prior = PRIOR_REGISTRY.build(cfg.prior)
         self.likelihood = LIKELIHOOD_REGISTRY.build(cfg.likelihood)
-        self.refiner = REFINER_REGISTRY.build(cfg.refiner)
 
     def summary(self) -> dict[str, object]:
         return {
@@ -47,7 +42,6 @@ class CDPExperiment:
             "solver": self.solver.name,
             "prior": self.prior.name,
             "likelihood": self.likelihood.name,
-            "refiner": self.refiner.name,
         }
 
     def initialize(self, y, operator: CDPOperator):
@@ -67,11 +61,10 @@ class CDPExperiment:
             self._record_state(state, operator, x_true)
 
         state = self.solver.finalize(state, operator, self.likelihood, self.cfg)
-        x_hat = self.refiner.run(state, y, operator, self.prior, self.cfg)
+        x_hat = state.x
         state.metadata["x_hat"] = x_hat.detach().clone()
-        state.metadata["refined_loss"] = float(self.likelihood.loss(x_hat, y, operator, self.cfg).item())
         if x_true is not None:
-            state.metadata["refined_psnr"] = compute_global_phase_psnr(x_hat, x_true)
+            state.metadata["final_psnr"] = compute_global_phase_psnr(x_hat, x_true)
         return x_hat, state
 
     def _record_state(self, state, operator: CDPOperator, x_true=None) -> None:

@@ -7,6 +7,7 @@ from dataclasses import replace
 from itertools import product
 
 import torch
+
 from benchmark import SAMPLE_PRESETS, SUITE_PRESETS, _benchmark_run_name, _phase2_metrics, _run_single_benchmark
 from reconstruct import _build_config, build_parser as build_reconstruct_parser
 from utils.common import get_dtypes
@@ -40,16 +41,11 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
     "prior_strength": {
         "prior_strength": [0.0, 0.01, 0.02, 0.05],
     },
-    "refiner": {
-        "refiner_step_size": [1e-3, 1e-2],
-        "refiner_noise_std": [1e-4, 1e-3],
-    },
     "phase2_quick": {
         "raar_beta": [0.5, 0.75, 0.9],
         "step_size": [10.0, 100.0],
         "taf_gamma": [0.5, 0.7],
         "prior_strength": [0.01, 0.02, 0.05],
-        "refiner_step_size": [1e-3, 1e-2],
         "max_iters": [50, 100],
     },
 }
@@ -67,7 +63,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--compare-solvers", nargs="+", default=None)
     parser.add_argument("--compare-priors", nargs="+", default=None)
     parser.add_argument("--compare-likelihoods", nargs="+", default=None)
-    parser.add_argument("--compare-refiners", nargs="+", default=None)
     parser.add_argument("--save-run-artifacts", action="store_true")
     parser.add_argument("--grid-raar-beta", nargs="+", type=float, default=None)
     parser.add_argument("--grid-taf-gamma", nargs="+", type=float, default=None)
@@ -76,8 +71,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--grid-prior-strength", nargs="+", type=float, default=None)
     parser.add_argument("--grid-init-truncated-p", nargs="+", type=float, default=None)
     parser.add_argument("--grid-init-truncated-sigma", nargs="+", type=float, default=None)
-    parser.add_argument("--grid-refiner-step-size", nargs="+", type=float, default=None)
-    parser.add_argument("--grid-refiner-noise-std", nargs="+", type=float, default=None)
     return parser
 
 
@@ -90,8 +83,6 @@ def _collect_grid(args) -> dict[str, list[object]]:
         "prior_strength": args.grid_prior_strength,
         "init_truncated_p": args.grid_init_truncated_p,
         "init_truncated_sigma": args.grid_init_truncated_sigma,
-        "refiner_step_size": args.grid_refiner_step_size,
-        "refiner_noise_std": args.grid_refiner_noise_std,
     }
     grid = {key: value for key, value in grid.items() if value is not None}
     if args.tuning_preset is not None:
@@ -114,12 +105,11 @@ def _iter_cfgs(cfg, grid: dict[str, list[object]]):
         yield run_name, run_cfg
 
 
-def _resolve_compare_axes(args, cfg) -> tuple[list[str], list[str], list[str], list[str], list[str]]:
+def _resolve_compare_axes(args, cfg) -> tuple[list[str], list[str], list[str], list[str]]:
     compare_inits = args.compare_inits or [cfg.init]
     compare_solvers = args.compare_solvers or [cfg.solver]
     compare_priors = args.compare_priors or [cfg.prior]
     compare_likelihoods = args.compare_likelihoods or [cfg.likelihood]
-    compare_refiners = args.compare_refiners or [cfg.refiner]
 
     if args.suite_preset is not None:
         preset = SUITE_PRESETS[str(args.suite_preset)]
@@ -127,9 +117,8 @@ def _resolve_compare_axes(args, cfg) -> tuple[list[str], list[str], list[str], l
         compare_solvers = preset.get("compare_solvers", compare_solvers)
         compare_priors = preset.get("compare_priors", compare_priors)
         compare_likelihoods = preset.get("compare_likelihoods", compare_likelihoods)
-        compare_refiners = preset.get("compare_refiners", compare_refiners)
 
-    return compare_inits, compare_solvers, compare_priors, compare_likelihoods, compare_refiners
+    return compare_inits, compare_solvers, compare_priors, compare_likelihoods
 
 
 def _apply_suite_preset_overrides(args, cfg):
@@ -147,16 +136,10 @@ def _apply_suite_preset_overrides(args, cfg):
 
 
 def _score_summary(summary: dict[str, object]) -> tuple[float, float]:
-    phase2 = _phase2_metrics(
-        summary.get("mean_final_loss"),
-        summary.get("mean_refined_loss"),
-        summary.get("mean_final_psnr_db"),
-        summary.get("mean_refined_psnr_db"),
-    )
+    phase2 = _phase2_metrics(summary.get("mean_final_loss"), summary.get("mean_final_psnr_db"))
     psnr = float(phase2["phase2_score"])
-    refined_loss = summary.get("mean_refined_loss")
     final_loss = summary.get("mean_final_loss")
-    loss = float(refined_loss if refined_loss is not None else final_loss if final_loss is not None else float("inf"))
+    loss = float(final_loss if final_loss is not None else float("inf"))
     return psnr, loss
 
 
@@ -172,17 +155,12 @@ def _write_csv(rows: list[dict[str, object]], path) -> None:
         "max_iters",
         "prior",
         "likelihood",
-        "refiner",
         "mean_init_psnr_db",
         "mean_final_psnr_db",
         "mean_best_psnr_db",
         "mean_final_psnr_gain_db",
-        "mean_refined_psnr_gain_db",
         "mean_final_loss",
-        "mean_refined_psnr_db",
-        "mean_refined_loss",
         "phase2_score",
-        "refined_loss_ratio",
         "phase2_flag",
         "grid_updates",
     ]
@@ -198,7 +176,7 @@ def main() -> None:
     cfg = _build_config(args)
     cfg = _apply_suite_preset_overrides(args, cfg)
     grid = _collect_grid(args)
-    compare_inits, compare_solvers, compare_priors, compare_likelihoods, compare_refiners = _resolve_compare_axes(args, cfg)
+    compare_inits, compare_solvers, compare_priors, compare_likelihoods = _resolve_compare_axes(args, cfg)
 
     device = torch.device("cuda" if cfg.device == "cuda" and torch.cuda.is_available() else "cpu")
     dtype, cdtype = get_dtypes(cfg.precision)
@@ -206,8 +184,8 @@ def main() -> None:
 
     rows: list[dict[str, object]] = []
     details: list[dict[str, object]] = []
-    for init_name, solver_name, prior_name, likelihood_name, refiner_name in product(
-        compare_inits, compare_solvers, compare_priors, compare_likelihoods, compare_refiners
+    for init_name, solver_name, prior_name, likelihood_name in product(
+        compare_inits, compare_solvers, compare_priors, compare_likelihoods
     ):
         base_cfg = replace(
             cfg,
@@ -215,7 +193,6 @@ def main() -> None:
             solver=str(solver_name),
             prior=str(prior_name),
             likelihood=str(likelihood_name),
-            refiner=str(refiner_name),
         )
         base_run_name = _benchmark_run_name(base_cfg)
         for tune_name, run_cfg in _iter_cfgs(base_cfg, grid):
@@ -242,22 +219,13 @@ def main() -> None:
                 "max_iters": run_cfg.max_iters,
                 "prior": run_cfg.prior,
                 "likelihood": run_cfg.likelihood,
-                "refiner": run_cfg.refiner,
                 "mean_init_psnr_db": summary["mean_init_psnr_db"],
                 "mean_final_psnr_db": summary["mean_final_psnr_db"],
                 "mean_best_psnr_db": summary["mean_best_psnr_db"],
                 "mean_final_psnr_gain_db": summary["mean_final_psnr_gain_db"],
-                "mean_refined_psnr_gain_db": summary["mean_refined_psnr_gain_db"],
                 "mean_final_loss": summary["mean_final_loss"],
-                "mean_refined_psnr_db": summary["mean_refined_psnr_db"],
-                "mean_refined_loss": summary["mean_refined_loss"],
                 "grid_updates": tune_name,
-                **_phase2_metrics(
-                    summary["mean_final_loss"],
-                    summary["mean_refined_loss"],
-                    summary["mean_final_psnr_db"],
-                    summary["mean_refined_psnr_db"],
-                ),
+                **_phase2_metrics(summary["mean_final_loss"], summary["mean_final_psnr_db"]),
             }
             rows.append(row)
 
@@ -280,7 +248,6 @@ def main() -> None:
         "compare_solvers": compare_solvers,
         "compare_priors": compare_priors,
         "compare_likelihoods": compare_likelihoods,
-        "compare_refiners": compare_refiners,
         "ranked_runs": rows,
         "details": details,
     }

@@ -26,7 +26,6 @@ from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
 from blocks.priors import identity as _identity_prior  # noqa: F401
 from blocks.priors import latent_generator_adapter as _latent_generator  # noqa: F401
 from blocks.priors import tv_legacy as _tv_legacy  # noqa: F401
-from blocks.refiners import none as _none_refiner  # noqa: F401
 from blocks.solvers import ap as _ap  # noqa: F401
 from blocks.solvers import raar as _raar  # noqa: F401
 from blocks.solvers import taf as _taf  # noqa: F401
@@ -38,20 +37,28 @@ from utils.artifacts import save_history_plot, save_reconstruction_plot, write_h
 from utils.common import gen_random_gaussian_masks, get_dtypes
 from utils.data import iter_phase_samples
 from utils.io import ensure_parent_dir, write_json
+from utils.prior_defaults import (
+    DEFAULT_PRIOR_PARAMS_PATH,
+    explicit_prior_cli_fields,
+    load_prior_defaults,
+    prior_params_for_name,
+    resolve_prior_names,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Compare CDP priors using the same initializer, solver, likelihood and refiner.")
+    parser = argparse.ArgumentParser(description="Compare CDP priors using the same initializer, solver and likelihood.")
     parser.add_argument(
         "--priors",
         nargs="+",
-        default=["none", "tv_legacy"],
-        choices=["none", "tv_legacy", "drunet_legacy", "diffusion", "latent_generator"],
+        default=None,
+        choices=["best", "none", "tv_legacy", "drunet_legacy", "diffusion", "latent_generator"],
     )
+    parser.add_argument("--prior-params-path", type=str, default=DEFAULT_PRIOR_PARAMS_PATH.as_posix())
+    parser.add_argument("--use-prior-param-defaults", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--init", type=str, default="robust_spectral", choices=["spectral", "robust_spectral", "null_init", "orthogonality_promoting"])
     parser.add_argument("--solver", type=str, default="taf", choices=["ap", "raar", "wirtinger_flow", "taf"])
     parser.add_argument("--likelihood", type=str, default="amplitude_l2", choices=["amplitude_l2", "poisson", "huber"])
-    parser.add_argument("--refiner", type=str, default="none", choices=["none", "consensus", "langevin"])
     parser.add_argument("--image-size", type=int, default=96)
     parser.add_argument("--num-masks", type=int, default=8)
     parser.add_argument("--snr-db", type=float, default=30.0)
@@ -91,11 +98,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--raar-beta", type=float, default=0.5)
     parser.add_argument("--taf-gamma", type=float, default=0.7)
-    parser.add_argument("--refiner-steps", type=int, default=10)
-    parser.add_argument("--refiner-step-size", type=float, default=1e-2)
-    parser.add_argument("--refiner-noise-std", type=float, default=1e-3)
-    parser.add_argument("--consensus-weight-z", type=float, default=1.0)
-    parser.add_argument("--consensus-weight-field", type=float, default=1.0)
     return parser
 
 
@@ -105,29 +107,33 @@ def _resolve_device(device_name: str) -> torch.device:
     return torch.device("cpu")
 
 
-def _build_config(args: argparse.Namespace, prior_name: str, save_dir: str) -> CDPConfig:
+def _build_config(args: argparse.Namespace, prior_name: str, save_dir: str, prior_param_overrides: dict[str, object] | None = None) -> CDPConfig:
+    prior_param_overrides = {} if prior_param_overrides is None else dict(prior_param_overrides)
+
+    def _value(name: str):
+        return prior_param_overrides.get(name, getattr(args, name))
+
     return CDPConfig(
         init=args.init,
         solver=args.solver,
         prior=prior_name,
         likelihood=args.likelihood,
-        refiner=args.refiner,
         image_size=args.image_size,
         num_masks=args.num_masks,
         max_iters=args.max_iters,
         step_size=args.step_size,
-        prior_strength=args.prior_strength,
-        prior_every=args.prior_every,
-        prior_domain=args.prior_domain,
-        tv_iters=args.tv_iters,
-        deep_prior_pretrained=args.deep_prior_pretrained,
-        diffusion_backbone=args.diffusion_backbone,
-        latent_backbone=args.latent_backbone,
-        latent_dim=args.latent_dim,
-        latent_mid_dim=args.latent_mid_dim,
-        latent_steps=args.latent_steps,
-        latent_lr=args.latent_lr,
-        latent_model_path=args.latent_model_path,
+        prior_strength=_value("prior_strength"),
+        prior_every=_value("prior_every"),
+        prior_domain=_value("prior_domain"),
+        tv_iters=_value("tv_iters"),
+        deep_prior_pretrained=_value("deep_prior_pretrained"),
+        diffusion_backbone=_value("diffusion_backbone"),
+        latent_backbone=_value("latent_backbone"),
+        latent_dim=_value("latent_dim"),
+        latent_mid_dim=_value("latent_mid_dim"),
+        latent_steps=_value("latent_steps"),
+        latent_lr=_value("latent_lr"),
+        latent_model_path=_value("latent_model_path"),
         init_power_iters=args.init_power_iters,
         init_project=args.init_project,
         init_truncated_p=args.init_truncated_p,
@@ -149,11 +155,6 @@ def _build_config(args: argparse.Namespace, prior_name: str, save_dir: str) -> C
         batch_size=args.batch_size,
         data_dir=args.data_dir,
         save_dir=save_dir,
-        refiner_steps=args.refiner_steps,
-        refiner_step_size=args.refiner_step_size,
-        refiner_noise_std=args.refiner_noise_std,
-        consensus_weight_z=args.consensus_weight_z,
-        consensus_weight_field=args.consensus_weight_field,
     )
 
 
@@ -211,9 +212,7 @@ def _write_rows_csv(rows: list[dict[str, object]], path: Path) -> None:
         "prior",
         "init_psnr_db",
         "final_psnr_db",
-        "refined_psnr_db",
         "final_loss",
-        "refined_loss",
         "history_length",
     ]
     with path.open("w", newline="", encoding="utf-8") as handle:
@@ -230,9 +229,7 @@ def _write_summary_csv(rows: list[dict[str, object]], path: Path) -> None:
         "prior",
         "mean_init_psnr_db",
         "mean_final_psnr_db",
-        "mean_refined_psnr_db",
         "mean_final_loss",
-        "mean_refined_loss",
         "num_samples",
     ]
     with path.open("w", newline="", encoding="utf-8") as handle:
@@ -244,6 +241,9 @@ def _write_summary_csv(rows: list[dict[str, object]], path: Path) -> None:
 
 def main() -> None:
     args = build_parser().parse_args()
+    prior_defaults = load_prior_defaults(args.prior_params_path) if args.use_prior_param_defaults else {"best_prior": "none", "shared": {}, "priors": {}, "path": args.prior_params_path}
+    explicit_prior_fields = explicit_prior_cli_fields()
+    resolved_priors = resolve_prior_names(args.priors, prior_defaults)
     device = _resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     operator, masks = _make_operator(args, device, dtype, cdtype)
@@ -259,9 +259,14 @@ def main() -> None:
         sample_dir.mkdir(parents=True, exist_ok=True)
         sample_rows: list[dict[str, object]] = []
 
-        for prior_name in args.priors:
+        for prior_name in resolved_priors:
             run_dir = sample_dir / prior_name
-            cfg = _build_config(args, prior_name=prior_name, save_dir=str(run_dir))
+            prior_param_overrides = (
+                prior_params_for_name(prior_name, prior_defaults, explicit_prior_fields)
+                if args.use_prior_param_defaults
+                else {}
+            )
+            cfg = _build_config(args, prior_name=prior_name, save_dir=str(run_dir), prior_param_overrides=prior_param_overrides)
             experiment = CDPExperiment(cfg)
             x_hat, state = experiment.run(y, operator, x_true=x_true)
 
@@ -277,8 +282,6 @@ def main() -> None:
                 init_psnr_db=float(state.history["psnr"][0]) if state.history.get("psnr") else None,
                 final_psnr_db=float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
                 final_loss=float(state.history["loss"][-1]) if state.history.get("loss") else None,
-                refined_psnr_db=float(state.metadata["refined_psnr"]) if "refined_psnr" in state.metadata else None,
-                refined_loss=float(state.metadata["refined_loss"]) if "refined_loss" in state.metadata else None,
             )
 
             row = {
@@ -287,10 +290,9 @@ def main() -> None:
                 "prior": prior_name,
                 "init_psnr_db": float(state.history["psnr"][0]) if state.history.get("psnr") else None,
                 "final_psnr_db": float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
-                "refined_psnr_db": float(state.metadata["refined_psnr"]) if "refined_psnr" in state.metadata else None,
                 "final_loss": float(state.history["loss"][-1]) if state.history.get("loss") else None,
-                "refined_loss": float(state.metadata["refined_loss"]) if "refined_loss" in state.metadata else None,
                 "history_length": len(state.history.get("iter", [])),
+                "applied_prior_params": prior_param_overrides,
                 "artifacts": {
                     "history_csv": history_csv.as_posix(),
                     "history_plot": history_plot.as_posix() if history_plot is not None else None,
@@ -298,12 +300,12 @@ def main() -> None:
                 },
             }
             sample_rows.append(row)
-            per_run_rows.append({key: value for key, value in row.items() if key != "artifacts"})
+            per_run_rows.append({key: value for key, value in row.items() if key not in {"artifacts", "applied_prior_params"}})
 
         sample_rows.sort(
             key=lambda row: (
-                -float(row["refined_psnr_db"]) if row["refined_psnr_db"] is not None else -float(row["final_psnr_db"]) if row["final_psnr_db"] is not None else float("inf"),
-                float(row["refined_loss"]) if row["refined_loss"] is not None else float(row["final_loss"]) if row["final_loss"] is not None else float("inf"),
+                -float(row["final_psnr_db"]) if row["final_psnr_db"] is not None else float("inf"),
+                float(row["final_loss"]) if row["final_loss"] is not None else float("inf"),
             )
         )
         sample_reports.append(
@@ -325,13 +327,11 @@ def main() -> None:
                 "prior": prior_name,
                 "mean_init_psnr_db": float(mean(float(row["init_psnr_db"]) for row in rows if row["init_psnr_db"] is not None)),
                 "mean_final_psnr_db": float(mean(float(row["final_psnr_db"]) for row in rows if row["final_psnr_db"] is not None)),
-                "mean_refined_psnr_db": float(mean(float(row["refined_psnr_db"]) for row in rows if row["refined_psnr_db"] is not None)),
                 "mean_final_loss": float(mean(float(row["final_loss"]) for row in rows if row["final_loss"] is not None)),
-                "mean_refined_loss": float(mean(float(row["refined_loss"]) for row in rows if row["refined_loss"] is not None)),
                 "num_samples": len(rows),
             }
         )
-    summary_rows.sort(key=lambda row: (-float(row["mean_refined_psnr_db"]), float(row["mean_refined_loss"])))
+    summary_rows.sort(key=lambda row: (-float(row["mean_final_psnr_db"]), float(row["mean_final_loss"])))
 
     report = {
         "config": {
@@ -340,7 +340,6 @@ def main() -> None:
                     init=args.init,
                     solver=args.solver,
                     likelihood=args.likelihood,
-                    refiner=args.refiner,
                     image_size=args.image_size,
                     num_masks=args.num_masks,
                     max_iters=args.max_iters,
@@ -378,14 +377,19 @@ def main() -> None:
                     batch_size=args.batch_size,
                     data_dir=args.data_dir,
                     save_dir=args.save_dir,
-                    refiner_steps=args.refiner_steps,
-                    refiner_step_size=args.refiner_step_size,
-                    refiner_noise_std=args.refiner_noise_std,
-                    consensus_weight_z=args.consensus_weight_z,
-                    consensus_weight_field=args.consensus_weight_field,
                 )
             ),
-            "priors": list(args.priors),
+            "priors": resolved_priors,
+            "requested_priors": list(args.priors) if args.priors is not None else None,
+            "best_prior": str(prior_defaults.get("best_prior", "none")),
+            "default_demo_priors": list(prior_defaults.get("default_demo_priors", ["none", "tv_legacy"])),
+            "prior_params_path": str(prior_defaults.get("path", args.prior_params_path)),
+            "use_prior_param_defaults": bool(args.use_prior_param_defaults),
+            "explicit_prior_cli_fields": sorted(explicit_prior_fields),
+            "prior_param_defaults": {
+                prior_name: prior_params_for_name(prior_name, prior_defaults, explicit_prior_fields)
+                for prior_name in resolved_priors
+            },
             "sample_indices": [int(idx) for idx in args.sample_indices],
             "synthetic": bool(args.synthetic),
             "device_resolved": str(device),

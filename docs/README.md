@@ -4,7 +4,7 @@ Esta carpeta resume la formulacion matematica del framework tal como esta implem
 
 La idea central es resolver un problema de `coded diffraction pattern phase retrieval` sobre una senal compleja `x in C^n`, usando una tuberia modular:
 
-`init -> solver -> likelihood -> prior -> refiner`
+`init -> solver -> likelihood -> prior`
 
 ## Modelo directo
 
@@ -51,8 +51,7 @@ Una corrida completa hace esto:
 2. Inicializa un `SolverState`.
 3. Aplica `max_iters` pasos del solver.
 4. Si el solver soporta hook de prior, aplica el prior cada `prior_every`.
-5. Ejecuta un refiner final.
-6. Evalua la loss del likelihood y, si hay ground truth, el PSNR de fase global.
+5. Evalua la loss del likelihood y, si hay ground truth, el PSNR de fase global.
 
 ## Guias por bloque
 
@@ -60,7 +59,6 @@ Una corrida completa hace esto:
 - [solvers.md](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/docs/solvers.md)
 - [likelihoods.md](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/docs/likelihoods.md)
 - [priors.md](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/docs/priors.md)
-- [refiners.md](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/docs/refiners.md)
 
 ## Nota importante
 

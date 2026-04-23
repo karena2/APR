@@ -70,8 +70,6 @@ def save_reconstruction_plot(
     init_psnr_db: float | None = None,
     final_psnr_db: float | None = None,
     final_loss: float | None = None,
-    refined_psnr_db: float | None = None,
-    refined_loss: float | None = None,
 ) -> Path | None:
     try:
         import matplotlib.pyplot as plt
@@ -98,10 +96,6 @@ def save_reconstruction_plot(
         recon_lines.append(f"PSNR={float(final_psnr_db):.2f} dB")
     if final_loss is not None:
         recon_lines.append(f"Loss={float(final_loss):.3e}")
-    if refined_psnr_db is not None:
-        recon_lines.append(f"Refined PSNR={float(refined_psnr_db):.2f} dB")
-    if refined_loss is not None:
-        recon_lines.append(f"Refined Loss={float(refined_loss):.3e}")
     axes[2].set_title("\n".join(recon_lines))
     for ax in axes:
         ax.axis("off")

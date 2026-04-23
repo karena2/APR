@@ -69,7 +69,7 @@ que en la practica se organiza como una imagen compleja bidimensional.
 
 La tuberia completa del framework es:
 \[
-\texttt{init} \rightarrow \texttt{solver} \rightarrow \texttt{likelihood} \rightarrow \texttt{prior} \rightarrow \texttt{refiner}.
+\texttt{init} \rightarrow \texttt{solver} \rightarrow \texttt{likelihood} \rightarrow \texttt{prior}.
 \]
 
 \subsection{Operador CDP}
@@ -126,8 +126,27 @@ Una corrida completa hace lo siguiente:
 \item Inicializa el estado del solver.
 \item Aplica \texttt{max\_iters} pasos iterativos.
 \item Si el solver soporta hook de prior, aplica el prior cada \texttt{prior\_every}.
-\item Ejecuta un refiner final para producir \(\hat{\vx}\).
+\item Produce la reconstruccion final \(\hat{\vx}\) desde el estado final del solver.
 \item Evalua la loss del likelihood y, si hay referencia, el PSNR de fase global.
+\end{enumerate}
+
+\subsection{Configuracion Vigente del Repositorio}
+
+Ademas de la formulacion matematica, el estado actual del codigo fija varios valores por defecto que conviene dejar explicitados:
+\begin{itemize}[leftmargin=1.5em]
+\item El \texttt{likelihood} por defecto en \texttt{CDPConfig} es \texttt{amplitude\_l2}.
+\item Los perfiles predefinidos \texttt{fast}, \texttt{balanced} y \texttt{quality} tambien usan \texttt{amplitude\_l2}.
+\item El perfil \texttt{balanced} usa \texttt{prior=tv\_legacy}.
+\item El perfil \texttt{quality} usa \texttt{prior=drunet\_legacy}.
+\item El demo de priors carga por defecto la lista \texttt{[none, tv\_legacy]} desde \texttt{params/prior\_defaults.json}.
+\item En ese mismo archivo, el campo \texttt{best\_prior} actual esta fijado en \texttt{none}.
+\end{itemize}
+
+En consecuencia, el proyecto distingue tres niveles de uso:
+\begin{enumerate}[leftmargin=1.5em]
+\item \textbf{Baseline general:} \texttt{amplitude\_l2} en likelihood.
+\item \textbf{Prior variacional por defecto:} \texttt{tv\_legacy}.
+\item \textbf{Prior aprendido mas fuerte entre los perfiles activos:} \texttt{drunet\_legacy}.
 \end{enumerate}
 
 \section{Inicializaciones}
@@ -458,64 +477,13 @@ donde
 \alpha = \operatorname{clip}(\texttt{prior\_strength}, 0, 1).
 \]
 
-\section{Refiners}
-
-Los refiners operan una vez terminado el solver principal. No cambian la historia del solver; solo producen la salida final \(\hat{\vx}\).
-
-\subsection{None}
-
-La salida es simplemente
-\[
-\hat{\vx} = \vx_{\text{final}}.
-\]
-
-\subsection{Consensus}
-
-El refiner \texttt{consensus} construye varios candidatos y los promedia:
-\begin{itemize}[leftmargin=1.5em]
-\item siempre incluye \(\vx\),
-\item si existe, incluye \(\vz\),
-\item si existe variable de campo, incluye \(\cA^*(\vu)\) o \(\cA^*(\vu-\vlambda)\).
-\end{itemize}
-
-La salida toma la forma
-\[
-\hat{\vx} =
-\frac{
-\vx + w_z \vz + w_f \cA^*(\vu_{\text{cons}})
-}{
-1 + w_z + w_f
-},
-\]
-usando solo los terminos disponibles. Si el prior no es \texttt{none}, al final vuelve a aplicar \(\cP\).
-
-\subsection{Langevin}
-
-El refiner \texttt{langevin} hace descenso estocastico sobre la loss de amplitud:
-\[
-\mathbf{g}_k = \cA^*\left((|\cA(\vx_k)|-\sqrt{\vy})\odotm \vd_k\right),
-\]
-y luego actualiza
-\[
-\vx_{k+1} = \vx_k - \eta \mathbf{g}_k + \vxi_k,
-\]
-donde:
-\begin{itemize}[leftmargin=1.5em]
-\item \(\eta = \texttt{refiner\_step\_size}\),
-\item \(\vxi_k \sim \cN(\mathbf{0},\sigma^2 \mathbf{I})\) si \texttt{refiner\_noise\_std} es positivo.
-\end{itemize}
-
-Si el prior no es \texttt{none}, despues de cada paso aplica:
-\[
-\vx_{k+1} \leftarrow \cP(\vx_{k+1}).
-\]
-
 \section{Comentario Final}
 
 La documentacion anterior describe la matematica implementada en el repositorio actual, no la formulacion mas canonica o mas general de cada metodo en la literatura. Eso importa especialmente en dos puntos:
 \begin{itemize}[leftmargin=1.5em]
 \item la implementacion actual de \texttt{raar} colapsa a \texttt{ap},
 \item varios priors aprendidos se usan como operadores pragmativos dentro de la arquitectura modular, no como esquemas teoricos completos.
+\item el PDF refleja la configuracion vigente del repositorio al momento de compilarse, incluyendo defaults de \texttt{likelihood}, perfiles y presets de priors.
 \end{itemize}
 
 \end{document}

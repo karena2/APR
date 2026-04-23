@@ -65,7 +65,6 @@ def _build_config(args: argparse.Namespace, init_name: str, save_dir: str) -> CD
         solver="ap",
         prior="none",
         likelihood="amplitude_l2",
-        refiner="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
         max_iters=0,
