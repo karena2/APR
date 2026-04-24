@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import torch
+
+from blocks.init.truncated_spectral import _project_unit_modulus
 from blocks.solvers.base import SOLVER_REGISTRY, Solver
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
@@ -16,11 +19,17 @@ class WirtingerFlowSolver(Solver):
         return SolverState(x=x0, x0=x0, y=y)
 
     def step(self, state: SolverState, operator: CDPOperator, likelihood, cfg: CDPConfig) -> SolverState:
-        del likelihood
-        obs = operator.observe(state.x, state.y, cfg.eps)
-        num_meas = max(1, obs.residual_intensity[0].numel())
-        grad = operator.intensity_vjp(state.x, obs.residual_intensity) / float(num_meas)
-        state.x = state.x - float(cfg.step_size) * grad
+        eps = float(cfg.eps)
+        grad = likelihood.gradient(state.x, state.y, operator, cfg)
+        grad_norm = torch.linalg.norm(grad, dim=1, keepdim=True).clamp_min(eps)
+        x_norm = torch.linalg.norm(state.x, dim=1, keepdim=True).clamp_min(1.0)
+        normalized_grad = grad / grad_norm
+        step_scale = float(cfg.step_size) / x_norm
+        x_next = state.x - step_scale.to(state.x.dtype) * normalized_grad
+        if not torch.isfinite(x_next.real).all() or not torch.isfinite(x_next.imag).all():
+            x_next = state.x.detach().clone()
+        state.x = _project_unit_modulus(x_next, eps) if cfg.init_project else x_next
+        state.metadata["wf_grad_norm"] = float(grad_norm.mean().item())
         state.iteration += 1
         return state
 

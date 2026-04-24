@@ -33,6 +33,7 @@ from utils.artifacts import save_history_plot, save_reconstruction_plot, write_h
 from utils.common import gen_random_gaussian_masks, get_dtypes
 from utils.data import iter_phase_samples
 from utils.io import ensure_parent_dir, write_json
+from utils.metrics import align_to_ground_truth, phase_image
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -198,6 +199,58 @@ def _write_summary_csv(rows: list[dict[str, object]], path: Path) -> None:
             writer.writerow({"rank": rank, **{key: row.get(key) for key in fieldnames if key != "rank"}})
 
 
+def _save_solver_comparison_plot(
+    sample_index: int,
+    label_name: str,
+    x_true: torch.Tensor,
+    init_name: str,
+    init_psnr_db: float | None,
+    likelihood_name: str,
+    solver_rows: list[dict[str, object]],
+    image_size: int,
+    output_dir: Path,
+) -> str | None:
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError:  # pragma: no cover
+        return None
+
+    cols = len(solver_rows) + 2
+    fig, axes = plt.subplots(1, cols, figsize=(4.0 * cols, 5.6))
+    if not isinstance(axes, (list, tuple)):
+        axes = [axes] if not hasattr(axes, "flat") else list(axes.flat)
+
+    axes[0].imshow(phase_image(x_true, image_size), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
+    axes[0].set_title(f"GT\n{label_name}")
+    axes[0].axis("off")
+
+    x_init = align_to_ground_truth(solver_rows[0]["x_init"], x_true)
+    init_lines = [init_name]
+    if init_psnr_db is not None:
+        init_lines.append(f"PSNR={float(init_psnr_db):.2f} dB")
+    axes[1].imshow(phase_image(x_init, image_size), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
+    axes[1].set_title("\n".join(init_lines))
+    axes[1].axis("off")
+
+    for idx, row in enumerate(solver_rows, start=2):
+        x_hat_aligned = align_to_ground_truth(row["x_hat"], x_true)
+        axes[idx].imshow(phase_image(x_hat_aligned, image_size), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
+        title_lines = [str(row["solver"])]
+        if row["final_psnr_db"] is not None:
+            title_lines.append(f"PSNR={float(row['final_psnr_db']):.2f} dB")
+        if row["final_loss"] is not None:
+            title_lines.append(f"Loss={float(row['final_loss']):.3e}")
+        axes[idx].set_title("\n".join(title_lines))
+        axes[idx].axis("off")
+
+    fig.suptitle(f"{label_name} | init={init_name} | likelihood={likelihood_name}", fontsize=12)
+    fig.tight_layout()
+    output_path = output_dir / f"sample_{sample_index}_solver_comparison.png"
+    fig.savefig(output_path, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return output_path.as_posix()
+
+
 def main() -> None:
     args = build_parser().parse_args()
     device = _resolve_device(args.device)
@@ -244,6 +297,8 @@ def main() -> None:
                 "best_psnr_db": float(max(state.history["psnr"])) if state.history.get("psnr") else None,
                 "final_loss": float(state.history["loss"][-1]) if state.history.get("loss") else None,
                 "history_length": len(state.history.get("iter", [])),
+                "x_init": state.metadata["x_init"].detach().clone(),
+                "x_hat": x_hat.detach().clone(),
                 "artifacts": {
                     "history_csv": history_csv.as_posix(),
                     "history_plot": history_plot.as_posix() if history_plot is not None else None,
@@ -251,7 +306,9 @@ def main() -> None:
                 },
             }
             sample_rows.append(row)
-            per_run_rows.append({key: value for key, value in row.items() if key != "artifacts"})
+            per_run_rows.append(
+                {key: value for key, value in row.items() if key not in {"artifacts", "x_init", "x_hat"}}
+            )
 
         sample_rows.sort(
             key=lambda row: (
@@ -259,11 +316,26 @@ def main() -> None:
                 float(row["final_loss"]) if row["final_loss"] is not None else float("inf"),
             )
         )
+        comparison_plot = _save_solver_comparison_plot(
+            sample_index=int(sample_index),
+            label_name=label_name,
+            x_true=x_true,
+            init_name=args.init,
+            init_psnr_db=sample_rows[0]["init_psnr_db"] if sample_rows else None,
+            likelihood_name=args.likelihood,
+            solver_rows=sample_rows,
+            image_size=args.image_size,
+            output_dir=sample_dir,
+        )
         sample_reports.append(
             {
                 "sample_index": int(sample_index),
                 "label_name": label_name,
-                "results": sample_rows,
+                "comparison_plot": comparison_plot,
+                "results": [
+                    {key: value for key, value in row.items() if key not in {"x_init", "x_hat"}}
+                    for row in sample_rows
+                ],
             }
         )
 

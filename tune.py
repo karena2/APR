@@ -50,6 +50,41 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
     },
 }
 
+SOLVER_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
+    "ap": {
+        "max_iters",
+        "prior_strength",
+        "init_truncated_spectral_alpha",
+        "init_robust_truncated_p",
+        "init_truncated_sigma",
+    },
+    "raar": {
+        "max_iters",
+        "raar_beta",
+        "prior_strength",
+        "init_truncated_spectral_alpha",
+        "init_robust_truncated_p",
+        "init_truncated_sigma",
+    },
+    "wirtinger_flow": {
+        "max_iters",
+        "step_size",
+        "prior_strength",
+        "init_truncated_spectral_alpha",
+        "init_robust_truncated_p",
+        "init_truncated_sigma",
+    },
+    "taf": {
+        "max_iters",
+        "step_size",
+        "taf_gamma",
+        "prior_strength",
+        "init_truncated_spectral_alpha",
+        "init_robust_truncated_p",
+        "init_truncated_sigma",
+    },
+}
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = build_reconstruct_parser()
@@ -113,6 +148,11 @@ def _iter_cfgs(cfg, grid: dict[str, list[object]]):
         run_cfg = replace(cfg, **updates)
         run_name = "__".join(f"{key}={value}" for key, value in updates.items())
         yield run_name, run_cfg
+
+
+def _grid_for_solver(solver_name: str, grid: dict[str, list[object]]) -> dict[str, list[object]]:
+    relevant = SOLVER_RELEVANT_GRID_KEYS.get(str(solver_name), set(grid.keys()))
+    return {key: value for key, value in grid.items() if key in relevant}
 
 
 def _resolve_compare_axes(args, cfg) -> tuple[list[str], list[str], list[str], list[str]]:
@@ -194,6 +234,8 @@ def main() -> None:
 
     rows: list[dict[str, object]] = []
     details: list[dict[str, object]] = []
+    rows_by_solver: dict[str, list[dict[str, object]]] = {str(solver_name): [] for solver_name in compare_solvers}
+    details_by_solver: dict[str, list[dict[str, object]]] = {str(solver_name): [] for solver_name in compare_solvers}
     for init_name, solver_name, prior_name, likelihood_name in product(
         compare_inits, compare_solvers, compare_priors, compare_likelihoods
     ):
@@ -204,8 +246,9 @@ def main() -> None:
             prior=str(prior_name),
             likelihood=str(likelihood_name),
         )
+        solver_grid = _grid_for_solver(str(solver_name), grid)
         base_run_name = _benchmark_run_name(base_cfg)
-        for tune_name, run_cfg in _iter_cfgs(base_cfg, grid):
+        for tune_name, run_cfg in _iter_cfgs(base_cfg, solver_grid):
             run_name = base_run_name if tune_name == "base" else f"{base_run_name}__{tune_name}"
             summary = _run_single_benchmark(
                 run_cfg,
@@ -218,7 +261,9 @@ def main() -> None:
             summary["run_name"] = run_name
             summary["base_run_name"] = base_run_name
             summary["grid_updates"] = tune_name
+            summary["solver_grid"] = solver_grid
             details.append(summary)
+            details_by_solver[str(solver_name)].append(summary)
             row = {
                 "run_name": run_name,
                 "base_run_name": base_run_name,
@@ -238,8 +283,14 @@ def main() -> None:
                 **_phase2_metrics(summary["mean_final_loss"], summary["mean_final_psnr_db"]),
             }
             rows.append(row)
+            rows_by_solver[str(solver_name)].append(row)
 
     rows.sort(key=lambda row: (_score_summary(row)[0], -_score_summary(row)[1]), reverse=True)
+    ranked_rows_by_solver: dict[str, list[dict[str, object]]] = {}
+    for solver_name, solver_rows in rows_by_solver.items():
+        solver_rows.sort(key=lambda row: (_score_summary(row)[0], -_score_summary(row)[1]), reverse=True)
+        ranked_rows_by_solver[solver_name] = solver_rows
+
     report = {
         "base_config": cfg.__dict__,
         "profile": args.profile,
@@ -258,14 +309,20 @@ def main() -> None:
         "compare_solvers": compare_solvers,
         "compare_priors": compare_priors,
         "compare_likelihoods": compare_likelihoods,
+        "solver_grids": {solver_name: _grid_for_solver(solver_name, grid) for solver_name in compare_solvers},
         "ranked_runs": rows,
+        "ranked_runs_by_solver": ranked_rows_by_solver,
         "details": details,
+        "details_by_solver": details_by_solver,
     }
 
     json_path = cfg.save_path / f"{args.summary_name}.json"
     csv_path = cfg.save_path / f"{args.summary_name}.csv"
     write_json(report, json_path)
     _write_csv(rows, csv_path)
+    for solver_name, solver_rows in ranked_rows_by_solver.items():
+        solver_csv_path = cfg.save_path / f"{args.summary_name}__{solver_name}.csv"
+        _write_csv(solver_rows, solver_csv_path)
     print(json.dumps(report, indent=2))
 
 
