@@ -81,7 +81,14 @@ def _clip_and_keep_top_scores(score: torch.Tensor, cfg: CDPConfig) -> torch.Tens
 def _bregman_spectral_weights(y: torch.Tensor, cfg: CDPConfig) -> torch.Tensor:
     score = _bregman_score(y, cfg)
     score = _clip_and_keep_top_scores(score, cfg)
-    return _normalize_spectral_weights(score, float(cfg.eps), fallback=y.clamp_min(0.0))
+    eps = float(cfg.eps)
+    y_pos = y.clamp_min(0.0)
+    bsz = y.shape[0]
+    y_flat = y_pos.reshape(bsz, -1)
+    mean_y = y_flat.mean(dim=1, keepdim=True).clamp_min(eps)
+    normalized_intensity = (y_flat / mean_y).reshape_as(y)
+    weights = normalized_intensity + score
+    return _normalize_spectral_weights(weights, eps, fallback=y_pos)
 
 
 @INITIALIZER_REGISTRY.register("bregman_spectral")

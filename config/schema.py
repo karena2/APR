@@ -19,9 +19,13 @@ class CDPConfig:
     max_iters: int = 300
     step_size: float = 100.0
     raar_beta: float = 0.75
-    taf_gamma: float = 0.7
+    hio_beta: float = 0.9
+    amplitude_flow_gamma: float = 0.7
+    admm_rho: float = 1.0
+    phasemax_step: float = 0.1
     init_power_iters: int = 100
     init_project: bool = True
+    init_refine_iters: int = 0
     init_truncated_spectral_alpha: float = 3.0
     init_robust_truncated_p: float = 3.0
     init_truncated_kernel_size: int = 3

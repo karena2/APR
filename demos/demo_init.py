@@ -14,12 +14,10 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
-from blocks.init import learned_spectral as _learned_spectral  # noqa: F401
 from blocks.init import DEFAULT_INITIALIZER_PORTFOLIO, INITIALIZER_CHOICES
 from blocks.init.base import INITIALIZER_REGISTRY
 from config.schema import CDPConfig

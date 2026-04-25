@@ -36,7 +36,7 @@ SUITE_PRESETS: dict[str, dict[str, object]] = {
         "compare_likelihoods": ["amplitude_l2", "poisson", "huber"],
     },
     "inits": {
-        "compare_inits": [*DEFAULT_INITIALIZER_PORTFOLIO, "robust_spectral"],
+        "compare_inits": [*DEFAULT_INITIALIZER_PORTFOLIO],
         "compare_solvers": ["ap"],
         "compare_priors": ["none"],
         "compare_likelihoods": ["amplitude_l2"],
@@ -45,12 +45,13 @@ SUITE_PRESETS: dict[str, dict[str, object]] = {
     },
     "solvers": {
         "init": "truncated_spectral",
-        "compare_solvers": ["ap", "raar", "wirtinger_flow", "taf"],
+        "compare_solvers": ["ap", "raar", "hio", "wirtinger_flow", "amplitude_flow", "admm", "phasemax"],
         "compare_priors": ["none"],
         "compare_likelihoods": ["amplitude_l2"],
         "prior_strength": 0.0,
         "raar_beta": 0.75,
         "step_size": 100.0,
+        "admm_rho": 1.0,
     },
     "phase2_official": {
         "init": "truncated_spectral",

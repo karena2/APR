@@ -6,9 +6,9 @@ from core.operator_cdp import CDPOperator
 from core.state import SolverState
 
 
-@SOLVER_REGISTRY.register("taf")
-class TruncatedAmplitudeFlowSolver(Solver):
-    name = "taf"
+@SOLVER_REGISTRY.register("amplitude_flow")
+class AmplitudeFlowSolver(Solver):
+    name = "amplitude_flow"
     supports_prior_hook = True
 
     def initialize(self, x0, y, operator: CDPOperator, likelihood, prior, cfg: CDPConfig) -> SolverState:
@@ -18,14 +18,13 @@ class TruncatedAmplitudeFlowSolver(Solver):
     def step(self, state: SolverState, operator: CDPOperator, likelihood, cfg: CDPConfig) -> SolverState:
         del likelihood
         obs = operator.observe(state.x, state.y, cfg.eps)
-        gamma = max(float(cfg.taf_gamma), float(cfg.eps))
+        gamma = max(float(cfg.amplitude_flow_gamma), float(cfg.eps))
         support = (obs.amplitude >= (obs.sqrt_y / (1.0 + gamma))).to(operator.cdtype)
-        truncated_residual = support * obs.residual_amplitude.to(operator.cdtype) * obs.direction
-        num_meas = max(1, obs.residual_amplitude[0].numel())
-        grad = operator.field_adjoint(truncated_residual) / float(num_meas)
+        residual = support * obs.residual_amplitude.to(operator.cdtype) * obs.direction
+        grad = operator.field_adjoint(residual) / float(max(1, residual[0].numel()))
         state.x = state.x - float(cfg.step_size) * grad
         state.iteration += 1
-        state.metadata["taf_kept_fraction"] = float(support.real.mean().item())
+        state.metadata["amplitude_flow_kept_fraction"] = float(support.real.mean().item())
         return state
 
     def apply_prior(self, state: SolverState, prior, cfg: CDPConfig) -> SolverState:

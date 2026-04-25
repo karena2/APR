@@ -26,13 +26,19 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
         "max_iters": [50, 100],
         "step_size": [10.0, 100.0, 1000.0],
         "raar_beta": [0.5, 0.75, 0.9],
-        "taf_gamma": [0.5, 0.7],
+        "hio_beta": [0.75, 0.9],
+        "amplitude_flow_gamma": [0.5, 0.7],
+        "admm_rho": [0.5, 1.0],
+        "phasemax_step": [0.05, 0.1],
     },
     "solver_full": {
         "max_iters": [50, 100, 150, 300],
         "step_size": [10.0, 50.0, 100.0, 500.0, 1000.0],
         "raar_beta": [0.5, 0.75, 0.9],
-        "taf_gamma": [0.4, 0.7, 1.0],
+        "hio_beta": [0.6, 0.75, 0.9],
+        "amplitude_flow_gamma": [0.4, 0.7, 1.0],
+        "admm_rho": [0.25, 0.5, 1.0, 2.0],
+        "phasemax_step": [0.025, 0.05, 0.1, 0.2],
     },
     "init_spectral": {
         "init_power_iters": [50, 100],
@@ -91,7 +97,8 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
     "phase2_quick": {
         "raar_beta": [0.5, 0.75, 0.9],
         "step_size": [10.0, 100.0],
-        "taf_gamma": [0.5, 0.7],
+        "amplitude_flow_gamma": [0.5, 0.7],
+        "admm_rho": [0.5, 1.0],
         "prior_strength": [0.01, 0.02, 0.05],
         "max_iters": [50, 100],
     },
@@ -113,11 +120,6 @@ INIT_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
         *SPECTRAL_SMOOTHING_GRID_KEYS,
         "init_truncated_spectral_alpha",
     },
-    "robust_spectral": {
-        *COMMON_INIT_GRID_KEYS,
-        *SPECTRAL_SMOOTHING_GRID_KEYS,
-        "init_robust_truncated_p",
-    },
     "bregman_spectral": {
         *COMMON_INIT_GRID_KEYS,
         *SPECTRAL_SMOOTHING_GRID_KEYS,
@@ -133,10 +135,6 @@ INIT_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
     "orthogonality_promoting": {
         *COMMON_INIT_GRID_KEYS,
         "init_orthogonal_frac",
-    },
-    "learned_spectral": {
-        "init_project",
-        "init_learned_input",
     },
 }
 
@@ -170,16 +168,46 @@ SOLVER_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
         "prior_strength",
         *INIT_GRID_KEYS,
     },
+    "hio": {
+        "max_iters",
+        "hio_beta",
+        "prior_strength",
+        *INIT_GRID_KEYS,
+    },
     "wirtinger_flow": {
         "max_iters",
         "step_size",
         "prior_strength",
         *INIT_GRID_KEYS,
     },
-    "taf": {
+    "amplitude_flow": {
         "max_iters",
         "step_size",
-        "taf_gamma",
+        "amplitude_flow_gamma",
+        "prior_strength",
+        *INIT_GRID_KEYS,
+    },
+    "admm": {
+        "max_iters",
+        "admm_rho",
+        "prior_strength",
+        *INIT_GRID_KEYS,
+    },
+    "pnp_admm": {
+        "max_iters",
+        "admm_rho",
+        "prior_strength",
+        *INIT_GRID_KEYS,
+    },
+    "phasemax": {
+        "max_iters",
+        "phasemax_step",
+        "prior_strength",
+        *INIT_GRID_KEYS,
+    },
+    "convex": {
+        "max_iters",
+        "phasemax_step",
         "prior_strength",
         *INIT_GRID_KEYS,
     },
@@ -209,7 +237,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--compare-likelihoods", nargs="+", default=None)
     parser.add_argument("--save-run-artifacts", action="store_true")
     parser.add_argument("--grid-raar-beta", nargs="+", type=float, default=None)
-    parser.add_argument("--grid-taf-gamma", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-hio-beta", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-amplitude-flow-gamma", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-admm-rho", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-phasemax-step", nargs="+", type=float, default=None)
     parser.add_argument("--grid-max-iters", nargs="+", type=int, default=None)
     parser.add_argument("--grid-step-size", nargs="+", type=float, default=None)
     parser.add_argument("--grid-prior-strength", nargs="+", type=float, default=None)
@@ -255,7 +286,10 @@ def _collect_grid(args) -> dict[str, list[object]]:
         init_robust_truncated_p = deprecated_grid_init_truncated_p
     grid = {
         "raar_beta": args.grid_raar_beta,
-        "taf_gamma": args.grid_taf_gamma,
+        "hio_beta": args.grid_hio_beta,
+        "amplitude_flow_gamma": args.grid_amplitude_flow_gamma,
+        "admm_rho": args.grid_admm_rho,
+        "phasemax_step": args.grid_phasemax_step,
         "max_iters": args.grid_max_iters,
         "step_size": args.grid_step_size,
         "prior_strength": args.grid_prior_strength,
@@ -358,7 +392,10 @@ def _write_csv(rows: list[dict[str, object]], path) -> None:
         "init",
         "solver",
         "raar_beta",
-        "taf_gamma",
+        "hio_beta",
+        "amplitude_flow_gamma",
+        "admm_rho",
+        "phasemax_step",
         "max_iters",
         "step_size",
         "prior",
@@ -436,7 +473,10 @@ def main() -> None:
                 "init": run_cfg.init,
                 "solver": run_cfg.solver,
                 "raar_beta": run_cfg.raar_beta,
-                "taf_gamma": run_cfg.taf_gamma,
+                "hio_beta": run_cfg.hio_beta,
+                "amplitude_flow_gamma": run_cfg.amplitude_flow_gamma,
+                "admm_rho": run_cfg.admm_rho,
+                "phasemax_step": run_cfg.phasemax_step,
                 "max_iters": run_cfg.max_iters,
                 "step_size": run_cfg.step_size,
                 "prior": run_cfg.prior,

@@ -1,90 +1,57 @@
 # Solvers
 
-Los solvers actuales del framework estan alineados con familias realmente usadas en phase retrieval y, en particular, en problemas tipo CDP.
+El portafolio de solvers queda alineado con la recomendacion del PDF para un agente selector en CDP:
+
+- `ap`, `raar`, `hio`: familia de proyecciones alternadas / RAAR-HIO.
+- `wirtinger_flow`, `amplitude_flow`: gradiente no convexo diferenciable sobre likelihoods o residuales de amplitud.
+- `admm`, `pnp_admm`: ADMM modular para likelihoods con proximal de campo y priors plug-and-play.
+- `phasemax`, `convex`: relajacion convexa/no-lifting de referencia basada en anchor.
 
 ## AP
 
 Archivo: [blocks/solvers/ap.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/ap.py:1)
 
-`AP` implementa alternating projections entre:
-- el conjunto de consistencia de medicion
-- el conjunto de objeto de modulo unidad
-
-En cada iteracion:
-1. calcula `u_k = A(x_k)`
-2. proyecta al conjunto de amplitud:
-   `P_M(u_k) = sqrt(y) * u_k / (|u_k| + eps)`
-3. vuelve al dominio objeto:
-   `x'_k = A^*(P_M(u_k))`
-4. proyecta a modulo unidad:
-   `x_{k+1} = x'_k / (|x'_k| + eps)`
+`AP` alterna entre consistencia de medicion y modulo unidad del objeto.
 
 ## RAAR
 
 Archivo: [blocks/solvers/raar.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/raar.py:1)
 
-`RAAR` ya no colapsa a `AP`. Ahora usa:
-- proyeccion de medicion `P_M`
-- proyeccion de objeto `P_X`
+`RAAR` usa proyeccion de medicion, proyeccion de objeto y relajacion `raar_beta`.
 
-con `P_X(x) = x / (|x| + eps)`.
+## HIO
 
-El update sigue la forma tipo RAAR:
-- `p_k = P_M(x_k)`
-- `r_M(x_k) = 2 p_k - x_k`
-- `r_X(r_M(x_k)) = 2 P_X(r_M(x_k)) - r_M(x_k)`
-- `x_{k+1} = beta * 0.5 * (r_X(r_M(x_k)) + x_k) + (1 - beta) * p_k`
+Archivo: [blocks/solvers/hio.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/hio.py:1)
 
-Aqui `beta = raar_beta`.
+`HIO` implementa feedback tipo Fienup sobre la proyeccion de medicion y la restriccion de modulo unidad. Su parametro principal es `hio_beta`.
 
 ## Wirtinger Flow
 
 Archivo: [blocks/solvers/wirtinger_flow.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/wirtinger_flow.py:1)
 
-`Wirtinger Flow` hace descenso por gradiente sobre una loss de intensidad.
+`wirtinger_flow` desciende con el gradiente expuesto por el likelihood activo. Es el solver general cuando se quiere diferenciabilidad y registro fino de metricas.
 
-El codigo usa el residuo:
-- `r_I = |A(x)|^2 - y`
+## Amplitude Flow
 
-y el gradiente se arma con el VJP de intensidad:
-- `grad = J_I(x)^T r_I`
+Archivo: [blocks/solvers/amplitude_flow.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/amplitude_flow.py:1)
 
-Luego actualiza:
-- `x_{k+1} = x_k - eta * grad`
+`amplitude_flow` implementa el bloque de la familia amplitud/WF con residuales de amplitud truncados y registra `amplitude_flow_kept_fraction`.
 
-con `eta = step_size`.
+## ADMM / PnP-ADMM
 
-## TAF
+Archivo: [blocks/solvers/admm.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/admm.py:1)
 
-Archivo: [blocks/solvers/taf.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/taf.py:1)
+`admm` alterna:
 
-`TAF` implementa una variante truncada de amplitude flow.
+1. proximal de likelihood en el campo medido mediante `likelihood.prox_field`
+2. retroproyeccion FFT con `operator.field_adjoint`
+3. actualizacion dual
+4. hook opcional de prior, lo que habilita `pnp_admm`
 
-Parte del residuo de amplitud:
-- `r_A = |A(x)| - sqrt(y)`
+El parametro principal es `admm_rho`.
 
-y conserva solo entradas donde la amplitud predicha no es demasiado pequena:
-- `|A(x)| >= sqrt(y) / (1 + gamma)`
+## PhaseMax / Convex
 
-con `gamma = taf_gamma`.
+Archivo: [blocks/solvers/phasemax.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/phasemax.py:1)
 
-Sobre ese soporte truncado, el gradiente se calcula como:
-- `grad = A^*( mask * r_A * direction )`
-
-y el update es:
-- `x_{k+1} = x_k - eta * grad`
-
-con `eta = step_size`.
-
-El solver tambien registra `taf_kept_fraction`, que indica que fraccion de mediciones sobrevivio al truncamiento.
-
-## Nota
-
-`WF` y `TAF` son los solvers mas naturales para tunear con:
-- `step_size`
-- `max_iters`
-- `taf_gamma` en el caso de `TAF`
-
-`RAAR` se tunea con:
-- `raar_beta`
-- `max_iters`
+`phasemax` y su alias `convex` dan un modo de referencia no-lifting: avanzan en direccion del anchor inicial y proyectan al conjunto convexo `|Ax| <= sqrt(y)`. Su parametro principal es `phasemax_step`.

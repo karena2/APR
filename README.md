@@ -23,23 +23,24 @@ El proyecto toma una imagen compleja en fase, simula mediciones de intensidad ba
 Inicializadores:
 - `truncated_spectral`
 - `bregman_spectral`
-- `learned_spectral`
 - `null_init`
 - `orthogonality_promoting`
-- `robust_spectral`
 
 Recomendacion practica para initializers:
 - `truncated_spectral` como default general cuando no hay metadatos fiables.
 - `bregman_spectral` cuando el agente ya infirio un regimen estadistico, especialmente Poisson-like.
-- `learned_spectral` solo cuando exista un modelo TorchScript entrenado/calibrado para el sensor y dominio.
 - `null_init` u `orthogonality_promoting` cuando hay varias mascaras diversas y se quiere explotar mediciones debiles.
-- `robust_spectral` queda como variante legacy/experimental basada en soporte de mediciones fuertes.
 
 Solvers:
 - `ap`
 - `raar`
+- `hio`
 - `wirtinger_flow`
-- `taf`
+- `amplitude_flow`
+- `admm`
+- `pnp_admm`
+- `phasemax`
+- `convex`
 
 Likelihoods:
 - `amplitude_l2`
@@ -75,8 +76,8 @@ Defaults importantes del estado actual del repo:
 - Perfil `balanced`: `prior="tv_legacy"` y `likelihood="amplitude_l2"`.
 - Perfil `quality`: `prior="drunet_legacy"` y `likelihood="amplitude_l2"`.
 - Presets de priors para demos en [params/prior_defaults.json](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/params/prior_defaults.json).
-- Parametros de init separados:
-  `init_truncated_spectral_alpha` controla `truncated_spectral` y `init_robust_truncated_p` controla `robust_spectral`.
+- Parametros de solvers alineados con el PDF:
+  `raar_beta`, `hio_beta`, `amplitude_flow_gamma`, `admm_rho` y `phasemax_step`.
 - Parametros de Bregman:
   `init_bregman_divergence`, `init_bregman_tail`, `init_bregman_keep_frac` y `init_bregman_clip_quantile`.
 - Parametros de learned init:

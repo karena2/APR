@@ -14,12 +14,10 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
-from blocks.init import learned_spectral as _learned_spectral  # noqa: F401
 from blocks.init import INITIALIZER_CHOICES
 from blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
 from blocks.likelihoods import huber as _huber  # noqa: F401
@@ -29,10 +27,7 @@ from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
 from blocks.priors import identity as _identity_prior  # noqa: F401
 from blocks.priors import latent_generator_adapter as _latent_generator  # noqa: F401
 from blocks.priors import tv_legacy as _tv_legacy  # noqa: F401
-from blocks.solvers import ap as _ap  # noqa: F401
-from blocks.solvers import raar as _raar  # noqa: F401
-from blocks.solvers import taf as _taf  # noqa: F401
-from blocks.solvers import wirtinger_flow as _wirtinger_flow  # noqa: F401
+from blocks.solvers import SOLVER_CHOICES
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
 from experiment import CDPExperiment
@@ -60,7 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--prior-params-path", type=str, default=DEFAULT_PRIOR_PARAMS_PATH.as_posix())
     parser.add_argument("--use-prior-param-defaults", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--init", type=str, default=CDPConfig().init, choices=INITIALIZER_CHOICES)
-    parser.add_argument("--solver", type=str, default="taf", choices=["ap", "raar", "wirtinger_flow", "taf"])
+    parser.add_argument("--solver", type=str, default="admm", choices=SOLVER_CHOICES)
     parser.add_argument("--likelihood", type=str, default="amplitude_l2", choices=["amplitude_l2", "poisson", "huber"])
     parser.add_argument("--image-size", type=int, default=96)
     parser.add_argument("--num-masks", type=int, default=8)
@@ -108,7 +103,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--poisson-eps", type=float, default=1e-8)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--raar-beta", type=float, default=0.5)
-    parser.add_argument("--taf-gamma", type=float, default=0.7)
+    parser.add_argument("--hio-beta", type=float, default=0.9)
+    parser.add_argument("--amplitude-flow-gamma", type=float, default=0.7)
+    parser.add_argument("--admm-rho", type=float, default=1.0)
+    parser.add_argument("--phasemax-step", type=float, default=0.1)
     return parser
 
 
@@ -173,7 +171,10 @@ def _build_config(args: argparse.Namespace, prior_name: str, save_dir: str, prio
         poisson_eps=args.poisson_eps,
         eps=args.eps,
         raar_beta=args.raar_beta,
-        taf_gamma=args.taf_gamma,
+        hio_beta=args.hio_beta,
+        amplitude_flow_gamma=args.amplitude_flow_gamma,
+        admm_rho=args.admm_rho,
+        phasemax_step=args.phasemax_step,
         snr_db=args.snr_db,
         seed=args.seed,
         precision=args.precision,
@@ -373,7 +374,10 @@ def main() -> None:
                     max_iters=args.max_iters,
                     step_size=args.step_size,
                     raar_beta=args.raar_beta,
-                    taf_gamma=args.taf_gamma,
+                    hio_beta=args.hio_beta,
+                    amplitude_flow_gamma=args.amplitude_flow_gamma,
+                    admm_rho=args.admm_rho,
+                    phasemax_step=args.phasemax_step,
                     prior_strength=args.prior_strength,
                     prior_every=args.prior_every,
                     prior_domain=args.prior_domain,

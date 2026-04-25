@@ -5,12 +5,10 @@ import json
 
 import torch
 
-from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
-from blocks.init import learned_spectral as _learned_spectral  # noqa: F401
 from blocks.init import INITIALIZER_CHOICES
 from blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
 from blocks.likelihoods import huber as _huber  # noqa: F401
@@ -20,10 +18,7 @@ from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
 from blocks.priors import identity as _identity_prior  # noqa: F401
 from blocks.priors import latent_generator_adapter as _latent_generator  # noqa: F401
 from blocks.priors import tv_legacy as _tv_legacy  # noqa: F401
-from blocks.solvers import ap as _ap  # noqa: F401
-from blocks.solvers import raar as _raar  # noqa: F401
-from blocks.solvers import taf as _taf  # noqa: F401
-from blocks.solvers import wirtinger_flow as _wirtinger_flow  # noqa: F401
+from blocks.solvers import SOLVER_CHOICES
 from config.schema import CDPConfig
 from config.profiles import RUN_PROFILES
 from core.operator_cdp import CDPOperator
@@ -39,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Minimal clean CLI for the rebuilt CDP framework.")
     parser.add_argument("--profile", default=None, choices=sorted(RUN_PROFILES))
     parser.add_argument("--init", default=defaults.init, choices=INITIALIZER_CHOICES)
-    parser.add_argument("--solver", default=defaults.solver, choices=["ap", "raar", "wirtinger_flow", "taf"])
+    parser.add_argument("--solver", default=defaults.solver, choices=SOLVER_CHOICES)
     parser.add_argument("--prior", default=defaults.prior, choices=["none", "diffusion", "latent_generator", "tv_legacy", "drunet_legacy"])
     parser.add_argument("--likelihood", default=defaults.likelihood, choices=["amplitude_l2", "poisson", "huber"])
     parser.add_argument("--image-size", type=int, default=defaults.image_size)
@@ -48,7 +43,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-iters", type=int, default=defaults.max_iters)
     parser.add_argument("--step-size", type=float, default=defaults.step_size)
     parser.add_argument("--raar-beta", type=float, default=defaults.raar_beta)
-    parser.add_argument("--taf-gamma", type=float, default=defaults.taf_gamma)
+    parser.add_argument("--hio-beta", type=float, default=defaults.hio_beta)
+    parser.add_argument("--amplitude-flow-gamma", type=float, default=defaults.amplitude_flow_gamma)
+    parser.add_argument("--admm-rho", type=float, default=defaults.admm_rho)
+    parser.add_argument("--phasemax-step", type=float, default=defaults.phasemax_step)
     parser.add_argument("--prior-strength", type=float, default=defaults.prior_strength)
     parser.add_argument("--prior-every", type=int, default=defaults.prior_every)
     parser.add_argument("--prior-domain", type=str, default=defaults.prior_domain, choices=["phase", "cossin"])
@@ -115,7 +113,10 @@ def _build_config(args: argparse.Namespace) -> CDPConfig:
         max_iters=args.max_iters,
         step_size=args.step_size,
         raar_beta=args.raar_beta,
-        taf_gamma=args.taf_gamma,
+        hio_beta=args.hio_beta,
+        amplitude_flow_gamma=args.amplitude_flow_gamma,
+        admm_rho=args.admm_rho,
+        phasemax_step=args.phasemax_step,
         prior_strength=args.prior_strength,
         prior_every=args.prior_every,
         prior_domain=args.prior_domain,
