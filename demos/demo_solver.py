@@ -300,7 +300,7 @@ def main() -> None:
                 path=run_dir / "reconstruction.png",
                 title=f"{label_name} | init={args.init} | solver={solver_name} | likelihood={args.likelihood}",
                 init_psnr_db=float(state.history["psnr"][0]) if state.history.get("psnr") else None,
-                final_psnr_db=float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
+                final_psnr_db=float(state.metadata["final_psnr"]) if state.metadata.get("final_psnr") is not None else None,
                 final_loss=float(state.history["loss"][-1]) if state.history.get("loss") else None,
             )
 
@@ -309,7 +309,7 @@ def main() -> None:
                 "label_name": label_name,
                 "solver": solver_name,
                 "init_psnr_db": float(state.history["psnr"][0]) if state.history.get("psnr") else None,
-                "final_psnr_db": float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
+                "final_psnr_db": float(state.metadata["final_psnr"]) if state.metadata.get("final_psnr") is not None else None,
                 "best_psnr_db": float(max(state.history["psnr"])) if state.history.get("psnr") else None,
                 "final_loss": float(state.history["loss"][-1]) if state.history.get("loss") else None,
                 "history_length": len(state.history.get("iter", [])),

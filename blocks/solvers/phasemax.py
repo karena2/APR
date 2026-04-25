@@ -14,11 +14,11 @@ class PhaseMaxSolver(Solver):
     def initialize(self, x0, y, operator: CDPOperator, likelihood, prior, cfg: CDPConfig) -> SolverState:
         del operator, likelihood, prior, cfg
         anchor = x0 / x0.norm(dim=1, keepdim=True).clamp_min(1e-8)
-        return SolverState(x=x0, x0=anchor, y=y)
+        return SolverState(x=x0, x0=x0, y=y, metadata={"phasemax_anchor": anchor})
 
     def step(self, state: SolverState, operator: CDPOperator, likelihood, cfg: CDPConfig) -> SolverState:
         del likelihood
-        anchor = state.x0 if state.x0 is not None else state.x
+        anchor = state.metadata.get("phasemax_anchor", state.x)
         candidate = state.x + float(cfg.phasemax_step) * anchor
         field = operator.field(candidate)
         amp = field.abs()

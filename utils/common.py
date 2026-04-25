@@ -199,11 +199,17 @@ def gen_random_gaussian_masks(
     return c
 
 
-def add_awgn_from_snr(signal: torch.Tensor, snr_db: float | None, eps: float = 1e-12) -> torch.Tensor:
+def add_awgn_from_snr(
+    signal: torch.Tensor,
+    snr_db: float | None,
+    eps: float = 1e-12,
+    rng: torch.Generator | None = None,
+) -> torch.Tensor:
     """Add Gaussian noise to target SNR (dB); no-op if snr_db is None/<=0."""
     if snr_db is None or snr_db <= 0 or torch.isinf(torch.tensor(snr_db)):
         return signal
     signal_power = torch.mean(signal * signal)
     noise_power = signal_power / (10.0 ** (snr_db / 10.0))
     noise_std = torch.sqrt(noise_power.clamp_min(eps))
-    return signal + torch.randn_like(signal) * noise_std
+    noise = torch.randn(signal.shape, generator=rng, dtype=signal.dtype, device=signal.device)
+    return signal + noise * noise_std

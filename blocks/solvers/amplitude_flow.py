@@ -28,9 +28,9 @@ class AmplitudeFlowSolver(Solver):
         grad_norm = torch.linalg.norm(grad, dim=1, keepdim=True).clamp_min(eps)
         direction = grad / grad_norm
         current_loss = obs.residual_amplitude.square().mean()
-        step = float(cfg.step_size)
+        step = max(float(cfg.step_size), eps)
         x_next = state.x
-        for _ in range(8):
+        for _ in range(20):
             candidate = project_unit_modulus(state.x - step * direction, eps)
             candidate_loss = operator.observe(candidate, state.y, cfg.eps).residual_amplitude.square().mean()
             if torch.isfinite(candidate_loss) and candidate_loss <= current_loss:

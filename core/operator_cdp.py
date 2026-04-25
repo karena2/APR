@@ -57,8 +57,13 @@ class CDPOperator:
     def intensity_vjp(self, x: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
         return 2.0 * self.field_adjoint(self.field(x) * v.to(self.cdtype))
 
-    def measure(self, x: torch.Tensor, snr_db: float | None = None) -> torch.Tensor:
-        return add_awgn_from_snr(self.intensity(x), snr_db)
+    def measure(
+        self,
+        x: torch.Tensor,
+        snr_db: float | None = None,
+        rng: torch.Generator | None = None,
+    ) -> torch.Tensor:
+        return add_awgn_from_snr(self.intensity(x), snr_db, rng=rng)
 
     def observe(self, x: torch.Tensor, y: torch.Tensor, eps: float = 1e-8) -> CDPObservation:
         field = self.field(x)

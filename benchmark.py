@@ -192,7 +192,9 @@ def _run_single_benchmark(cfg, device, dtype, cdtype, sample_indices: list[int],
         cdtype=cdtype,
     ):
         x_true = x_true.to(device=device, dtype=cdtype)
-        y = operator.measure(x_true, snr_db=cfg.snr_db)
+        noise_rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
+        noise_rng.manual_seed(int(cfg.seed) + 1_000_003 * int(sample_index))
+        y = operator.measure(x_true, snr_db=cfg.snr_db, rng=noise_rng)
         x_hat, state = experiment.run(y, operator, x_true=x_true)
 
         row = {

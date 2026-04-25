@@ -3,6 +3,7 @@ from __future__ import annotations
 import torch
 
 from blocks.solvers.base import SOLVER_REGISTRY, Solver
+from blocks.solvers.common import project_unit_modulus
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
 from core.state import SolverState
@@ -26,7 +27,7 @@ class ADMMSolver(Solver):
         shifted = field_x + dual
         radius = state.y.clamp_min(0.0).sqrt().to(operator.cdtype)
         state.z = (rho * shifted + radius * shifted / shifted.abs().clamp_min(float(cfg.eps))) / (rho + 1.0)
-        state.x = operator.field_adjoint(state.z - dual)
+        state.x = project_unit_modulus(operator.field_adjoint(state.z - dual), float(cfg.eps))
         field_next = operator.field(state.x)
         state.dual = dual + field_next - state.z
         primal = torch.linalg.norm((field_next - state.z).reshape(state.x.shape[0], -1), dim=1).mean()

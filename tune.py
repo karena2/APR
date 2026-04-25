@@ -310,7 +310,10 @@ def _grid_for_init(init_name: str, grid: dict[str, list[object]]) -> dict[str, l
 
 
 def _grid_for_run(init_name: str, solver_name: str, grid: dict[str, list[object]]) -> dict[str, list[object]]:
-    return _grid_for_init(init_name, _grid_for_solver(solver_name, grid))
+    solver_grid = _grid_for_solver(solver_name, grid)
+    init_grid = _grid_for_init(init_name, solver_grid)
+    solver_only_grid = {key: value for key, value in solver_grid.items() if key not in INIT_GRID_KEYS}
+    return {**solver_only_grid, **init_grid}
 
 
 def _resolve_compare_axes(args, cfg) -> tuple[list[str], list[str], list[str], list[str]]:
@@ -418,7 +421,7 @@ def main() -> None:
             likelihood=str(likelihood_name),
         )
         solver_grid = _grid_for_solver(str(solver_name), grid)
-        run_grid = _grid_for_init(str(init_name), solver_grid)
+        run_grid = _grid_for_run(str(init_name), str(solver_name), grid)
         base_run_name = _benchmark_run_name(base_cfg)
         for tune_name, run_cfg in _iter_cfgs(base_cfg, run_grid):
             run_name = base_run_name if tune_name == "base" else f"{base_run_name}__{tune_name}"
