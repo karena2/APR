@@ -56,8 +56,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-truncated-p", type=float, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
-    parser.add_argument("--init-null-frac", type=float, default=0.5)
-    parser.add_argument("--init-orthogonal-frac", type=float, default=0.5)
+    parser.add_argument("--init-null-frac", type=float, default=CDPConfig().init_null_frac)
+    parser.add_argument("--init-orthogonal-frac", type=float, default=CDPConfig().init_orthogonal_frac)
     parser.add_argument("--init-bregman-divergence", type=str, default=CDPConfig().init_bregman_divergence, choices=["kl", "poisson", "itakura_saito", "l2"])
     parser.add_argument("--init-bregman-tail", type=str, default=CDPConfig().init_bregman_tail, choices=["upper", "lower", "two_sided"])
     parser.add_argument("--init-bregman-keep-frac", type=float, default=CDPConfig().init_bregman_keep_frac)
@@ -81,7 +81,7 @@ def _build_config(args: argparse.Namespace, init_name: str, save_dir: str) -> CD
         init_robust_truncated_p = deprecated_trunc_p if deprecated_trunc_p is not None else defaults.init_robust_truncated_p
     return CDPConfig(
         init=init_name,
-        solver="ap",
+        solver="raar",
         prior="none",
         likelihood="amplitude_l2",
         image_size=args.image_size,

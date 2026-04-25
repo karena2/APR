@@ -4,7 +4,6 @@ import torch
 
 from blocks.init.base import INITIALIZER_REGISTRY, Initializer
 from blocks.init.truncated_spectral import (
-    _amplitude_projection_refine,
     _complex_randn,
     _make_generator,
     _normalize_batch_vectors,
@@ -37,12 +36,11 @@ class OrthogonalityPromotingInitializer(Initializer):
             weak_support=weak_support,
             operator=operator,
             cfg=cfg,
-            step_size=2.0,
+            step_size=1.5,
         )
 
         normest = _estimate_signal_norm(y, eps, operator.cdtype)
         x = x * normest
         if cfg.init_project:
             x = _project_unit_modulus(x, eps)
-            x = _amplitude_projection_refine(x, y, operator, max(5, int(cfg.init_power_iters)), eps)
         return x

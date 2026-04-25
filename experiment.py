@@ -19,11 +19,8 @@ from blocks.priors import tv_legacy as _tv_legacy  # noqa: F401
 from blocks.priors.base import PRIOR_REGISTRY
 from blocks.solvers import admm as _admm  # noqa: F401
 from blocks.solvers import amplitude_flow as _amplitude_flow  # noqa: F401
-from blocks.solvers import ap as _ap  # noqa: F401
-from blocks.solvers import hio as _hio  # noqa: F401
 from blocks.solvers import phasemax as _phasemax  # noqa: F401
 from blocks.solvers import raar as _raar  # noqa: F401
-from blocks.solvers import wirtinger_flow as _wirtinger_flow  # noqa: F401
 from blocks.solvers.base import SOLVER_REGISTRY
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator

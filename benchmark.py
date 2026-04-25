@@ -37,7 +37,7 @@ SUITE_PRESETS: dict[str, dict[str, object]] = {
     },
     "inits": {
         "compare_inits": [*DEFAULT_INITIALIZER_PORTFOLIO],
-        "compare_solvers": ["ap"],
+        "compare_solvers": ["raar"],
         "compare_priors": ["none"],
         "compare_likelihoods": ["amplitude_l2"],
         "max_iters": 0,
@@ -45,7 +45,7 @@ SUITE_PRESETS: dict[str, dict[str, object]] = {
     },
     "solvers": {
         "init": "truncated_spectral",
-        "compare_solvers": ["ap", "raar", "hio", "wirtinger_flow", "amplitude_flow", "admm", "phasemax"],
+        "compare_solvers": ["raar", "amplitude_flow", "admm", "phasemax"],
         "compare_priors": ["none"],
         "compare_likelihoods": ["amplitude_l2"],
         "prior_strength": 0.0,

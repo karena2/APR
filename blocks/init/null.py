@@ -4,7 +4,6 @@ import torch
 
 from blocks.init.base import INITIALIZER_REGISTRY, Initializer
 from blocks.init.truncated_spectral import (
-    _amplitude_projection_refine,
     _complex_randn,
     _make_generator,
     _normalize_batch_vectors,
@@ -75,5 +74,4 @@ class NullInitializer(Initializer):
         x = x * normest
         if cfg.init_project:
             x = _project_unit_modulus(x, eps)
-            x = _amplitude_projection_refine(x, y, operator, max(5, int(cfg.init_power_iters)), eps)
         return x

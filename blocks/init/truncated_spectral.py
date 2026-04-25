@@ -18,22 +18,6 @@ def _project_unit_modulus(x: torch.Tensor, eps: float) -> torch.Tensor:
     return x / (x.abs() + eps)
 
 
-def _amplitude_projection_refine(
-    x: torch.Tensor,
-    y: torch.Tensor,
-    operator: CDPOperator,
-    iters: int,
-    eps: float,
-) -> torch.Tensor:
-    sqrt_y = torch.sqrt(y.clamp_min(0.0) + eps).to(operator.cdtype)
-    for _ in range(max(0, int(iters))):
-        field = operator.field(x)
-        projected = sqrt_y * field / (field.abs() + eps)
-        x = operator.field_adjoint(projected)
-        x = _project_unit_modulus(x, eps)
-    return x
-
-
 def _make_generator(seed: int, device: torch.device) -> torch.Generator:
     gen = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
     gen.manual_seed(seed)
@@ -95,13 +79,7 @@ def _normalize_spectral_weights(
 
 
 def _truncated_intensity_weights(y: torch.Tensor, alpha: float, eps: float) -> torch.Tensor:
-    bsz = y.shape[0]
-    y_pos = y.clamp_min(0.0)
-    y_flat = y_pos.reshape(bsz, -1)
-    mean_y = y_flat.mean(dim=1, keepdim=True).clamp_min(eps)
-    cutoff = max(float(alpha), 1.0) * mean_y
-    weights = torch.minimum(y_flat, cutoff)
-    return _normalize_spectral_weights(weights.reshape_as(y), eps, fallback=y_pos)
+    return _top_measurement_support(y, alpha)
 
 
 @INITIALIZER_REGISTRY.register("truncated_spectral")
@@ -136,5 +114,4 @@ class TruncatedSpectralInitializer(Initializer):
         x = x * normest
         if cfg.init_project:
             x = _project_unit_modulus(x, eps)
-            x = _amplitude_projection_refine(x, y, operator, max(5, int(cfg.init_power_iters)), eps)
         return x

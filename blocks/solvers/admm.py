@@ -11,7 +11,6 @@ from core.state import SolverState
 @SOLVER_REGISTRY.register("admm")
 class ADMMSolver(Solver):
     name = "admm"
-    supports_prior_hook = True
 
     def initialize(self, x0, y, operator: CDPOperator, likelihood, prior, cfg: CDPConfig) -> SolverState:
         del likelihood, prior
@@ -19,11 +18,14 @@ class ADMMSolver(Solver):
         return SolverState(x=x0, x0=x0, y=y, z=field.detach().clone(), dual=torch.zeros_like(field))
 
     def step(self, state: SolverState, operator: CDPOperator, likelihood, cfg: CDPConfig) -> SolverState:
+        del likelihood
         rho = max(float(cfg.admm_rho), float(cfg.eps))
         dual = torch.zeros_like(operator.field(state.x)) if state.dual is None else state.dual
         field_x = operator.field(state.x)
         z_prev = state.z if state.z is not None else field_x
-        state.z = likelihood.prox_field(field_x + dual, state.y, rho, cfg)
+        shifted = field_x + dual
+        radius = state.y.clamp_min(0.0).sqrt().to(operator.cdtype)
+        state.z = (rho * shifted + radius * shifted / shifted.abs().clamp_min(float(cfg.eps))) / (rho + 1.0)
         state.x = operator.field_adjoint(state.z - dual)
         field_next = operator.field(state.x)
         state.dual = dual + field_next - state.z
@@ -33,13 +35,3 @@ class ADMMSolver(Solver):
         state.metadata["field_dual_residual"] = float(dual_res.item())
         state.iteration += 1
         return state
-
-    def apply_prior(self, state: SolverState, prior, cfg: CDPConfig) -> SolverState:
-        if prior.name != "none":
-            state.x = prior.apply(state.x, cfg)
-        return state
-
-
-@SOLVER_REGISTRY.register("pnp_admm")
-class PlugAndPlayADMMSolver(ADMMSolver):
-    name = "pnp_admm"

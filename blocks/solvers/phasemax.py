@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from blocks.solvers.base import SOLVER_REGISTRY, Solver
+from blocks.solvers.common import project_unit_modulus
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
 from core.state import SolverState
@@ -23,11 +24,6 @@ class PhaseMaxSolver(Solver):
         amp = field.abs()
         radius = state.y.clamp_min(0.0).sqrt()
         projected_field = field * (radius / amp.clamp_min(float(cfg.eps))).clamp_max(1.0).to(operator.cdtype)
-        state.x = operator.field_adjoint(projected_field)
+        state.x = project_unit_modulus(operator.field_adjoint(projected_field), float(cfg.eps))
         state.iteration += 1
         return state
-
-
-@SOLVER_REGISTRY.register("convex")
-class ConvexRelaxationSolver(PhaseMaxSolver):
-    name = "convex"

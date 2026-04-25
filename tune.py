@@ -157,26 +157,9 @@ INIT_REPORT_KEYS = [
 ]
 
 SOLVER_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
-    "ap": {
-        "max_iters",
-        "prior_strength",
-        *INIT_GRID_KEYS,
-    },
     "raar": {
         "max_iters",
         "raar_beta",
-        "prior_strength",
-        *INIT_GRID_KEYS,
-    },
-    "hio": {
-        "max_iters",
-        "hio_beta",
-        "prior_strength",
-        *INIT_GRID_KEYS,
-    },
-    "wirtinger_flow": {
-        "max_iters",
-        "step_size",
         "prior_strength",
         *INIT_GRID_KEYS,
     },
@@ -193,19 +176,7 @@ SOLVER_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
         "prior_strength",
         *INIT_GRID_KEYS,
     },
-    "pnp_admm": {
-        "max_iters",
-        "admm_rho",
-        "prior_strength",
-        *INIT_GRID_KEYS,
-    },
     "phasemax": {
-        "max_iters",
-        "phasemax_step",
-        "prior_strength",
-        *INIT_GRID_KEYS,
-    },
-    "convex": {
         "max_iters",
         "phasemax_step",
         "prior_strength",

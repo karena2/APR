@@ -7,7 +7,6 @@ import torch
 from blocks.init.base import INITIALIZER_REGISTRY, Initializer
 from blocks.init.truncated_spectral import (
     _apply_gaussian_filter_complex,
-    _amplitude_projection_refine,
     _complex_randn,
     _gaussian_kernel2d,
     _make_generator,
@@ -81,14 +80,8 @@ def _clip_and_keep_top_scores(score: torch.Tensor, cfg: CDPConfig) -> torch.Tens
 def _bregman_spectral_weights(y: torch.Tensor, cfg: CDPConfig) -> torch.Tensor:
     score = _bregman_score(y, cfg)
     score = _clip_and_keep_top_scores(score, cfg)
-    eps = float(cfg.eps)
-    y_pos = y.clamp_min(0.0)
-    bsz = y.shape[0]
-    y_flat = y_pos.reshape(bsz, -1)
-    mean_y = y_flat.mean(dim=1, keepdim=True).clamp_min(eps)
-    normalized_intensity = (y_flat / mean_y).reshape_as(y)
-    weights = normalized_intensity + score
-    return _normalize_spectral_weights(weights, eps, fallback=y_pos)
+    weights = (score > 0.0).to(dtype=y.dtype)
+    return _normalize_spectral_weights(weights, float(cfg.eps))
 
 
 @INITIALIZER_REGISTRY.register("bregman_spectral")
@@ -124,5 +117,4 @@ class BregmanSpectralInitializer(Initializer):
         x = x * normest.to(operator.cdtype)
         if cfg.init_project:
             x = _project_unit_modulus(x, eps)
-            x = _amplitude_projection_refine(x, y, operator, max(5, int(cfg.init_power_iters)), eps)
         return x
