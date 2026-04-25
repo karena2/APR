@@ -18,6 +18,9 @@ from blocks.init import robust_spectral as _robust_spectral  # noqa: F401
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
+from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
+from blocks.init import learned_spectral as _learned_spectral  # noqa: F401
+from blocks.init import DEFAULT_INITIALIZER_PORTFOLIO, INITIALIZER_CHOICES
 from blocks.init.base import INITIALIZER_REGISTRY
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
@@ -32,8 +35,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--inits",
         nargs="+",
-        default=["truncated_spectral", "robust_spectral", "null_init", "orthogonality_promoting"],
-        choices=["truncated_spectral", "robust_spectral", "null_init", "orthogonality_promoting"],
+        default=DEFAULT_INITIALIZER_PORTFOLIO,
+        choices=INITIALIZER_CHOICES,
     )
     parser.add_argument("--image-size", type=int, default=96)
     parser.add_argument("--num-masks", type=int, default=8)
@@ -57,6 +60,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--init-null-frac", type=float, default=0.5)
     parser.add_argument("--init-orthogonal-frac", type=float, default=0.5)
+    parser.add_argument("--init-bregman-divergence", type=str, default=CDPConfig().init_bregman_divergence, choices=["kl", "poisson", "itakura_saito", "l2"])
+    parser.add_argument("--init-bregman-tail", type=str, default=CDPConfig().init_bregman_tail, choices=["upper", "lower", "two_sided"])
+    parser.add_argument("--init-bregman-keep-frac", type=float, default=CDPConfig().init_bregman_keep_frac)
+    parser.add_argument("--init-bregman-clip-quantile", type=float, default=CDPConfig().init_bregman_clip_quantile)
+    parser.add_argument("--init-learned-model-path", type=str, default=CDPConfig().init_learned_model_path)
+    parser.add_argument("--init-learned-input", type=str, default=CDPConfig().init_learned_input, choices=["log_intensity", "sqrt_intensity", "intensity"])
     parser.add_argument("--eps", type=float, default=1e-8)
     return parser
 
@@ -88,6 +97,12 @@ def _build_config(args: argparse.Namespace, init_name: str, save_dir: str) -> CD
         init_truncated_sigma=args.init_truncated_sigma,
         init_null_frac=args.init_null_frac,
         init_orthogonal_frac=args.init_orthogonal_frac,
+        init_bregman_divergence=args.init_bregman_divergence,
+        init_bregman_tail=args.init_bregman_tail,
+        init_bregman_keep_frac=args.init_bregman_keep_frac,
+        init_bregman_clip_quantile=args.init_bregman_clip_quantile,
+        init_learned_model_path=args.init_learned_model_path,
+        init_learned_input=args.init_learned_input,
         eps=args.eps,
         snr_db=args.snr_db,
         seed=args.seed,
@@ -314,6 +329,12 @@ def main() -> None:
                     init_truncated_sigma=args.init_truncated_sigma,
                     init_null_frac=args.init_null_frac,
                     init_orthogonal_frac=args.init_orthogonal_frac,
+                    init_bregman_divergence=args.init_bregman_divergence,
+                    init_bregman_tail=args.init_bregman_tail,
+                    init_bregman_keep_frac=args.init_bregman_keep_frac,
+                    init_bregman_clip_quantile=args.init_bregman_clip_quantile,
+                    init_learned_model_path=args.init_learned_model_path,
+                    init_learned_input=args.init_learned_input,
                     eps=args.eps,
                 )
             ),

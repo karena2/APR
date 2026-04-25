@@ -34,9 +34,56 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
         "raar_beta": [0.5, 0.75, 0.9],
         "taf_gamma": [0.4, 0.7, 1.0],
     },
+    "init_spectral": {
+        "init_power_iters": [50, 100],
+        "init_truncated_spectral_alpha": [2.0, 3.0, 4.0],
+        "init_truncated_kernel_size": [1, 3],
+        "init_truncated_sigma": [0.75, 1.25],
+    },
     "init_robust": {
+        "init_power_iters": [50, 100],
         "init_robust_truncated_p": [2.0, 3.0, 4.0],
+        "init_truncated_kernel_size": [1, 3],
+        "init_truncated_sigma": [0.75, 1.25],
+    },
+    "init_bregman": {
+        "init_power_iters": [50, 100],
+        "init_bregman_divergence": ["kl", "itakura_saito"],
+        "init_bregman_tail": ["upper", "two_sided"],
+        "init_bregman_keep_frac": [0.25, 0.5, 0.75],
+        "init_bregman_clip_quantile": [0.95, 0.98],
+        "init_truncated_sigma": [0.75, 1.25],
+    },
+    "init_weak": {
+        "init_power_iters": [50, 100],
+        "init_null_frac": [0.25, 0.5, 0.75],
+        "init_orthogonal_frac": [0.25, 0.5, 0.75],
+    },
+    "init_portfolio_quick": {
+        "init_power_iters": [50, 100],
+        "init_truncated_spectral_alpha": [2.0, 3.0, 4.0],
+        "init_robust_truncated_p": [2.0, 3.0, 4.0],
+        "init_truncated_kernel_size": [1, 3],
+        "init_truncated_sigma": [1.0],
+        "init_null_frac": [0.25, 0.5, 0.75],
+        "init_orthogonal_frac": [0.25, 0.5, 0.75],
+        "init_bregman_divergence": ["kl"],
+        "init_bregman_tail": ["upper"],
+        "init_bregman_keep_frac": [0.25, 0.5, 0.75],
+        "init_bregman_clip_quantile": [0.95, 0.98],
+    },
+    "init_portfolio_full": {
+        "init_power_iters": [50, 100, 150],
+        "init_truncated_spectral_alpha": [1.5, 2.0, 3.0, 4.0, 5.0],
+        "init_robust_truncated_p": [1.5, 2.0, 3.0, 4.0, 6.0],
+        "init_truncated_kernel_size": [1, 3, 5],
         "init_truncated_sigma": [0.5, 1.0, 1.5],
+        "init_null_frac": [0.2, 0.35, 0.5, 0.65, 0.8],
+        "init_orthogonal_frac": [0.2, 0.35, 0.5, 0.65, 0.8],
+        "init_bregman_divergence": ["kl", "itakura_saito", "l2"],
+        "init_bregman_tail": ["upper", "lower", "two_sided"],
+        "init_bregman_keep_frac": [0.15, 0.25, 0.5, 0.75],
+        "init_bregman_clip_quantile": [0.9, 0.95, 0.98, 1.0],
     },
     "prior_strength": {
         "prior_strength": [0.0, 0.01, 0.02, 0.05],
@@ -50,40 +97,102 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
     },
 }
 
+COMMON_INIT_GRID_KEYS = {
+    "init_power_iters",
+    "init_project",
+}
+
+SPECTRAL_SMOOTHING_GRID_KEYS = {
+    "init_truncated_kernel_size",
+    "init_truncated_sigma",
+}
+
+INIT_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
+    "truncated_spectral": {
+        *COMMON_INIT_GRID_KEYS,
+        *SPECTRAL_SMOOTHING_GRID_KEYS,
+        "init_truncated_spectral_alpha",
+    },
+    "robust_spectral": {
+        *COMMON_INIT_GRID_KEYS,
+        *SPECTRAL_SMOOTHING_GRID_KEYS,
+        "init_robust_truncated_p",
+    },
+    "bregman_spectral": {
+        *COMMON_INIT_GRID_KEYS,
+        *SPECTRAL_SMOOTHING_GRID_KEYS,
+        "init_bregman_divergence",
+        "init_bregman_tail",
+        "init_bregman_keep_frac",
+        "init_bregman_clip_quantile",
+    },
+    "null_init": {
+        *COMMON_INIT_GRID_KEYS,
+        "init_null_frac",
+    },
+    "orthogonality_promoting": {
+        *COMMON_INIT_GRID_KEYS,
+        "init_orthogonal_frac",
+    },
+    "learned_spectral": {
+        "init_project",
+        "init_learned_input",
+    },
+}
+
+INIT_GRID_KEYS = set().union(*INIT_RELEVANT_GRID_KEYS.values())
+
+INIT_REPORT_KEYS = [
+    "init_power_iters",
+    "init_project",
+    "init_truncated_spectral_alpha",
+    "init_robust_truncated_p",
+    "init_truncated_kernel_size",
+    "init_truncated_sigma",
+    "init_null_frac",
+    "init_orthogonal_frac",
+    "init_bregman_divergence",
+    "init_bregman_tail",
+    "init_bregman_keep_frac",
+    "init_bregman_clip_quantile",
+    "init_learned_input",
+]
+
 SOLVER_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
     "ap": {
         "max_iters",
         "prior_strength",
-        "init_truncated_spectral_alpha",
-        "init_robust_truncated_p",
-        "init_truncated_sigma",
+        *INIT_GRID_KEYS,
     },
     "raar": {
         "max_iters",
         "raar_beta",
         "prior_strength",
-        "init_truncated_spectral_alpha",
-        "init_robust_truncated_p",
-        "init_truncated_sigma",
+        *INIT_GRID_KEYS,
     },
     "wirtinger_flow": {
         "max_iters",
         "step_size",
         "prior_strength",
-        "init_truncated_spectral_alpha",
-        "init_robust_truncated_p",
-        "init_truncated_sigma",
+        *INIT_GRID_KEYS,
     },
     "taf": {
         "max_iters",
         "step_size",
         "taf_gamma",
         "prior_strength",
-        "init_truncated_spectral_alpha",
-        "init_robust_truncated_p",
-        "init_truncated_sigma",
+        *INIT_GRID_KEYS,
     },
 }
+
+
+def _parse_bool(value: str) -> bool:
+    normalized = str(value).strip().lower()
+    if normalized in {"1", "true", "t", "yes", "y", "on"}:
+        return True
+    if normalized in {"0", "false", "f", "no", "n", "off"}:
+        return False
+    raise argparse.ArgumentTypeError(f"Expected a boolean value, got '{value}'.")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -104,10 +213,35 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--grid-max-iters", nargs="+", type=int, default=None)
     parser.add_argument("--grid-step-size", nargs="+", type=float, default=None)
     parser.add_argument("--grid-prior-strength", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-init-power-iters", nargs="+", type=int, default=None)
+    parser.add_argument("--grid-init-project", nargs="+", type=_parse_bool, default=None)
     parser.add_argument("--grid-init-truncated-spectral-alpha", nargs="+", type=float, default=None)
     parser.add_argument("--grid-init-robust-truncated-p", nargs="+", type=float, default=None)
     parser.add_argument("--grid-init-truncated-p", nargs="+", type=float, default=None, help=argparse.SUPPRESS)
+    parser.add_argument("--grid-init-truncated-kernel-size", nargs="+", type=int, default=None)
     parser.add_argument("--grid-init-truncated-sigma", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-init-null-frac", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-init-orthogonal-frac", nargs="+", type=float, default=None)
+    parser.add_argument(
+        "--grid-init-bregman-divergence",
+        nargs="+",
+        default=None,
+        choices=["kl", "poisson", "itakura_saito", "l2"],
+    )
+    parser.add_argument(
+        "--grid-init-bregman-tail",
+        nargs="+",
+        default=None,
+        choices=["upper", "lower", "two_sided"],
+    )
+    parser.add_argument("--grid-init-bregman-keep-frac", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-init-bregman-clip-quantile", nargs="+", type=float, default=None)
+    parser.add_argument(
+        "--grid-init-learned-input",
+        nargs="+",
+        default=None,
+        choices=["log_intensity", "sqrt_intensity", "intensity"],
+    )
     return parser
 
 
@@ -125,9 +259,19 @@ def _collect_grid(args) -> dict[str, list[object]]:
         "max_iters": args.grid_max_iters,
         "step_size": args.grid_step_size,
         "prior_strength": args.grid_prior_strength,
+        "init_power_iters": args.grid_init_power_iters,
+        "init_project": args.grid_init_project,
         "init_truncated_spectral_alpha": init_truncated_spectral_alpha,
         "init_robust_truncated_p": init_robust_truncated_p,
+        "init_truncated_kernel_size": args.grid_init_truncated_kernel_size,
         "init_truncated_sigma": args.grid_init_truncated_sigma,
+        "init_null_frac": args.grid_init_null_frac,
+        "init_orthogonal_frac": args.grid_init_orthogonal_frac,
+        "init_bregman_divergence": args.grid_init_bregman_divergence,
+        "init_bregman_tail": args.grid_init_bregman_tail,
+        "init_bregman_keep_frac": args.grid_init_bregman_keep_frac,
+        "init_bregman_clip_quantile": args.grid_init_bregman_clip_quantile,
+        "init_learned_input": args.grid_init_learned_input,
     }
     grid = {key: value for key, value in grid.items() if value is not None}
     if args.tuning_preset is not None:
@@ -153,6 +297,15 @@ def _iter_cfgs(cfg, grid: dict[str, list[object]]):
 def _grid_for_solver(solver_name: str, grid: dict[str, list[object]]) -> dict[str, list[object]]:
     relevant = SOLVER_RELEVANT_GRID_KEYS.get(str(solver_name), set(grid.keys()))
     return {key: value for key, value in grid.items() if key in relevant}
+
+
+def _grid_for_init(init_name: str, grid: dict[str, list[object]]) -> dict[str, list[object]]:
+    relevant = INIT_RELEVANT_GRID_KEYS.get(str(init_name), set(grid.keys()))
+    return {key: value for key, value in grid.items() if key in relevant}
+
+
+def _grid_for_run(init_name: str, solver_name: str, grid: dict[str, list[object]]) -> dict[str, list[object]]:
+    return _grid_for_init(init_name, _grid_for_solver(solver_name, grid))
 
 
 def _resolve_compare_axes(args, cfg) -> tuple[list[str], list[str], list[str], list[str]]:
@@ -193,6 +346,10 @@ def _score_summary(summary: dict[str, object]) -> tuple[float, float]:
     return psnr, loss
 
 
+def _init_report_values(cfg) -> dict[str, object]:
+    return {key: getattr(cfg, key) for key in INIT_REPORT_KEYS}
+
+
 def _write_csv(rows: list[dict[str, object]], path) -> None:
     fieldnames = [
         "rank",
@@ -203,8 +360,11 @@ def _write_csv(rows: list[dict[str, object]], path) -> None:
         "raar_beta",
         "taf_gamma",
         "max_iters",
+        "step_size",
         "prior",
+        "prior_strength",
         "likelihood",
+        *INIT_REPORT_KEYS,
         "mean_init_psnr_db",
         "mean_final_psnr_db",
         "mean_best_psnr_db",
@@ -212,6 +372,7 @@ def _write_csv(rows: list[dict[str, object]], path) -> None:
         "mean_final_loss",
         "phase2_score",
         "phase2_flag",
+        "num_samples",
         "grid_updates",
     ]
     with open(path, "w", newline="", encoding="utf-8") as handle:
@@ -236,6 +397,8 @@ def main() -> None:
     details: list[dict[str, object]] = []
     rows_by_solver: dict[str, list[dict[str, object]]] = {str(solver_name): [] for solver_name in compare_solvers}
     details_by_solver: dict[str, list[dict[str, object]]] = {str(solver_name): [] for solver_name in compare_solvers}
+    rows_by_init: dict[str, list[dict[str, object]]] = {str(init_name): [] for init_name in compare_inits}
+    details_by_init: dict[str, list[dict[str, object]]] = {str(init_name): [] for init_name in compare_inits}
     for init_name, solver_name, prior_name, likelihood_name in product(
         compare_inits, compare_solvers, compare_priors, compare_likelihoods
     ):
@@ -247,8 +410,9 @@ def main() -> None:
             likelihood=str(likelihood_name),
         )
         solver_grid = _grid_for_solver(str(solver_name), grid)
+        run_grid = _grid_for_init(str(init_name), solver_grid)
         base_run_name = _benchmark_run_name(base_cfg)
-        for tune_name, run_cfg in _iter_cfgs(base_cfg, solver_grid):
+        for tune_name, run_cfg in _iter_cfgs(base_cfg, run_grid):
             run_name = base_run_name if tune_name == "base" else f"{base_run_name}__{tune_name}"
             summary = _run_single_benchmark(
                 run_cfg,
@@ -262,8 +426,10 @@ def main() -> None:
             summary["base_run_name"] = base_run_name
             summary["grid_updates"] = tune_name
             summary["solver_grid"] = solver_grid
+            summary["run_grid"] = run_grid
             details.append(summary)
             details_by_solver[str(solver_name)].append(summary)
+            details_by_init[str(init_name)].append(summary)
             row = {
                 "run_name": run_name,
                 "base_run_name": base_run_name,
@@ -272,24 +438,33 @@ def main() -> None:
                 "raar_beta": run_cfg.raar_beta,
                 "taf_gamma": run_cfg.taf_gamma,
                 "max_iters": run_cfg.max_iters,
+                "step_size": run_cfg.step_size,
                 "prior": run_cfg.prior,
+                "prior_strength": run_cfg.prior_strength,
                 "likelihood": run_cfg.likelihood,
+                **_init_report_values(run_cfg),
                 "mean_init_psnr_db": summary["mean_init_psnr_db"],
                 "mean_final_psnr_db": summary["mean_final_psnr_db"],
                 "mean_best_psnr_db": summary["mean_best_psnr_db"],
                 "mean_final_psnr_gain_db": summary["mean_final_psnr_gain_db"],
                 "mean_final_loss": summary["mean_final_loss"],
+                "num_samples": summary["num_samples"],
                 "grid_updates": tune_name,
                 **_phase2_metrics(summary["mean_final_loss"], summary["mean_final_psnr_db"]),
             }
             rows.append(row)
             rows_by_solver[str(solver_name)].append(row)
+            rows_by_init[str(init_name)].append(row)
 
     rows.sort(key=lambda row: (_score_summary(row)[0], -_score_summary(row)[1]), reverse=True)
     ranked_rows_by_solver: dict[str, list[dict[str, object]]] = {}
     for solver_name, solver_rows in rows_by_solver.items():
         solver_rows.sort(key=lambda row: (_score_summary(row)[0], -_score_summary(row)[1]), reverse=True)
         ranked_rows_by_solver[solver_name] = solver_rows
+    ranked_rows_by_init: dict[str, list[dict[str, object]]] = {}
+    for init_name, init_rows in rows_by_init.items():
+        init_rows.sort(key=lambda row: (_score_summary(row)[0], -_score_summary(row)[1]), reverse=True)
+        ranked_rows_by_init[init_name] = init_rows
 
     report = {
         "base_config": cfg.__dict__,
@@ -310,10 +485,16 @@ def main() -> None:
         "compare_priors": compare_priors,
         "compare_likelihoods": compare_likelihoods,
         "solver_grids": {solver_name: _grid_for_solver(solver_name, grid) for solver_name in compare_solvers},
+        "run_grids": {
+            f"{init_name}__{solver_name}": _grid_for_run(init_name, solver_name, grid)
+            for init_name, solver_name in product(compare_inits, compare_solvers)
+        },
         "ranked_runs": rows,
         "ranked_runs_by_solver": ranked_rows_by_solver,
+        "ranked_runs_by_init": ranked_rows_by_init,
         "details": details,
         "details_by_solver": details_by_solver,
+        "details_by_init": details_by_init,
     }
 
     json_path = cfg.save_path / f"{args.summary_name}.json"
@@ -323,6 +504,9 @@ def main() -> None:
     for solver_name, solver_rows in ranked_rows_by_solver.items():
         solver_csv_path = cfg.save_path / f"{args.summary_name}__{solver_name}.csv"
         _write_csv(solver_rows, solver_csv_path)
+    for init_name, init_rows in ranked_rows_by_init.items():
+        init_csv_path = cfg.save_path / f"{args.summary_name}__init_{init_name}.csv"
+        _write_csv(init_rows, init_csv_path)
     print(json.dumps(report, indent=2))
 
 

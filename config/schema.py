@@ -6,7 +6,7 @@ from pathlib import Path
 
 @dataclass
 class CDPConfig:
-    init: str = "robust_spectral"
+    init: str = "truncated_spectral"
     solver: str = "raar"
     prior: str = "none"
     likelihood: str = "amplitude_l2"
@@ -28,6 +28,12 @@ class CDPConfig:
     init_truncated_sigma: float = 1.0
     init_null_frac: float = 0.5
     init_orthogonal_frac: float = 0.5
+    init_bregman_divergence: str = "kl"
+    init_bregman_tail: str = "upper"
+    init_bregman_keep_frac: float = 1.0
+    init_bregman_clip_quantile: float = 1.0
+    init_learned_model_path: str = "none"
+    init_learned_input: str = "log_intensity"
 
     prior_strength: float = 0.0
     prior_every: int = 1

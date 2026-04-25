@@ -11,7 +11,7 @@ RUN_PROFILES: dict[str, dict[str, object]] = {
         "prior_strength": 0.0,
     },
     "balanced": {
-        "init": "robust_spectral",
+        "init": "truncated_spectral",
         "solver": "raar",
         "prior": "tv_legacy",
         "likelihood": "amplitude_l2",
@@ -20,7 +20,7 @@ RUN_PROFILES: dict[str, dict[str, object]] = {
         "raar_beta": 0.75,
     },
     "quality": {
-        "init": "robust_spectral",
+        "init": "truncated_spectral",
         "solver": "raar",
         "prior": "drunet_legacy",
         "likelihood": "amplitude_l2",

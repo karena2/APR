@@ -22,9 +22,18 @@ El proyecto toma una imagen compleja en fase, simula mediciones de intensidad ba
 
 Inicializadores:
 - `truncated_spectral`
-- `robust_spectral`
+- `bregman_spectral`
+- `learned_spectral`
 - `null_init`
 - `orthogonality_promoting`
+- `robust_spectral`
+
+Recomendacion practica para initializers:
+- `truncated_spectral` como default general cuando no hay metadatos fiables.
+- `bregman_spectral` cuando el agente ya infirio un regimen estadistico, especialmente Poisson-like.
+- `learned_spectral` solo cuando exista un modelo TorchScript entrenado/calibrado para el sensor y dominio.
+- `null_init` u `orthogonality_promoting` cuando hay varias mascaras diversas y se quiere explotar mediciones debiles.
+- `robust_spectral` queda como variante legacy/experimental basada en soporte de mediciones fuertes.
 
 Solvers:
 - `ap`
@@ -61,12 +70,17 @@ Priors:
 La configuracion vive en [config/schema.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/config/schema.py) como `CDPConfig`.
 
 Defaults importantes del estado actual del repo:
+- `init="truncated_spectral"` en la configuracion base.
 - `likelihood="amplitude_l2"` en la configuracion base.
 - Perfil `balanced`: `prior="tv_legacy"` y `likelihood="amplitude_l2"`.
 - Perfil `quality`: `prior="drunet_legacy"` y `likelihood="amplitude_l2"`.
 - Presets de priors para demos en [params/prior_defaults.json](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/params/prior_defaults.json).
 - Parametros de init separados:
   `init_truncated_spectral_alpha` controla `truncated_spectral` y `init_robust_truncated_p` controla `robust_spectral`.
+- Parametros de Bregman:
+  `init_bregman_divergence`, `init_bregman_tail`, `init_bregman_keep_frac` y `init_bregman_clip_quantile`.
+- Parametros de learned init:
+  `init_learned_model_path` e `init_learned_input`.
 
 Perfiles disponibles en [config/profiles.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/config/profiles.py):
 - `fast`
@@ -111,6 +125,19 @@ python tune.py \
   --split test \
   --summary-name tune_phase2 \
   --save-dir ./runs/tune
+```
+
+Tuning de inicializadores frios:
+
+```bash
+python tune.py \
+  --suite-preset inits \
+  --sample-preset phase2_small \
+  --tuning-preset init_portfolio_quick \
+  --dataset-name STL10 \
+  --split test \
+  --summary-name tune_inits \
+  --save-dir ./runs/tune_inits
 ```
 
 ## Demos

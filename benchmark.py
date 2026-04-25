@@ -10,6 +10,7 @@ from statistics import mean
 
 import torch
 
+from blocks.init import DEFAULT_INITIALIZER_PORTFOLIO
 from reconstruct import _build_config
 from core.operator_cdp import CDPOperator
 from experiment import CDPExperiment
@@ -34,8 +35,16 @@ SUITE_PRESETS: dict[str, dict[str, object]] = {
         "compare_priors": ["none"],
         "compare_likelihoods": ["amplitude_l2", "poisson", "huber"],
     },
+    "inits": {
+        "compare_inits": [*DEFAULT_INITIALIZER_PORTFOLIO, "robust_spectral"],
+        "compare_solvers": ["ap"],
+        "compare_priors": ["none"],
+        "compare_likelihoods": ["amplitude_l2"],
+        "max_iters": 0,
+        "prior_strength": 0.0,
+    },
     "solvers": {
-        "init": "robust_spectral",
+        "init": "truncated_spectral",
         "compare_solvers": ["ap", "raar", "wirtinger_flow", "taf"],
         "compare_priors": ["none"],
         "compare_likelihoods": ["amplitude_l2"],
@@ -44,7 +53,7 @@ SUITE_PRESETS: dict[str, dict[str, object]] = {
         "step_size": 100.0,
     },
     "phase2_official": {
-        "init": "robust_spectral",
+        "init": "truncated_spectral",
         "compare_solvers": ["raar"],
         "compare_priors": ["none", "tv_legacy", "drunet_legacy"],
         "compare_likelihoods": ["amplitude_l2"],
