@@ -10,9 +10,7 @@ from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import INITIALIZER_CHOICES
-from blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
-from blocks.likelihoods import huber as _huber  # noqa: F401
-from blocks.likelihoods import poisson as _poisson  # noqa: F401
+from blocks.likelihoods import LIKELIHOOD_CHOICES  # noqa: F401
 from blocks.priors import diffusion_adapter as _diffusion  # noqa: F401
 from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
 from blocks.priors import identity as _identity_prior  # noqa: F401
@@ -36,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init", default=defaults.init, choices=INITIALIZER_CHOICES)
     parser.add_argument("--solver", default=defaults.solver, choices=SOLVER_CHOICES)
     parser.add_argument("--prior", default=defaults.prior, choices=["none", "diffusion", "latent_generator", "tv_legacy", "drunet_legacy"])
-    parser.add_argument("--likelihood", default=defaults.likelihood, choices=["amplitude_l2", "poisson", "huber"])
+    parser.add_argument("--likelihood", default=defaults.likelihood, choices=LIKELIHOOD_CHOICES)
     parser.add_argument("--image-size", type=int, default=defaults.image_size)
     parser.add_argument("--num-masks", type=int, default=defaults.num_masks)
     parser.add_argument("--mask-type", type=str, default=defaults.mask_type, choices=["gaussian"])
@@ -74,8 +72,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-bregman-clip-quantile", type=float, default=defaults.init_bregman_clip_quantile)
     parser.add_argument("--init-learned-model-path", type=str, default=defaults.init_learned_model_path)
     parser.add_argument("--init-learned-input", type=str, default=defaults.init_learned_input, choices=["log_intensity", "sqrt_intensity", "intensity"])
-    parser.add_argument("--huber-delta", type=float, default=defaults.huber_delta)
+    parser.add_argument("--robust-loss", type=str, default=defaults.robust_loss, choices=["huber", "lad"])
+    parser.add_argument("--robust-delta", type=float, default=defaults.robust_delta)
+    parser.add_argument("--gaussian-noise-var", type=float, default=defaults.gaussian_noise_var)
+    parser.add_argument("--gaussian-prox-iters", type=int, default=defaults.gaussian_prox_iters)
     parser.add_argument("--poisson-eps", type=float, default=defaults.poisson_eps)
+    parser.add_argument("--poisson-gaussian-read-noise-var", type=float, default=defaults.poisson_gaussian_read_noise_var)
+    parser.add_argument("--poisson-gaussian-background", type=float, default=defaults.poisson_gaussian_background)
+    parser.add_argument("--poisson-gaussian-prox-iters", type=int, default=defaults.poisson_gaussian_prox_iters)
     parser.add_argument("--eps", type=float, default=defaults.eps)
     parser.add_argument("--snr-db", type=float, default=defaults.snr_db)
     parser.add_argument("--seed", type=int, default=defaults.seed)
@@ -143,8 +147,14 @@ def _build_config(args: argparse.Namespace) -> CDPConfig:
         init_bregman_clip_quantile=args.init_bregman_clip_quantile,
         init_learned_model_path=args.init_learned_model_path,
         init_learned_input=args.init_learned_input,
-        huber_delta=args.huber_delta,
+        robust_loss=args.robust_loss,
+        robust_delta=args.robust_delta,
+        gaussian_noise_var=args.gaussian_noise_var,
+        gaussian_prox_iters=args.gaussian_prox_iters,
         poisson_eps=args.poisson_eps,
+        poisson_gaussian_read_noise_var=args.poisson_gaussian_read_noise_var,
+        poisson_gaussian_background=args.poisson_gaussian_background,
+        poisson_gaussian_prox_iters=args.poisson_gaussian_prox_iters,
         eps=args.eps,
         snr_db=args.snr_db,
         seed=args.seed,

@@ -215,6 +215,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--grid-max-iters", nargs="+", type=int, default=None)
     parser.add_argument("--grid-step-size", nargs="+", type=float, default=None)
     parser.add_argument("--grid-prior-strength", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-gaussian-noise-var", nargs="+", type=float, default=None)
+    parser.add_argument("--grid-gaussian-prox-iters", nargs="+", type=int, default=None)
     parser.add_argument("--grid-init-power-iters", nargs="+", type=int, default=None)
     parser.add_argument("--grid-init-project", nargs="+", type=_parse_bool, default=None)
     parser.add_argument("--grid-init-truncated-spectral-alpha", nargs="+", type=float, default=None)
@@ -264,6 +266,8 @@ def _collect_grid(args) -> dict[str, list[object]]:
         "max_iters": args.grid_max_iters,
         "step_size": args.grid_step_size,
         "prior_strength": args.grid_prior_strength,
+        "gaussian_noise_var": args.grid_gaussian_noise_var,
+        "gaussian_prox_iters": args.grid_gaussian_prox_iters,
         "init_power_iters": args.grid_init_power_iters,
         "init_project": args.grid_init_project,
         "init_truncated_spectral_alpha": init_truncated_spectral_alpha,

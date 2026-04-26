@@ -1,124 +1,76 @@
 # Likelihoods
 
-Los likelihoods definen tres objetos:
+Los likelihoods activos siguen el top 4 recomendado para el regimen gaussiano del proyecto:
+
+- `amplitude`
+- `robust`
+- `gaussian`
+- `poisson_gaussian`
+
+Cada likelihood define tres objetos:
 
 - una loss `L(x; y)`
 - su gradiente respecto a `x`
 - un proximal en el dominio de campo `u = A(x)`
 
-## Amplitude L2
+## Amplitude
 
-Archivo: [blocks/likelihoods/amplitude_l2.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/likelihoods/amplitude_l2.py:1)
+Archivo: [blocks/likelihoods/amplitude.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/likelihoods/amplitude.py:1)
 
-### Loss
-
-La funcion de costo es
+Loss de amplitud:
 
 `L(x) = 0.5 * mean((|A(x)| - sqrt(y))^2)`
 
-o sea, error cuadratico en amplitud.
+Es el default pragmatico cuando no hay metadatos fiables del detector.
 
-### Gradiente
+## Robust
 
-Si `u = A(x)`, `a = |u|` y `d = u / (a + eps)`, entonces
+Archivo: [blocks/likelihoods/robust.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/likelihoods/robust.py:1)
 
-`grad L(x) = A^*((a - sqrt(y)) odot d)`
-
-que es exactamente lo que implementa el codigo.
-
-### Proximal en campo
-
-Para `q = field`, el proximal actua solo sobre la amplitud:
-
-`dir = q / (|q| + eps)`
-
-`amp = (sqrt(y) + rho |q|) / (1 + rho)`
-
-`prox(q) = amp * dir`
-
-## Poisson
-
-Archivo: [blocks/likelihoods/poisson.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/likelihoods/poisson.py:1)
-
-Aqui la variable natural es la intensidad `|A(x)|^2`.
-
-### Loss
-
-La loss implementada es la negativa de log-verosimilitud Poisson promedio:
-
-`L(x) = mean(|A(x)|^2 - y log(|A(x)|^2))`
-
-con truncamiento inferior via `poisson_eps`.
-
-### Gradiente
-
-Si `I(x) = |A(x)|^2`, entonces:
-
-`grad L(x) = 0.5 * J_I(x)^T (1 - y / I(x))`
-
-donde `J_I` es el jacobiano de la intensidad. En el codigo eso se realiza con `intensity_vjp`.
-
-### Proximal en campo
-
-El proximal se resuelve sobre la amplitud `a = |q|` del campo `q`. La solucion cerrada implementada es:
-
-`a^* = [rho a + sqrt((rho a)^2 + 8 (rho + 2) y)] / [2 (rho + 2)]`
-
-y luego:
-
-`prox(q) = a^* * q / (|q| + eps)`
-
-## Huber
-
-Archivo: [blocks/likelihoods/huber.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/likelihoods/huber.py:1)
-
-Esta loss trabaja sobre el residuo de amplitud
+Familia LAD/Huber sobre residuo de amplitud:
 
 `r = |A(x)| - sqrt(y)`
 
-y usa una penalizacion Huber con parametro `delta`.
+Control:
 
-### Loss
+- `robust_loss=huber`: Huber suave con umbral `robust_delta`.
+- `robust_loss=lad`: desviacion absoluta para outliers mas agresivos.
 
-`phi_delta(r) = 0.5 r^2` si `|r| <= delta`
+Es el modo especializado para hot pixels, saturacion, outliers dispersos o datos parcialmente corruptos.
 
-`phi_delta(r) = delta |r| - 0.5 delta^2` si `|r| > delta`
+## Gaussian
 
-La implementacion escribe esto en forma equivalente como:
+Archivo: [blocks/likelihoods/gaussian.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/likelihoods/gaussian.py:1)
 
-`0.5 * quad^2 + delta * lin`
+Least-squares sobre intensidad para el modelo gaussiano homogeneo:
 
-donde `quad = min(|r|, delta)` y `lin = |r| - quad`.
+`L(x) = 0.5 * mean((|A(x)|^2 - y)^2) / gaussian_noise_var`
 
-### Gradiente
+Control:
 
-El gradiente usa el residuo recortado:
+- `gaussian_noise_var`: varianza usada para escalar la NLL gaussiana.
+- `gaussian_prox_iters`: iteraciones internas para el proximal de campo.
 
-`clip(r, -delta, delta)`
+Es el baseline estadisticamente directo cuando se asume `y = |A(x)|^2 + ruido gaussiano`.
 
-y entonces
+## Poisson-Gaussian
 
-`grad L(x) = A^*(clip(r, -delta, delta) odot direction)`
+Archivo: [blocks/likelihoods/poisson_gaussian.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/likelihoods/poisson_gaussian.py:1)
 
-### Proximal en campo
+Modelo mixto aproximado con varianza dependiente de la intensidad:
 
-El proximal vuelve a actuar sobre amplitud. Con `lambda = 1 / rho` y `s = |q| - sqrt(y)`, se usa:
+`L(x) = mean(0.5 * (I + b - y)^2 / (I + b + sigma_r^2) + 0.5 * log(I + b + sigma_r^2))`
 
-- region cuadratica:
-  `s^* = s / (1 + lambda)` si `|s| <= (1 + lambda) delta`
-- region lineal:
-  `s^* = s - lambda delta sign(s)` en caso contrario
+donde `I = |A(x)|^2`, `b = poisson_gaussian_background` y `sigma_r^2 = poisson_gaussian_read_noise_var`.
 
-despues:
+Es la opcion para readout noise, dark frames o valores negativos tras sustraccion de fondo.
 
-`a^* = max(0, sqrt(y) + s^*)`
+## Poisson especializado
 
-y
+Archivo: [blocks/likelihoods/poisson.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/likelihoods/poisson.py:1)
 
-`prox(q) = a^* * q / (|q| + eps)`
+NLL de conteo de fotones:
 
-## Resumen
+`L(x) = mean(|A(x)|^2 - y log(|A(x)|^2))`
 
-- `amplitude_l2`: geometria mas simple en amplitud.
-- `poisson`: modelo estadistico sobre intensidad.
-- `huber`: robustez a outliers en residuo de amplitud.
+Usa `poisson_eps` como piso numerico. Queda fuera del portafolio gaussiano principal y se conserva para bajo conteo o conteo de fotones.

@@ -19,14 +19,12 @@ class ADMMSolver(Solver):
         return SolverState(x=x0, x0=x0, y=y, z=field.detach().clone(), dual=torch.zeros_like(field))
 
     def step(self, state: SolverState, operator: CDPOperator, likelihood, cfg: CDPConfig) -> SolverState:
-        del likelihood
         rho = max(float(cfg.admm_rho), float(cfg.eps))
         dual = torch.zeros_like(operator.field(state.x)) if state.dual is None else state.dual
         field_x = operator.field(state.x)
         z_prev = state.z if state.z is not None else field_x
         shifted = field_x + dual
-        radius = state.y.clamp_min(0.0).sqrt().to(operator.cdtype)
-        state.z = (rho * shifted + radius * shifted / shifted.abs().clamp_min(float(cfg.eps))) / (rho + 1.0)
+        state.z = likelihood.prox_field(shifted, state.y, rho, cfg)
         state.x = project_unit_modulus(operator.field_adjoint(state.z - dual), float(cfg.eps))
         field_next = operator.field(state.x)
         state.dual = dual + field_next - state.z

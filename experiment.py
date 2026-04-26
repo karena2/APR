@@ -7,9 +7,6 @@ from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
-from blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
-from blocks.likelihoods import huber as _huber  # noqa: F401
-from blocks.likelihoods import poisson as _poisson  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
 from blocks.priors import diffusion_adapter as _diffusion  # noqa: F401
 from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401

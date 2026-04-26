@@ -9,7 +9,7 @@ class CDPConfig:
     init: str = "truncated_spectral"
     solver: str = "raar"
     prior: str = "none"
-    likelihood: str = "amplitude_l2"
+    likelihood: str = "amplitude"
 
     image_size: int = 96
     num_masks: int = 8
@@ -51,8 +51,14 @@ class CDPConfig:
     latent_lr: float = 1e-2
     latent_model_path: str = "none"
 
-    huber_delta: float = 0.05
+    robust_loss: str = "huber"
+    robust_delta: float = 0.05
+    gaussian_noise_var: float = 1.0
+    gaussian_prox_iters: int = 8
     poisson_eps: float = 1e-8
+    poisson_gaussian_read_noise_var: float = 1e-3
+    poisson_gaussian_background: float = 0.0
+    poisson_gaussian_prox_iters: int = 8
     eps: float = 1e-8
 
     snr_db: float | None = 30.0

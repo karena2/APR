@@ -22,11 +22,12 @@
 \contentsline {subsection}{\numberline {3.4}TAF}{6}{subsection.3.4}%
 \contentsline {paragraph}{Referencia bibliografica.}{6}{section*.9}%
 \contentsline {section}{\numberline {4}Likelihoods}{7}{section.4}%
-\contentsline {subsection}{\numberline {4.1}Amplitude L2}{7}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.1}Amplitude}{7}{subsection.4.1}%
 \contentsline {paragraph}{Referencia bibliografica.}{7}{section*.10}%
 \contentsline {subsection}{\numberline {4.2}Poisson}{7}{subsection.4.2}%
 \contentsline {paragraph}{Referencia bibliografica.}{8}{section*.11}%
-\contentsline {subsection}{\numberline {4.3}Huber}{8}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.3}Poisson-Gaussian}{8}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Robust LAD/Huber}{8}{subsection.4.4}%
 \contentsline {paragraph}{Referencia bibliografica.}{8}{section*.12}%
 \contentsline {section}{\numberline {5}Priors}{8}{section.5}%
 \contentsline {subsection}{\numberline {5.1}Representaciones}{8}{subsection.5.1}%

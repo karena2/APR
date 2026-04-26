@@ -19,9 +19,7 @@ from blocks.init import null as _null  # noqa: F401
 from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import INITIALIZER_CHOICES
-from blocks.likelihoods import amplitude_l2 as _amplitude_l2  # noqa: F401
-from blocks.likelihoods import huber as _huber  # noqa: F401
-from blocks.likelihoods import poisson as _poisson  # noqa: F401
+from blocks.likelihoods import LIKELIHOOD_CHOICES  # noqa: F401
 from blocks.priors import identity as _identity_prior  # noqa: F401
 from blocks.solvers import DEFAULT_SOLVER_PORTFOLIO, SOLVER_CHOICES
 from config.schema import CDPConfig
@@ -38,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Compare CDP solvers using the same initializer and measurements.")
     parser.add_argument("--solvers", nargs="+", default=DEFAULT_SOLVER_PORTFOLIO, choices=SOLVER_CHOICES)
     parser.add_argument("--init", type=str, default=CDPConfig().init, choices=INITIALIZER_CHOICES)
-    parser.add_argument("--likelihood", type=str, default="amplitude_l2", choices=["amplitude_l2", "poisson", "huber"])
+    parser.add_argument("--likelihood", type=str, default=CDPConfig().likelihood, choices=LIKELIHOOD_CHOICES)
     parser.add_argument("--image-size", type=int, default=96)
     parser.add_argument("--num-masks", type=int, default=8)
     parser.add_argument("--snr-db", type=float, default=30.0)
@@ -52,7 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--data-dir", type=str, default="./data")
     parser.add_argument("--synthetic", action="store_true")
     parser.add_argument("--save-dir", type=str, default="./runs/demo_solver")
-    parser.add_argument("--max-iters", type=int, default=100)
+    parser.add_argument("--max-iters" , type=int, default=100)
     parser.add_argument("--step-size", type=float, default=1.0)
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
@@ -69,8 +67,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-bregman-clip-quantile", type=float, default=CDPConfig().init_bregman_clip_quantile)
     parser.add_argument("--init-learned-model-path", type=str, default=CDPConfig().init_learned_model_path)
     parser.add_argument("--init-learned-input", type=str, default=CDPConfig().init_learned_input, choices=["log_intensity", "sqrt_intensity", "intensity"])
-    parser.add_argument("--huber-delta", type=float, default=0.05)
+    parser.add_argument("--robust-loss", type=str, default=CDPConfig().robust_loss, choices=["huber", "lad"])
+    parser.add_argument("--robust-delta", type=float, default=CDPConfig().robust_delta)
+    parser.add_argument("--gaussian-noise-var", type=float, default=CDPConfig().gaussian_noise_var)
+    parser.add_argument("--gaussian-prox-iters", type=int, default=CDPConfig().gaussian_prox_iters)
     parser.add_argument("--poisson-eps", type=float, default=1e-8)
+    parser.add_argument("--poisson-gaussian-read-noise-var", type=float, default=CDPConfig().poisson_gaussian_read_noise_var)
+    parser.add_argument("--poisson-gaussian-background", type=float, default=CDPConfig().poisson_gaussian_background)
+    parser.add_argument("--poisson-gaussian-prox-iters", type=int, default=CDPConfig().poisson_gaussian_prox_iters)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--raar-beta", type=float, default=0.5)
     parser.add_argument("--hio-beta", type=float, default=0.9)
@@ -120,8 +124,14 @@ def _build_config(args: argparse.Namespace, solver_name: str, save_dir: str) -> 
         init_bregman_clip_quantile=args.init_bregman_clip_quantile,
         init_learned_model_path=args.init_learned_model_path,
         init_learned_input=args.init_learned_input,
-        huber_delta=args.huber_delta,
+        robust_loss=args.robust_loss,
+        robust_delta=args.robust_delta,
+        gaussian_noise_var=args.gaussian_noise_var,
+        gaussian_prox_iters=args.gaussian_prox_iters,
         poisson_eps=args.poisson_eps,
+        poisson_gaussian_read_noise_var=args.poisson_gaussian_read_noise_var,
+        poisson_gaussian_background=args.poisson_gaussian_background,
+        poisson_gaussian_prox_iters=args.poisson_gaussian_prox_iters,
         eps=args.eps,
         raar_beta=args.raar_beta,
         hio_beta=args.hio_beta,
@@ -414,8 +424,14 @@ def main() -> None:
                     init_bregman_clip_quantile=args.init_bregman_clip_quantile,
                     init_learned_model_path=args.init_learned_model_path,
                     init_learned_input=args.init_learned_input,
-                    huber_delta=args.huber_delta,
+                    robust_loss=args.robust_loss,
+                    robust_delta=args.robust_delta,
+                    gaussian_noise_var=args.gaussian_noise_var,
+                    gaussian_prox_iters=args.gaussian_prox_iters,
                     poisson_eps=args.poisson_eps,
+                    poisson_gaussian_read_noise_var=args.poisson_gaussian_read_noise_var,
+                    poisson_gaussian_background=args.poisson_gaussian_background,
+                    poisson_gaussian_prox_iters=args.poisson_gaussian_prox_iters,
                     eps=args.eps,
                     snr_db=args.snr_db,
                     seed=args.seed,

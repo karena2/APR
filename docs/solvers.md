@@ -17,7 +17,7 @@ Archivo: [blocks/solvers/ap.py](/home/enmartz/Projects/colab/nonlinear-agentic/A
 
 Archivo: [blocks/solvers/raar.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/raar.py:1)
 
-`RAAR` usa proyeccion de medicion, proyeccion de objeto y relajacion `raar_beta`.
+`RAAR` usa una proyeccion de medicion inducida por `likelihood.prox_field`, proyeccion de objeto y relajacion `raar_beta`.
 
 ## HIO
 
@@ -35,7 +35,7 @@ Archivo: [blocks/solvers/wirtinger_flow.py](/home/enmartz/Projects/colab/nonline
 
 Archivo: [blocks/solvers/amplitude_flow.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/amplitude_flow.py:1)
 
-`amplitude_flow` implementa el bloque de la familia amplitud/WF con residuales de amplitud truncados y registra `amplitude_flow_kept_fraction`.
+`amplitude_flow` implementa un flujo de gradiente no convexo con backtracking usando `likelihood.gradient` y `likelihood.loss`. Con `likelihood=amplitude` recupera el comportamiento de flujo de amplitud; con `robust`, `gaussian` o `poisson_gaussian` sigue el likelihood activo.
 
 ## ADMM / PnP-ADMM
 
@@ -54,4 +54,4 @@ El parametro principal es `admm_rho`.
 
 Archivo: [blocks/solvers/phasemax.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/phasemax.py:1)
 
-`phasemax` y su alias `convex` dan un modo de referencia no-lifting: avanzan en direccion del anchor inicial y proyectan al conjunto convexo `|Ax| <= sqrt(y)`. Su parametro principal es `phasemax_step`.
+`phasemax` da un modo de referencia no-lifting: avanza en direccion del anchor inicial y aplica la proyeccion/proximal de campo dada por `likelihood.prox_field`. Su parametro principal es `phasemax_step`.

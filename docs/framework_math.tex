@@ -134,8 +134,8 @@ Una corrida completa hace lo siguiente:
 
 Ademas de la formulacion matematica, el estado actual del codigo fija varios valores por defecto que conviene dejar explicitados:
 \begin{itemize}[leftmargin=1.5em]
-\item El \texttt{likelihood} por defecto en \texttt{CDPConfig} es \texttt{amplitude\_l2}.
-\item Los perfiles predefinidos \texttt{fast}, \texttt{balanced} y \texttt{quality} tambien usan \texttt{amplitude\_l2}.
+\item El \texttt{likelihood} por defecto en \texttt{CDPConfig} es \texttt{amplitude}.
+\item Los perfiles predefinidos \texttt{fast}, \texttt{balanced} y \texttt{quality} tambien usan \texttt{amplitude}.
 \item El perfil \texttt{balanced} usa \texttt{prior=tv\_legacy}.
 \item El perfil \texttt{quality} usa \texttt{prior=drunet\_legacy}.
 \item El demo de priors carga por defecto la lista \texttt{[none, tv\_legacy]} desde \texttt{params/prior\_defaults.json}.
@@ -144,7 +144,7 @@ Ademas de la formulacion matematica, el estado actual del codigo fija varios val
 
 En consecuencia, el proyecto distingue tres niveles de uso:
 \begin{enumerate}[leftmargin=1.5em]
-\item \textbf{Baseline general:} \texttt{amplitude\_l2} en likelihood.
+\item \textbf{Baseline general:} \texttt{amplitude} en likelihood.
 \item \textbf{Prior variacional por defecto:} \texttt{tv\_legacy}.
 \item \textbf{Prior aprendido mas fuerte entre los perfiles activos:} \texttt{drunet\_legacy}.
 \end{enumerate}
@@ -336,7 +336,7 @@ Los likelihoods definen tres objetos:
 \item y un proximal en el dominio de campo \(\vu=\cA(\vx)\).
 \end{itemize}
 
-\subsection{Amplitude L2}
+\subsection{Amplitude}
 
 La loss implementada es
 \[
@@ -358,7 +358,34 @@ El proximal sobre el campo actua solo sobre la amplitud:
 \paragraph{Referencia bibliografica.}
 La perdida en amplitud es la base de la familia Amplitude Flow y Reweighted Amplitude Flow, que hoy sigue siendo una referencia practica fuerte para phase retrieval \cite{wang2018raf}.
 
-\subsection{Poisson}
+\subsection{Gaussian Intensity}
+
+Para el regimen gaussiano homogeneo, el likelihood \texttt{gaussian} modela directamente
+\[
+\vy = |\cA(\vx)|^2 + \boldsymbol{\eta}, \qquad \boldsymbol{\eta}\sim\mathcal{N}(0,\sigma^2).
+\]
+
+La loss implementada es
+\[
+\cL(\vx) =
+\frac{1}{2\sigma^2}\operatorname{mean}\left(|\cA(\vx)|^2-\vy\right)^2,
+\]
+donde \(\sigma^2=\texttt{gaussian\_noise\_var}\).
+
+Si \(I(\vx)=|\cA(\vx)|^2\), el gradiente es
+\[
+\nabla \cL(\vx) =
+\frac{1}{2}\cJ_I(\vx)^\top \frac{I(\vx)-\vy}{\sigma^2}.
+\]
+
+El proximal en el campo resuelve de forma iterativa el subproblema escalar no negativo en amplitud
+\[
+\min_{a\ge0}
+\frac{1}{2\sigma^2}(a^2-y)^2+\frac{\rho}{2}(a-|q|)^2,
+\]
+durante \texttt{gaussian\_prox\_iters} pasos.
+
+\subsection{Poisson especializado}
 
 La loss es la negativa de log-verosimilitud Poisson promedio sobre intensidad:
 \[
@@ -387,16 +414,28 @@ y luego
 \]
 
 \paragraph{Referencia bibliografica.}
-La verosimilitud Poisson es el modelo fisico natural cuando las mediciones responden a conteo de fotones; una referencia directa para phase retrieval en bajo conteo es \cite{li2022poisson}.
+La verosimilitud Poisson es el modelo fisico natural cuando las mediciones responden a conteo de fotones; queda fuera del portafolio gaussiano principal, pero se conserva como modo especializado. Una referencia directa para phase retrieval en bajo conteo es \cite{li2022poisson}.
 
-\subsection{Huber}
+\subsection{Poisson-Gaussian}
 
-La loss Huber se construye sobre el residuo de amplitud
+El likelihood mixto \texttt{poisson\_gaussian} usa una aproximacion heteroscedastica con media \(I+b\) y varianza \(I+b+\sigma_r^2\), donde \(I=|\cA(\vx)|^2\). La loss implementada es
+\[
+\cL(\vx)=\operatorname{mean}\left(
+\frac{1}{2}\frac{(I+b-\vy)^2}{I+b+\sigma_r^2}
++\frac{1}{2}\log(I+b+\sigma_r^2)
+\right).
+\]
+
+Los parametros expuestos son \texttt{poisson\_gaussian\_read\_noise\_var}, \texttt{poisson\_gaussian\_background} y \texttt{poisson\_gaussian\_prox\_iters}.
+
+\subsection{Robust LAD/Huber}
+
+El likelihood \texttt{robust} agrupa LAD y Huber sobre el residuo de amplitud
 \[
 \vr = |\cA(\vx)| - \sqrt{\vy}.
 \]
 
-Con parametro \(\delta\), la penalizacion es
+Con \texttt{robust\_loss=huber} y parametro \(\delta=\texttt{robust\_delta}\), la penalizacion es
 \[
 \phi_\delta(\vr)=
 \begin{cases}
@@ -405,7 +444,7 @@ Con parametro \(\delta\), la penalizacion es
 \end{cases}
 \]
 
-El gradiente usa el residuo recortado:
+Con \texttt{robust\_loss=lad}, la penalizacion cambia a \(|r|\). El gradiente de la variante Huber usa el residuo recortado:
 \[
 \nabla \cL(\vx) = \cA^*(\operatorname{clip}(\vr,-\delta,\delta)\odotm \vd).
 \]
@@ -424,7 +463,7 @@ a^* = \max(0, \sqrt{\vy} + s^*).
 \]
 
 \paragraph{Referencia bibliografica.}
-La penalizacion Huber es la construccion clasica para robustez suave frente a outliers y fue introducida en estadistica robusta por Huber \cite{huber1964}.
+La penalizacion Huber es la construccion clasica para robustez suave frente a outliers y fue introducida en estadistica robusta por Huber \cite{huber1964}; la variante LAD se usa cuando se requiere mayor tolerancia a outliers.
 
 \section{Priors}
 

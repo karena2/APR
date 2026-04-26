@@ -17,13 +17,11 @@ class PhaseMaxSolver(Solver):
         return SolverState(x=x0, x0=x0, y=y, metadata={"phasemax_anchor": anchor})
 
     def step(self, state: SolverState, operator: CDPOperator, likelihood, cfg: CDPConfig) -> SolverState:
-        del likelihood
         anchor = state.metadata.get("phasemax_anchor", state.x)
         candidate = state.x + float(cfg.phasemax_step) * anchor
         field = operator.field(candidate)
-        amp = field.abs()
-        radius = state.y.clamp_min(0.0).sqrt()
-        projected_field = field * (radius / amp.clamp_min(float(cfg.eps))).clamp_max(1.0).to(operator.cdtype)
+        rho = max(float(cfg.admm_rho), float(cfg.eps))
+        projected_field = likelihood.prox_field(field, state.y, rho, cfg)
         state.x = project_unit_modulus(operator.field_adjoint(projected_field), float(cfg.eps))
         state.iteration += 1
         return state

@@ -43,14 +43,16 @@ Solvers:
 - `convex`
 
 Likelihoods:
-- `amplitude_l2`
-- `poisson`
-- `huber`
+- `amplitude`
+- `robust`
+- `gaussian`
+- `poisson_gaussian`
 
 Recomendacion practica:
-- `amplitude_l2` como baseline general y default del repo.
-- `poisson` cuando quieras un modelo mas fiel a conteo de fotones o bajo conteo.
-- `huber` como opcion robusta si aparecen outliers o mediciones degradadas.
+- `amplitude` como baseline general y default del repo.
+- `robust` con `robust_loss=huber` o `robust_loss=lad` si aparecen outliers o mediciones degradadas.
+- `gaussian` cuando el modelo operativo sea intensidad con ruido gaussiano homogeneo.
+- `poisson_gaussian` cuando hay readout noise, dark frames o negativos tras sustraccion de fondo.
 
 Priors:
 - `none`
@@ -72,9 +74,9 @@ La configuracion vive en [config/schema.py](/home/enmartz/Projects/colab/nonline
 
 Defaults importantes del estado actual del repo:
 - `init="truncated_spectral"` en la configuracion base.
-- `likelihood="amplitude_l2"` en la configuracion base.
-- Perfil `balanced`: `prior="tv_legacy"` y `likelihood="amplitude_l2"`.
-- Perfil `quality`: `prior="drunet_legacy"` y `likelihood="amplitude_l2"`.
+- `likelihood="amplitude"` en la configuracion base.
+- Perfil `balanced`: `prior="tv_legacy"` y `likelihood="amplitude"`.
+- Perfil `quality`: `prior="drunet_legacy"` y `likelihood="amplitude"`.
 - Presets de priors para demos en [params/prior_defaults.json](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/params/prior_defaults.json).
 - Parametros de solvers alineados con el PDF:
   `raar_beta`, `hio_beta`, `amplitude_flow_gamma`, `admm_rho` y `phasemax_step`.
@@ -171,7 +173,8 @@ Para comparar likelihoods con el baseline principal:
 
 ```bash
 python demos/demo_likelihood.py \
-  --likelihoods amplitude_l2 poisson huber \
+  --likelihoods amplitude robust gaussian poisson_gaussian \
+  --measurement-noise gaussian \
   --dataset-name STL10 \
   --split test \
   --sample-indices 0 1 2 \

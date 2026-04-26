@@ -16,10 +16,10 @@ class RAARSolver(Solver):
         return SolverState(x=x0, x0=x0, y=y)
 
     def step(self, state: SolverState, operator: CDPOperator, likelihood, cfg: CDPConfig) -> SolverState:
-        del likelihood
         beta = float(cfg.raar_beta)
-        obs = operator.observe(state.x, state.y, cfg.eps)
-        proj_measurement = operator.field_adjoint(obs.sqrt_y.to(operator.cdtype) * obs.direction)
+        rho = max(float(cfg.admm_rho), float(cfg.eps))
+        field = operator.field(state.x)
+        proj_measurement = operator.field_adjoint(likelihood.prox_field(field, state.y, rho, cfg))
         proj_object = project_unit_modulus(state.x, float(cfg.eps))
         reflected_measurement = 2.0 * proj_measurement - state.x
         reflected_object = 2.0 * project_unit_modulus(reflected_measurement, float(cfg.eps)) - reflected_measurement
