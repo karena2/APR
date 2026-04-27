@@ -41,7 +41,7 @@ from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "B2 clean-observation baseline for coded diffraction phase retrieval: "
+            "B2 noisy-observation baseline for coded diffraction phase retrieval: "
             "truncated spectral initialization + truncated Wirtinger flow + intensity least-squares."
         )
     )
@@ -57,8 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--max-iters", type=int, default=500)
-    parser.add_argument("--step-size", type=float, default=0.1)
-    parser.add_argument("--amplitude-flow-gamma", type=float, default=0.7)
+    parser.add_argument("--step-size", type=float, default=0.2)
+    parser.add_argument("--amplitude-flow-gamma", type=float, default=0.35)
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=3.0)
@@ -221,11 +221,13 @@ def main() -> None:
     report = {
         "baseline_id": "B2",
         "baseline_name": "twf_clean",
+        "description": "Truncated spectral initialization followed by truncated Wirtinger flow on noisy coded-diffraction intensity observations.",
+        "noise_model": f"snr_db={args.snr_db}",
         "pipeline": {
             "init": "truncated_spectral",
             "solver": "wirtinger_flow",
             "likelihood": "gaussian",
-            "paper_alignment": "TWF-style intensity residual truncation on coded diffraction data; this is the closest block-level implementation available in the repo.",
+            "paper_alignment": "Truncated spectral init plus truncated intensity-residual Wirtinger flow, adapted to the shared noisy CDP benchmark.",
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},

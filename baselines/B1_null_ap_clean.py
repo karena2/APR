@@ -49,7 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B1_null_raar_clean")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B1_null_ap_clean")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
@@ -270,9 +270,9 @@ def main() -> None:
 
     report = {
         "baseline_id": "B1",
-        "baseline_name": "null_raar_clean",
-        "description": "Null initialization followed by RAAR with clean amplitude projection.",
-        "noise_model": "none",
+        "baseline_name": "null_ap_clean",
+        "description": "Null initialization followed by AP with noisy amplitude projection.",
+        "noise_model": f"gaussian_like_measurement_noise_at_snr_db={args.snr_db}",
         "operator": "coded_diffraction",
         "object_model": {
             "source": "faces256/ffhq256 image",
@@ -286,7 +286,7 @@ def main() -> None:
             "likelihood": "amplitude",
             "prior": "none",
             "amplitude_projection_policy": f"snr_db={args.snr_db}, admm_rho=eps for near-exact noisy projection",
-            "reference_measurement_count": "Chen-Fannjiang-Liu use one or two coded diffraction patterns in their setting. This benchmark defaults to eight masks because the shared phase-only CDP protocol without oversampling needs more masks for comparable convergence.",
+            "reference_measurement_count": "Chen-Fannjiang-Liu use one or two coded diffraction patterns in their setting. This benchmark uses four masks under the shared noisy phase-only CDP protocol.",
             "paper_alignment": "projection_solver=ap and init_null_frac=0.5 are the paper-aligned mode; RAAR is kept only as a repo variant.",
             "code_availability": "No official method repository was found during the baseline check.",
         },

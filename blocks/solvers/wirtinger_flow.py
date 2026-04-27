@@ -23,24 +23,20 @@ class WirtingerFlowSolver(Solver):
         intensity = field.abs().square()
         target = state.y.clamp_min(0.0)
         residual = intensity - target
-        field_amp = field.abs().clamp_min(eps)
-        direction = field / field_amp
-
         scale_y = target.mean(dim=(1, 2, 3), keepdim=True).clamp_min(eps)
-        scale_x = intensity.mean(dim=(1, 2, 3), keepdim=True).clamp_min(eps)
         trunc = float(cfg.amplitude_flow_gamma)
         mask = (target >= (1.0 / (1.0 + trunc)) * scale_y).to(field.real.dtype)
-        mask = mask * ((residual.abs() <= trunc * scale_y).to(field.real.dtype))
-        mask = mask * ((intensity >= (1.0 / (1.0 + trunc)) * scale_x).to(field.real.dtype))
+        mask = mask * ((residual.abs() <= 2.0 * trunc * scale_y).to(field.real.dtype))
 
         grad = operator.intensity_vjp(state.x, mask * residual / scale_y)
-        grad = grad / torch.linalg.norm(grad, dim=1, keepdim=True).clamp_min(eps)
+        grad_norm = torch.linalg.norm(grad, dim=1, keepdim=True).clamp_min(eps)
+        grad = grad / grad_norm
 
         step = max(float(cfg.step_size), eps)
-        step = min(step, 0.2)
+        step = min(step * 2.0, 0.5)
         x_next = state.x
         current_loss = likelihood.loss(state.x, state.y, operator, cfg)
-        for _ in range(10):
+        for _ in range(4):
             candidate = project_unit_modulus(state.x - step * grad, eps)
             candidate_loss = likelihood.loss(candidate, state.y, operator, cfg)
             if torch.isfinite(candidate_loss) and candidate_loss <= current_loss:
