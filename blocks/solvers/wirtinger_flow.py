@@ -27,24 +27,15 @@ class WirtingerFlowSolver(Solver):
         trunc = float(cfg.amplitude_flow_gamma)
         mask = (target >= (1.0 / (1.0 + trunc)) * scale_y).to(field.real.dtype)
         mask = mask * ((residual.abs() <= 2.0 * trunc * scale_y).to(field.real.dtype))
-
         grad = operator.intensity_vjp(state.x, mask * residual / scale_y)
-        grad_norm = torch.linalg.norm(grad, dim=1, keepdim=True).clamp_min(eps)
-        grad = grad / grad_norm
 
         step = max(float(cfg.step_size), eps)
         step = min(step * 2.0, 0.5)
-        x_next = state.x
-        current_loss = likelihood.loss(state.x, state.y, operator, cfg)
-        for _ in range(4):
-            candidate = project_unit_modulus(state.x - step * grad, eps)
-            candidate_loss = likelihood.loss(candidate, state.y, operator, cfg)
-            if torch.isfinite(candidate_loss) and candidate_loss <= current_loss:
-                x_next = candidate
-                break
-            step *= 0.5
+        x_next = project_unit_modulus(state.x - step * grad, eps)
+        if not torch.isfinite(likelihood.loss(x_next, state.y, operator, cfg)):
+            x_next = state.x
 
-        state.x = project_unit_modulus(x_next, eps)
+        state.x = x_next
         state.iteration += 1
         state.metadata["wirtinger_flow_step"] = float(step)
         return state

@@ -218,6 +218,8 @@ def main() -> None:
     report = {
         "baseline_id": "B3",
         "baseline_name": "raf_clean",
+        "description": "Weighted maximal-correlation spectral initialization followed by reweighted amplitude flow on noisy coded-diffraction observations.",
+        "noise_model": f"snr_db={args.snr_db}",
         "pipeline": {
             "init": "weighted_maxcorr_spectral",
             "solver": "amplitude_flow",
