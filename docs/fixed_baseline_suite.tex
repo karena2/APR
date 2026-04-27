@@ -6,6 +6,7 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{array}
+\usepackage{amsmath}
 \usepackage{pdflscape}
 \usepackage{caption}
 \usepackage{hyperref}
@@ -33,7 +34,7 @@
 \centering
 \scriptsize
 \renewcommand{\arraystretch}{0.94}
-\caption{Recommended fixed-pipeline baselines for coded diffraction phase retrieval. Each row is a single fixed configuration: one initialization, one solver or update rule, one fidelity model, and one prior. Citations are given only where the row uses a method with a clear literature reference.}
+\caption{Recommended fixed-pipeline baselines for coded diffraction phase retrieval. Each row is a single fixed configuration: one initialization, one solver or update rule, one fidelity model, and one prior. Citations are attached to the specific methodological components used in each baseline.}
 \label{tab:fixed_baseline_suite}
 \begin{tabularx}{\linewidth}{L{1.1cm} L{2.8cm} L{2.8cm} L{2.8cm} L{3.1cm} L{2.8cm} Y}
 \toprule
@@ -41,19 +42,19 @@ ID & Role & Initialization & Solver / update rule & Fidelity / likelihood & Prio
 \midrule
 B0
 & Initialization reference
-& Weighted spectral
+& Truncated spectral
 & None
 & None
 & None
-& Measures the quality of the warm start alone. Spectral initializers are standard references for WF-style phase retrieval~\cite{candes2015wf}. \\
+& Measures the quality of the warm start alone using the canonical truncated spectral warm start. This is the initializer most directly tied to modern WF/TWF theory and provides a clean diagnostic baseline before any iterative solver is applied~\cite{chen2017twf,candes2015wf}. \\
 
 B1
 & Classical CDP projection baseline
-& Orthogonality-promoting
+& Null initialization
 & RAAR
 & Amplitude projection
 & None
-& Strong low-cost baseline for coded diffraction when masks are diverse and the initial estimate falls in a good basin. Orthogonality-promoting initialization follows the SPARTA family~\cite{wang2018sparta}; RAAR is due to Luke~\cite{luke2005raar}. \\
+& Strong low-cost baseline for coded diffraction when masks are diverse and the initial estimate falls in a good basin. The null initializer is the most CDP-specific choice for this projection baseline, and RAAR is the fixed reflection-projection update used for the comparison~\cite{chen2018null,luke2005raar}. \\
 
 B2
 & Wirtinger Flow theory baseline
@@ -61,31 +62,31 @@ B2
 & Truncated Wirtinger Flow
 & Intensity least-squares
 & None
-& Canonical nonconvex baseline with mature theory. Wirtinger Flow is from Candes et al.~\cite{candes2015wf}; the truncated variant follows Chen and Candes~\cite{chen2017twf}. \\
+& Canonical nonconvex baseline with mature theory. Wirtinger Flow is from Cand\`es et al.~\cite{candes2015wf}; the truncated spectral and truncated-gradient variants follow Chen and Cand\`es~\cite{chen2017twf}. \\
 
 B3
 & Amplitude-flow baseline
-& Weighted spectral
+& Weighted maximal-correlation spectral
 & Reweighted Amplitude Flow
 & Amplitude least-squares
 & None
-& Practical default for Gaussian or weakly calibrated noise regimes. Reweighted Amplitude Flow is a strong amplitude-loss reference~\cite{wang2018raf}. \\
+& Practical default when the exact detector statistics are not fully calibrated. RAF is kept as a single fixed amplitude-flow pipeline: weighted maximal-correlation initialization followed by reweighted amplitude-gradient refinements~\cite{wang2018raf}. \\
 
 B4
 & Robust fixed pipeline
 & Robust truncated spectral
 & ADMM
-& Huber amplitude loss
+& LAD amplitude residual
 & TV
-& Handles outliers, hot pixels, saturation, and model mismatch. The robust loss uses Huber's classical penalty~\cite{huber1964}; TV regularization follows Rudin--Osher--Fatemi~\cite{rudin1992tv}. \\
+& Handles outliers, hot pixels, saturation, and model mismatch. The fixed robust choice is LAD within ADMM, because it is the phase-retrieval-specific robust formulation for outlier-contaminated measurements; TV supplies the explicit spatial regularizer~\cite{jiang2017robust,rudin1992tv}. \\
 
 B5
 & Photon-noise statistical baseline
-& Bregman spectral
+& KL-Bregman spectral
 & ADMM
-& Poisson--Gaussian
+& Poisson negative log-likelihood
 & TV
-& Matches low-photon and readout-noise regimes. Poisson phase retrieval is used as the low-count statistical reference~\cite{li2022poisson}; TV follows Rudin--Osher--Fatemi~\cite{rudin1992tv}. \\
+& Matches the low-photon-count regime. The fixed statistical choice is Poisson NLL, paired with a KL/Bregman spectral warm start for consistency with photon-counting data and TV as the explicit regularizer~\cite{li2022poisson,yonel2022bregman,rudin1992tv}. \\
 
 B6
 & Modern PnP baseline
@@ -93,7 +94,7 @@ B6
 & PnP-ADMM
 & Poisson--Gaussian
 & DRUNet denoiser
-& Represents the modern denoising-prior family. DRUNet as a plug-and-play deep denoiser follows DPIR~\cite{zhang2022dpir}. \\
+& Represents the modern denoising-prior family. PnP-ADMM for masked coherent diffractive imaging follows Song--Lam~\cite{song2022maskedcdi}; DRUNet as a plug-and-play deep denoiser follows DPIR~\cite{zhang2022dpir}; Poisson--Gaussian noise modeling follows Seifert et al.~\cite{seifert2023poissongaussian}. \\
 
 B7
 & Convex sanity check
@@ -106,10 +107,10 @@ B7
 B8
 & Strong-prior rescue baseline
 & Spectral
-& PnP-ADMM
-& Poisson
-& Diffusion prior
-& Tests whether very strong image priors solve ambiguous far-field cases. The diffusion-prior component follows modern ADM-style diffusion backbones~\cite{dhariwal2021adm}. \\
+& CDP-adapted DiffFPR diffusion-guided refinement
+& Poisson negative log-likelihood
+& DiffFPR diffusion prior
+& Tests whether a strong learned prior resolves ambiguous far-field CDP cases. DiffFPR is used as a phase-retrieval-specific diffusion-prior template, but its data-consistency step is adapted to the common coded-diffraction operator used by the rest of the suite~\cite{li2024difffpr}. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -118,10 +119,216 @@ B8
 \paragraph{Recommended reporting protocol.}
 The minimum fixed suite for the paper should include B1--B6. B0 is a diagnostic, while B7 and B8 are extended baselines for small-scale verification or hard ambiguous cases. All methods should be evaluated under the same measurement operator, sample set, noise level, iteration or time budget, and phase-aligned metrics.
 
-\paragraph{Implementation mapping.}
-The current codebase already covers most of B1, B3, B4, B5, and part of B6 through RAAR, amplitude flow, ADMM, robust/amplitude/Poisson--Gaussian likelihoods, TV, and denoiser priors. The main missing pieces for full alignment are an explicit TWF baseline, the orthogonality-promoting and Bregman spectral initializers if they are not already exposed as named modes, diffusion-prior integration under the same evaluation protocol, and a true PhaseMax reference.
+\paragraph{Ambiguity pruning rule.}
+Each baseline below is intentionally fixed to one initialization, one solver, one likelihood, and one prior. When the source review listed a family of plausible blocks, the table keeps the most method-specific option for that regime: null initialization for the CDP projection baseline, LAD for robust ADMM with outliers, Poisson NLL for the low-count photon baseline, Poisson--Gaussian only for the readout-noise PnP baseline, and DiffFPR for the strong diffusion-prior rescue baseline.
 
-\begin{thebibliography}{9}
+
+\paragraph{CDP benchmark and adaptation policy.}
+The benchmark remains coded diffraction phase retrieval throughout the paper. All baselines, including methods originally introduced for related Fourier phase-retrieval settings, must be evaluated through the same coded-diffraction forward model
+\[
+    \mathcal{A}_{\mathrm{CDP}}(x)
+    = \left\{\mathcal{F}(M_\ell \odot x)\right\}_{\ell=1}^{L},
+    \qquad
+    y_\ell \sim p\!\left(y_\ell \mid \left|\mathcal{F}(M_\ell \odot x)\right|^2\right),
+\]
+where $M_\ell$ are the coded masks, $L$ is the number of coded diffraction measurements, and $p(\cdot)$ is the noise model selected for the experiment. The adjoint used by all gradient, spectral, and ADMM-style methods must be the matched CDP adjoint
+\[
+    \mathcal{A}_{\mathrm{CDP}}^\ast(z)
+    = \sum_{\ell=1}^{L}\overline{M_\ell}\odot\mathcal{F}^{-1}(z_\ell),
+\]
+with the same FFT normalization convention used in the forward operator.
+
+If a method was not originally developed for CDP, only the data-consistency operator is adapted; the benchmark itself is not changed. For example, PhaseMax uses a CDP spectral anchor and CDP measurement rows, while DiffFPR is treated as a diffusion-prior reconstruction template whose projection, likelihood, and gradient steps are replaced by their CDP counterparts. This prevents the comparison from mixing oversampled Fourier PR and coded diffraction PR in the same results table.
+
+\paragraph{Dataset and split protocol.}
+The main benchmark dataset is an FFHQ-derived CDP benchmark, denoted \textbf{FFHQ-CDP-1K}. FFHQ is used only as the source of ground-truth image amplitudes and as the in-domain prior domain for the pretrained diffusion model; the inverse problem remains coded diffraction phase retrieval. Every FFHQ image is converted into a CDP test instance by applying the same coded masks and the same CDP forward operator $\mathcal{A}_{\mathrm{CDP}}$ defined above.
+
+For compatibility with the pretrained \texttt{ffhq\_10m.pt} diffusion checkpoint used by DPS and reused by DiffFPR, the evaluation split should follow the FFHQ $256\times256$ convention associated with that checkpoint: images \texttt{00000.png}--\texttt{00999.png} are the 1K evaluation set, and images \texttt{01000.png}--\texttt{49999.png} correspond to the 49K training/domain set used for the FFHQ diffusion prior~\cite{dpsRepo,daviRepo}. DiffFPR's released repository asks the user to download \texttt{ffhq\_10m.pt} and rename it consistently for its inference code, so this split is the cleanest way to keep B8 in-domain without retraining the diffusion model~\cite{difffprRepo}. The tiny \texttt{demo\_test} folder released with DiffFPR should be used only as an implementation smoke test, not as the final quantitative split.
+
+The recommended primary split is therefore
+\[
+    \mathcal{D}_{\mathrm{main}}
+    = \{\texttt{00000.png},\ldots,\texttt{00999.png}\},
+\]
+resized or center-cropped to $256\times256$ before generating CDP measurements. A smaller deterministic development subset may be used for debugging,
+\[
+    \mathcal{D}_{\mathrm{dev}}
+    = \{\texttt{00000.png},\ldots,\texttt{00099.png}\},
+\]
+but the final table should state whether it reports the full 1K split or the 100-image development subset.
+
+For each image in the split, generate the CDP measurements once and store them. The default CDP setting should specify image size, number of masks, mask distribution, oversampling if any, photon budget, readout variance, background level, outlier rate, and mask seed. Recommended regimes are:
+\begin{itemize}
+    \item \textbf{Clean/high-SNR CDP}: baseline comparison for B1--B3;
+    \item \textbf{Low-count Poisson CDP}: statistical comparison for B5;
+    \item \textbf{Poisson--Gaussian CDP}: readout-noise comparison for B6;
+    \item \textbf{Outlier/saturation CDP}: robust comparison for B4;
+    \item \textbf{Hard ambiguous CDP}: small declared subset for B7 and B8.
+\end{itemize}
+All methods, including B8, must use these stored CDP measurements. The FFHQ split fixes only the image domain and the pretrained-prior domain; it does not replace CDP with oversampled Fourier phase retrieval.
+
+\paragraph{Problem instances and saved data.}
+Each test instance should be generated once and reused by every baseline. A stored instance should include the ground-truth object $x_\star$, masks $\{M_\ell\}_{\ell=1}^{L}$, the measurement tensor $y$, amplitude data $\sqrt{y+\epsilon}$ when needed, the noise parameters, the random seed, the FFT convention, and the support or valid-pixel mask if applicable. This avoids silent differences in photon scaling, mask realization, or defective-pixel sampling across methods.
+
+For synthetic CDP experiments with ground truth, the recommended object model is
+\[
+    x_\star = a\exp(i\phi),
+\]
+where $a$ is a normalized amplitude image and $\phi$ is a smooth, piecewise-smooth, or structured phase map. If a real-image pretrained prior is used as part of a CDP-adapted baseline, the paper must state whether the prior is applied to amplitude, real/imaginary channels, or amplitude/phase channels. The data-fidelity term must still be computed using the complex CDP forward model.
+
+\paragraph{Fairness budget.}
+A fixed iteration count is not always a fair budget because RAAR, RAF, ADMM, PnP-ADMM, PhaseMax, and diffusion-prior methods have very different per-iteration costs. The main table should therefore report both quality and cost. At minimum, use one of the following budget policies and state it explicitly:
+\begin{itemize}
+    \item equal wall-clock time per test instance;
+    \item equal number of applications of $\mathcal{A}_{\mathrm{CDP}}$ and $\mathcal{A}_{\mathrm{CDP}}^\ast$;
+    \item fixed method-specific convergence criteria plus reported time-to-threshold.
+\end{itemize}
+For expensive baselines such as PhaseMax and CDP-adapted DiffFPR, it is acceptable to report them on a smaller declared subset, but the subset must be deterministic and shared with the proposed method.
+
+\paragraph{Normalization and noise protocol.}
+All methods must use the same image scaling, mask scaling, photon budget, background level, and readout variance. For Poisson experiments, intensities should be converted to physical counts before sampling; Poisson noise should not be applied to arbitrary normalized floating-point intensities without specifying the photon budget. For Poisson--Gaussian experiments, dark-current or readout variance parameters should be stored with the instance, and negative values after background subtraction should not be clipped unless the likelihood definition explicitly requires it.
+
+\paragraph{Recommended implementation order.}
+The safest implementation path is to validate the common infrastructure before adding expensive priors:
+\begin{enumerate}
+    \item implement and test $\mathcal{A}_{\mathrm{CDP}}$, $\mathcal{A}_{\mathrm{CDP}}^\ast$, FFT normalization, mask broadcasting, and phase alignment;
+    \item implement B0 to validate the spectral scale and diagnostic warm start;
+    \item implement B1 and B3 as the first fast iterative baselines;
+    \item implement B2 after the amplitude-flow path is stable;
+    \item implement B5 and B4 once Poisson noise, TV, and outlier injection are reproducible;
+    \item implement B6 after the ADMM logging and denoiser interface are stable;
+    \item implement B7 and B8 last, because they are verification or strong-prior baselines rather than infrastructure baselines.
+\end{enumerate}
+
+\paragraph{Unified baseline interface.}
+Every baseline should be callable through the same interface,
+\[
+    \texttt{run\_baseline(problem, config)}
+    \rightarrow
+    (\hat{x},\ \texttt{logs},\ \texttt{metrics}),
+\]
+where \texttt{problem} stores the CDP instance and \texttt{config} stores method hyperparameters. Logs should include the measurement residual curve, likelihood curve when applicable, runtime, number of forward/adjoint calls, stopping reason, NaN/divergence flags, and peak GPU memory when available. Final tables should include failed runs rather than silently removing them.
+
+\paragraph{Minimal configuration record.}
+For reproducibility, each baseline run should be associated with a small configuration file. A minimal record is:
+\begin{verbatim}
+method_id: B3
+operator: coded_diffraction
+image_size: 256
+num_masks: 4
+fft_normalization: unitary
+noise_model: poisson
+photon_budget: 1.0e4
+readout_sigma: 0.0
+mask_seed: 0
+noise_seed: 0
+init_seed: 0
+max_iter: 1000
+stopping:
+  residual_tol: 1.0e-6
+  patience: 50
+metrics:
+  - rel_error_phase_aligned
+  - amplitude_error
+  - phase_rmse
+  - measurement_residual
+  - nll
+  - runtime
+  - peak_memory
+\end{verbatim}
+The exact values can change by experiment, but the fields should be present for every baseline.
+
+\paragraph{Common failure modes to check.}
+Before running the full suite, verify three details carefully. First, the FFT convention must be identical in the forward operator, adjoint, spectral initializer, and solver. Second, all ground-truth errors must be computed after global phase alignment and any additional declared CDP ambiguity alignment. Third, the same measured data $y$ must be passed to all methods; regenerating noise inside individual baseline scripts invalidates the comparison.
+
+
+\paragraph{Results reporting table.}
+A phase-retrieval comparison should not be reported with a single score. The reconstruction is identifiable only up to a global phase, and, in some far-field settings, up to additional valid symmetries. Therefore, all reconstruction errors must be computed after the allowed alignment. Following common phase-retrieval benchmarks, the primary ground-truth metric is the phase-aligned relative error, while the primary measurement-domain metric is the relative residual. For experimental data without ground truth, likelihood-based scores and held-out/free likelihood metrics should be reported to reduce the risk of rewarding overfitting to detector noise~\cite{chandra2017phasepack,fannjiang2020numerics,favrenicolin2020freellk}.
+
+Let $\mathcal{A}$ denote the full coded-diffraction forward operator, $x_\star$ the ground-truth object when available, and $\hat{x}$ the reconstruction. The default aligned object error is
+\[
+    \mathrm{RE}_x = \min_{\phi \in [0,2\pi)}
+    \frac{\|e^{i\phi}\hat{x}-x_\star\|_2}{\|x_\star\|_2}.
+\]
+If the benchmark admits shifts, conjugate inversion, or other physical ambiguities, the minimization set must be expanded and explicitly stated.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.12}
+\caption{Recommended metric set for reporting coded-diffraction phase-retrieval results. Metrics marked as ground-truth metrics are reported only for synthetic or calibrated datasets where $x_\star$ is available. Experimental datasets should emphasize measurement residuals, likelihood scores, runtime, and held-out/free likelihood metrics.}
+\label{tab:metric_definitions}
+\begin{tabularx}{\linewidth}{L{4.0cm} L{6.5cm} Y}
+\toprule
+Metric & Definition / reporting form & Use case \\
+\midrule
+Phase-aligned relative error, $\mathrm{RE}_x \downarrow$ &
+$\min_{\phi}\|e^{i\phi}\hat{x}-x_\star\|_2/\|x_\star\|_2$ &
+Primary ground-truth reconstruction metric \\
+
+Amplitude error, $\mathrm{RE}_{|x|} \downarrow$ &
+$\||\hat{x}|-|x_\star|\|_2/\||x_\star|\|_2$ &
+Useful when amplitude quality matters more than absolute complex field \\
+
+Phase RMSE, $\mathrm{RMSE}_{\angle x} \downarrow$ &
+RMSE of the wrapped phase difference after object alignment and valid support masking &
+Complex-valued CDP, holography, phase imaging \\
+
+Measurement residual, $\mathrm{RR}_y \downarrow$ &
+$\|\sqrt{y+\epsilon}-|\mathcal{A}\hat{x}|\|_2/\|\sqrt{y+\epsilon}\|_2$ or the corresponding intensity residual &
+All datasets, including experimental data \\
+
+Likelihood score, $\mathrm{NLL} \downarrow$ or free NLL $\downarrow$ &
+Negative log-likelihood under the chosen noise model: Poisson, Poisson--Gaussian, robust amplitude, etc. &
+Low-count, readout-noise, and experimental regimes \\
+
+PSNR / SSIM $\uparrow$ &
+Computed on aligned amplitude, intensity, or phase image, depending on the task &
+Image-like ground-truth benchmarks \\
+
+Success rate $\uparrow$ &
+$\Pr(\mathrm{RE}_x < \tau_{\mathrm{RE}} \;\text{and}\; \mathrm{RR}_y < \tau_{\mathrm{RR}})$ &
+Random restarts, multiple masks, and noisy regimes \\
+
+Efficiency $\downarrow$ &
+Wall-clock time, iterations, time-to-threshold, and peak memory &
+All comparisons \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{landscape}
+\begin{table}[t]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.02}
+\caption{Main results table template for comparing the proposed method against the fixed baseline suite. Use one copy of this table per dataset or regime, for example high-SNR CDP, low photon count, readout noise, outliers, mask mismatch, or hard ambiguous cases. Each numerical entry should be reported as mean $\pm$ std over test instances and random seeds. Mark unavailable ground-truth metrics as N/A for experimental data.}
+\label{tab:results_report_template}
+\begin{tabularx}{\linewidth}{L{1.55cm} Y L{1.55cm} L{1.55cm} L{1.55cm} L{1.55cm} L{1.85cm} L{1.65cm} L{1.45cm} L{1.55cm}}
+\toprule
+Method & Pipeline tag & $\mathrm{RE}_x \downarrow$ & $\mathrm{RE}_{|x|} \downarrow$ & Phase RMSE $\downarrow$ & $\mathrm{RR}_y \downarrow$ & NLL / free NLL $\downarrow$ & PSNR / SSIM $\uparrow$ & Success $\uparrow$ & Time / iters $\downarrow$ \\
+\midrule
+B0 & Truncated spectral initializer only & -- & -- & -- & -- & -- & -- & -- & -- \\
+B1 & Null initialization + RAAR + amplitude projection & -- & -- & -- & -- & -- & -- & -- & -- \\
+B2 & Truncated spectral + TWF + intensity least-squares & -- & -- & -- & -- & -- & -- & -- & -- \\
+B3 & Weighted maximal-correlation spectral + RAF + amplitude least-squares & -- & -- & -- & -- & -- & -- & -- & -- \\
+B4 & Robust truncated spectral + ADMM + LAD + TV & -- & -- & -- & -- & -- & -- & -- & -- \\
+B5 & KL-Bregman spectral + ADMM + Poisson NLL + TV & -- & -- & -- & -- & -- & -- & -- & -- \\
+B6 & Bregman spectral + PnP-ADMM + Poisson--Gaussian + DRUNet & -- & -- & -- & -- & -- & -- & -- & -- \\
+B7 & Spectral anchor + PhaseMax & -- & -- & -- & -- & -- & -- & -- & -- \\
+B8 & Spectral + CDP-adapted DiffFPR + Poisson NLL + diffusion prior & -- & -- & -- & -- & -- & -- & -- & -- \\
+Proposed & Agent-selected or learned pattern-optimization method & -- & -- & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+
+\paragraph{Implementation mapping.}
+The current codebase already covers most of B1, B3, B4, B5, and part of B6 through RAAR, amplitude flow, ADMM, robust/amplitude/Poisson/Poisson--Gaussian likelihoods, TV, and denoiser priors. The main missing pieces for full CDP alignment are an explicit TWF baseline using $\mathcal{A}_{\mathrm{CDP}}$ and $\mathcal{A}_{\mathrm{CDP}}^\ast$, null initialization as a named mode, KL-Bregman spectral initialization, LAD-ADMM as the fixed robust baseline, PhaseMax with a CDP spectral anchor, and CDP-adapted DiffFPR where the diffusion prior is retained but all data-consistency operations use the coded-diffraction operator. No baseline should switch the benchmark to a non-CDP measurement model.
+
+
+\begin{thebibliography}{99}
 \bibitem{candes2015wf}
 E. J. Cand\`es, X. Li, and M. Soltanolkotabi,
 ``Phase retrieval via Wirtinger flow: Theory and algorithms,''
@@ -132,10 +339,10 @@ D. R. Luke,
 ``Relaxed averaged alternating reflections for diffraction imaging,''
 \emph{Inverse Problems}, vol. 21, no. 1, pp. 37--50, 2005.
 
-\bibitem{wang2018sparta}
-G. Wang, G. B. Giannakis, and Y. C. Eldar,
-``SPARTA: Sparse phase retrieval via truncated amplitude flow,''
-\emph{IEEE Transactions on Signal Processing}, vol. 66, no. 2, pp. 479--491, 2018.
+\bibitem{chen2018null}
+P. Chen, A. Fannjiang, and G.-R. Liu,
+``Phase retrieval with one or two diffraction patterns by alternating projections with the null initialization,''
+\emph{Journal of Fourier Analysis and Applications}, vol. 24, no. 3, pp. 719--758, 2018.
 
 \bibitem{chen2017twf}
 Y. Chen and E. J. Cand\`es,
@@ -147,10 +354,15 @@ G. Wang, G. B. Giannakis, Y. Saad, and J. Chen,
 ``Phase retrieval via reweighted amplitude flow,''
 \emph{IEEE Transactions on Signal Processing}, vol. 66, no. 11, pp. 2818--2833, 2018.
 
-\bibitem{huber1964}
-P. J. Huber,
-``Robust estimation of a location parameter,''
-\emph{The Annals of Mathematical Statistics}, vol. 35, no. 1, pp. 73--101, 1964.
+\bibitem{yonel2022bregman}
+B. Yonel and B. Yazici,
+``A spectral estimation framework for phase retrieval via Bregman divergence minimization,''
+\emph{SIAM Journal on Imaging Sciences}, vol. 15, no. 2, pp. 491--520, 2022.
+
+\bibitem{jiang2017robust}
+X. Jiang, H. C. So, and X. Liu,
+``Robust phase retrieval via ADMM with outliers,''
+arXiv:1702.06157, 2017.
 
 \bibitem{rudin1992tv}
 L. I. Rudin, S. Osher, and E. Fatemi,
@@ -158,9 +370,19 @@ L. I. Rudin, S. Osher, and E. Fatemi,
 \emph{Physica D: Nonlinear Phenomena}, vol. 60, no. 1--4, pp. 259--268, 1992.
 
 \bibitem{li2022poisson}
-J. Li, K. Lange, and J. A. Fessler,
+Z. Li, K. Lange, and J. A. Fessler,
 ``Poisson phase retrieval in very low-count regimes,''
-\emph{IEEE Transactions on Computational Imaging}, vol. 8, pp. 1277--1290, 2022.
+\emph{IEEE Transactions on Computational Imaging}, vol. 8, pp. 838--850, 2022.
+
+\bibitem{seifert2023poissongaussian}
+J. Seifert, Y. Shao, R. van Dam, D. Bouchet, T. van Leeuwen, and A. P. Mosk,
+``Maximum-likelihood estimation in ptychography in the presence of Poisson--Gaussian noise statistics,''
+\emph{Optics Letters}, vol. 48, no. 22, pp. 6027--6030, 2023.
+
+\bibitem{song2022maskedcdi}
+L. Song and E. Y. Lam,
+``Fast and robust phase retrieval for masked coherent diffractive imaging,''
+\emph{Photonics Research}, vol. 10, no. 3, pp. 758--768, 2022.
 
 \bibitem{zhang2022dpir}
 K. Zhang, Y. Li, W. Zuo, L. Zhang, L. Van Gool, and R. Timofte,
@@ -172,10 +394,41 @@ T. Goldstein and C. Studer,
 ``PhaseMax: Convex phase retrieval via basis pursuit,''
 \emph{IEEE Transactions on Information Theory}, vol. 64, no. 4, pp. 2675--2689, 2018.
 
-\bibitem{dhariwal2021adm}
-P. Dhariwal and A. Nichol,
-``Diffusion models beat GANs on image synthesis,''
-in \emph{Advances in Neural Information Processing Systems 34}, 2021.
+\bibitem{li2024difffpr}
+J. Li and C. Wang,
+``DiffFPR: Diffusion Prior for Oversampled Fourier Phase Retrieval,''
+in \emph{Proceedings of the 41st International Conference on Machine Learning}, Proceedings of Machine Learning Research, vol. 235, pp. 28673--28687, 2024.
+
+\bibitem{dpsRepo}
+DPS2022,
+``Diffusion Posterior Sampling for General Noisy Inverse Problems,''
+GitHub repository, \url{https://github.com/DPS2022/diffusion-posterior-sampling}.
+
+\bibitem{daviRepo}
+S. Lee, D. Park, I. Kong, and H. J. Kim,
+``DAVI: Diffusion Prior-Based Amortized Variational Inference for Noisy Inverse Problems,''
+GitHub repository, \url{https://github.com/mlvlab/DAVI}.
+
+\bibitem{difffprRepo}
+J. Li and C. Wang,
+``DiffFPR: Diffusion Prior for Oversampled Fourier Phase Retrieval,''
+GitHub repository, \url{https://github.com/Chilie/DiffFPR}.
+
+\bibitem{chandra2017phasepack}
+R. Chandra, Z. Zhong, J. Hontz, V. McCulloch, C. Studer, T. Goldstein, and D. J. Brady,
+``PhasePack: A phase retrieval library,''
+arXiv:1711.09777, 2017.
+
+\bibitem{fannjiang2020numerics}
+A. Fannjiang and T. Strohmer,
+``The numerics of phase retrieval,''
+\emph{Acta Numerica}, vol. 29, pp. 125--228, 2020.
+
+\bibitem{favrenicolin2020freellk}
+V. Favre-Nicolin, J. Coraux, M. I. Richard, and H. Renevier,
+``Free log-likelihood as an unbiased metric for coherent diffractive imaging,''
+\emph{Scientific Reports}, vol. 10, article 2664, 2020.
+
 \end{thebibliography}
 
 \end{document}
