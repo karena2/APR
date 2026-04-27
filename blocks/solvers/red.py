@@ -25,20 +25,22 @@ class REDSolver(Solver):
             raise RuntimeError("REDSolver.initialize() must receive a prior object before stepping.")
 
         eps = float(cfg.eps)
-        step_size = max(float(cfg.step_size), eps)
         lam = max(float(cfg.prior_strength), 0.0)
-        data_grad = likelihood.gradient(state.x, state.y, operator, cfg)
+        rho = max(float(cfg.step_size), eps)
+
+        field = operator.field(state.x)
+        field_proj = likelihood.prox_field(field, state.y, rho, cfg)
+        x_data = project_unit_modulus(operator.field_adjoint(field_proj), eps)
 
         use_denoiser = lam > 0.0 and (int(cfg.prior_every) <= 1 or (state.iteration + 1) % int(cfg.prior_every) == 0)
         if use_denoiser:
-            x_denoised = project_unit_modulus(prior.apply(state.x, cfg), eps)
-            red_grad = state.x - x_denoised
+            x_denoised = project_unit_modulus(prior.apply(x_data, cfg), eps)
+            x_next = project_unit_modulus((1.0 - lam) * x_data + lam * x_denoised, eps)
         else:
-            red_grad = torch.zeros_like(state.x)
+            x_next = x_data
 
-        x_next = state.x - step_size * (data_grad + lam * red_grad)
-        state.x = project_unit_modulus(x_next, eps)
+        state.x = x_next
         state.iteration += 1
-        state.metadata["red_data_grad_norm"] = float(torch.linalg.norm(data_grad.reshape(data_grad.shape[0], -1), dim=1).mean().item())
-        state.metadata["red_prior_grad_norm"] = float(torch.linalg.norm(red_grad.reshape(red_grad.shape[0], -1), dim=1).mean().item())
+        state.metadata["red_field_residual"] = float(torch.linalg.norm((field_proj - field).reshape(field.shape[0], -1), dim=1).mean().item())
+        state.metadata["red_prior_used"] = bool(use_denoiser)
         return state

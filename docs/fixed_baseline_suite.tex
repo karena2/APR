@@ -34,7 +34,7 @@
 \centering
 \scriptsize
 \renewcommand{\arraystretch}{0.94}
-\caption{Recommended fixed-pipeline baselines for coded diffraction phase retrieval. Each row is a single fixed configuration: one initialization, one solver or update rule, one fidelity model, and one prior. Citations are attached to the specific methodological components used in each baseline.}
+\caption{Recommended fixed-pipeline baselines for coded diffraction phase retrieval. This updated table includes B9 RED alongside B0--B8. Each row is a single fixed configuration: one initialization, one solver or update rule, one fidelity model, and one prior. Citations are attached to the specific methodological components used in each baseline.}
 \label{tab:fixed_baseline_suite}
 \begin{tabularx}{\linewidth}{L{1.1cm} L{2.8cm} L{2.8cm} L{2.8cm} L{3.1cm} L{2.8cm} Y}
 \toprule
@@ -46,7 +46,7 @@ B0
 & None
 & None
 & None
-& Measures the quality of the warm start alone using the canonical truncated spectral warm start. This is the initializer most directly tied to modern WF/TWF theory and provides a clean diagnostic baseline before any iterative solver is applied~\cite{chen2017twf,candes2015wf}. \\
+& Measures the quality of the warm start alone using the canonical truncated spectral warm start. This is the initializer most directly tied to modern WF/TWF theory and provides a clean diagnostic baseline before any iterative solver is applied~\cite{chen2017twf}. \\
 
 B1
 & Classical CDP projection baseline
@@ -54,7 +54,7 @@ B1
 & RAAR
 & Amplitude projection
 & None
-& Strong low-cost baseline for coded diffraction when masks are diverse and the initial estimate falls in a good basin. The null initializer is the most CDP-specific choice for this projection baseline, and RAAR is the fixed reflection-projection update used for the comparison~\cite{chen2018null,luke2005raar}. \\
+& Strong low-cost baseline for coded diffraction when masks are diverse and the initial estimate falls in a good basin. The null initializer is the most CDP-specific choice for this projection baseline, and RAAR is the fixed reflection-projection update used for the comparison~\cite{chen2018null}. \\
 
 B2
 & Wirtinger Flow theory baseline
@@ -62,7 +62,7 @@ B2
 & Truncated Wirtinger Flow
 & Intensity least-squares
 & None
-& Canonical nonconvex baseline with mature theory. Wirtinger Flow is from Cand\`es et al.~\cite{candes2015wf}; the truncated spectral and truncated-gradient variants follow Chen and Cand\`es~\cite{chen2017twf}. \\
+& Canonical nonconvex baseline with mature theory. Wirtinger Flow is from Cand\`es et al.~\cite{candes2015wf}. \\
 
 B3
 & Amplitude-flow baseline
@@ -73,28 +73,28 @@ B3
 & Practical default when the exact detector statistics are not fully calibrated. RAF is kept as a single fixed amplitude-flow pipeline: weighted maximal-correlation initialization followed by reweighted amplitude-gradient refinements~\cite{wang2018raf}. \\
 
 B4
-& Robust ADMM baseline
+& Robust ADMM baseline (LAD)
 & Robust truncated spectral
 & ADMM
 & LAD amplitude residual
 & TV
-& Handles outliers, hot pixels, saturation, and model mismatch. The fixed robust choice is LAD within ADMM, following the outlier-robust phase-retrieval formulation of Jiang et al.; TV supplies the explicit spatial regularizer~\cite{jiang2017robust,rudin1992tv}. \\
+& Handles outliers, hot pixels, saturation, and model mismatch. The fixed robust choice is LAD within ADMM, following the outlier-robust phase-retrieval formulation of Jiang et al.~\cite{jiang2017robust}. \\
 
 B5
-& Low-count Poisson baseline
+& Low-count Poisson baseline (Poisson NLL)
 & KL-Bregman spectral
 & ADMM
 & Poisson negative log-likelihood
 & TV
-& Matches the low-photon-count regime. The fixed statistical choice is Poisson NLL, paired with a KL/Bregman spectral warm start for consistency with photon-counting data and TV as the explicit regularizer~\cite{li2022poisson,yonel2022bregman,rudin1992tv}. \\
+& Matches the low-photon-count regime. The fixed statistical choice is Poisson NLL, paired with a KL/Bregman spectral warm start for consistency with photon-counting data~\cite{li2022poisson}. \\
 
 B6
-& Poisson-Gaussian PnP baseline
+& Poisson-Gaussian PnP baseline (DRUNet)
 & Bregman spectral
 & PnP-ADMM
 & Poisson--Gaussian
 & DRUNet denoiser
-& Represents the modern denoising-prior family. PnP-ADMM for masked coherent diffractive imaging follows Song--Lam; DRUNet as a plug-and-play deep denoiser follows DPIR; Poisson--Gaussian noise modeling follows Seifert et al.~\cite{song2022maskedcdi,zhang2022dpir,seifert2023poissongaussian}. \\
+& Represents the modern denoising-prior family. PnP-ADMM for masked coherent diffractive imaging follows Song--Lam~\cite{song2022maskedcdi}. \\
 
 B7
 & Convex sanity check
@@ -105,7 +105,7 @@ B7
 & Useful for small or medium instances, verification, and failure analysis. PhaseMax provides the convex anchored phase-retrieval reference~\cite{goldstein2018phasemax}. \\
 
 B8
-& Diffusion-prior rescue baseline
+& Diffusion-prior rescue baseline (DiffFPR)
 & Spectral
 & CDP-adapted DiffFPR diffusion-guided refinement
 & Poisson negative log-likelihood
@@ -113,12 +113,12 @@ B8
 & Tests whether a strong learned prior resolves ambiguous far-field CDP cases. DiffFPR is used as a phase-retrieval-specific diffusion-prior template, but its data-consistency step is adapted to the common coded-diffraction operator used by the rest of the suite~\cite{li2024difffpr}. \\
 
 B9
-& RED denoising baseline
+& RED denoising baseline (DRUNet)
 & Truncated spectral
 & RED update
 & Amplitude least-squares
 & DRUNet denoiser
-& Regularization by denoising for CDP. This baseline keeps the same CDP forward model and uses the denoiser only through the RED regularizer term, as in the RED framework itself and phase-retrieval RED / denoising variants~\cite{romano2017red,wu2019onred,wang2020deepdenoising,li2018redfp}. \\
+& Regularization by denoising for CDP. This baseline keeps the same CDP forward model and uses the denoiser only through the RED regularizer term, as in the phase-retrieval RED / denoising variants~\cite{wu2019onred}. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -325,6 +325,7 @@ B5 & KL-Bregman spectral + ADMM + Poisson NLL + TV & -- & -- & -- & -- & -- & --
 B6 & Bregman spectral + PnP-ADMM + Poisson--Gaussian + DRUNet & -- & -- & -- & -- & -- & -- & -- & -- \\
 B7 & Spectral anchor + PhaseMax & -- & -- & -- & -- & -- & -- & -- & -- \\
 B8 & Spectral + CDP-adapted DiffFPR + Poisson NLL + diffusion prior & -- & -- & -- & -- & -- & -- & -- & -- \\
+B9 & Truncated spectral + RED + amplitude + DRUNet & -- & -- & -- & -- & -- & -- & -- & -- \\
 Proposed & Agent-selected or learned pattern-optimization method & -- & -- & -- & -- & -- & -- & -- & -- \\
 \bottomrule
 \end{tabularx}

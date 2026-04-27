@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "B9 RED baseline for coded diffraction phase retrieval: "
-            "truncated spectral init, RED updates, amplitude fidelity, and DRUNet denoiser."
+            "truncated spectral init, alternating measurement projection, RED denoising, and DRUNet."
         )
     )
     parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
@@ -58,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--max-iters", type=int, default=300)
     parser.add_argument("--step-size", type=float, default=0.2)
-    parser.add_argument("--prior-strength", type=float, default=0.02)
+    parser.add_argument("--prior-strength", type=float, default=0.10)
     parser.add_argument("--prior-every", type=int, default=1)
     parser.add_argument("--deep-prior-pretrained", type=str, default="download")
     parser.add_argument("--prior-domain", type=str, default="phase", choices=["phase", "real_imag", "amplitude_phase"])
@@ -222,7 +222,7 @@ def main() -> None:
             "solver": "red",
             "likelihood": "amplitude",
             "prior": "drunet_legacy",
-            "paper_alignment": "RED-style CDP baseline using a denoiser prior as the regularizer term.",
+            "paper_alignment": "Alternating measurement projection plus denoising, closer to iterative RED-style phase retrieval than a plain gradient RED loop.",
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
