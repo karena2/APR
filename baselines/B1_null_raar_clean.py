@@ -21,6 +21,7 @@ from baselines.B0_truncated_spectral_clean import (
     load_phase_object,
     make_operator,
     measurement_residual,
+    observe_cdp,
     relative_error,
     resolve_device,
     save_sample_figure,
@@ -56,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
+    parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--max-iters", type=int, default=500)
     parser.add_argument("--projection-solver", type=str, default="ap", choices=["ap", "raar"])
     parser.add_argument("--raar-beta", type=float, default=0.75)
@@ -84,7 +86,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         init_null_frac=args.init_null_frac,
         init_project=args.init_project,
         eps=args.eps,
-        snr_db=300.0,
+        snr_db=args.snr_db,
         seed=args.seed,
         precision=args.precision,
         device=str(device),
@@ -189,7 +191,7 @@ def main() -> None:
 
     for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
-        y = operator.intensity(x_true)
+        y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
 
         if device.type == "cuda":
             torch.cuda.synchronize()
@@ -230,6 +232,7 @@ def main() -> None:
         if args.save_figures:
             row["figure_path"] = save_sample_figure(
                 x_true=x_true,
+                observation=y,
                 x_hat_aligned=x_hat_aligned,
                 gt_gray=gt_gray,
                 row=row,
@@ -282,7 +285,7 @@ def main() -> None:
             "solver": args.projection_solver,
             "likelihood": "amplitude",
             "prior": "none",
-            "amplitude_projection_policy": "snr_db=300, admm_rho=eps for near-exact clean projection",
+            "amplitude_projection_policy": f"snr_db={args.snr_db}, admm_rho=eps for near-exact noisy projection",
             "reference_measurement_count": "Chen-Fannjiang-Liu use one or two coded diffraction patterns in their setting. This benchmark defaults to eight masks because the shared phase-only CDP protocol without oversampling needs more masks for comparable convergence.",
             "paper_alignment": "projection_solver=ap and init_null_frac=0.5 are the paper-aligned mode; RAAR is kept only as a repo variant.",
             "code_availability": "No official method repository was found during the baseline check.",

@@ -23,6 +23,7 @@ from baselines.B0_truncated_spectral_clean import (
     load_phase_object,
     make_operator,
     measurement_residual,
+    observe_cdp,
     relative_error,
     resolve_device,
     save_sample_figure,
@@ -58,6 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
+    parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--max-iters", type=int, default=500)
     parser.add_argument("--step-size", type=float, default=1.0)
     parser.add_argument("--raar-beta", type=float, default=0.75)
@@ -104,7 +106,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         prior_domain=args.prior_domain,
         deep_prior_pretrained=args.deep_prior_pretrained,
         eps=args.eps,
-        snr_db=300.0,
+        snr_db=args.snr_db,
         seed=args.seed,
         precision=args.precision,
         device=str(device),
@@ -242,7 +244,7 @@ def main() -> None:
 
     for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
-        y = operator.intensity(x_true)
+        y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
         tic = time.perf_counter()
         x0 = initializer.build(y, operator, cfg)
         state = solver.initialize(x0, y, operator, likelihood, prior, cfg)
@@ -276,6 +278,7 @@ def main() -> None:
         if args.save_figures:
             row["figure_path"] = save_sample_figure(
                 x_true=x_true,
+                observation=y,
                 x_hat_aligned=x_hat_aligned,
                 gt_gray=gt_gray,
                 row=row,

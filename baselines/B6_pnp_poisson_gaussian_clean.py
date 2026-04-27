@@ -21,6 +21,7 @@ from baselines.B0_truncated_spectral_clean import (
     load_phase_object,
     make_operator,
     measurement_residual,
+    observe_cdp,
     relative_error,
     resolve_device,
     save_sample_figure,
@@ -56,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
+    parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--max-iters", type=int, default=300)
     parser.add_argument("--step-size", type=float, default=1.0)
     parser.add_argument("--admm-rho", type=float, default=1.0)
@@ -107,7 +109,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         poisson_gaussian_background=args.poisson_gaussian_background,
         poisson_gaussian_prox_iters=args.poisson_gaussian_prox_iters,
         eps=args.eps,
-        snr_db=300.0,
+        snr_db=args.snr_db,
         seed=args.seed,
         precision=args.precision,
         device=str(device),
@@ -192,8 +194,7 @@ def main() -> None:
 
     for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
-        intensity = operator.intensity(x_true).clamp_min(args.eps)
-        counts = intensity / intensity.mean(dim=(1, 2, 3), keepdim=True).clamp_min(args.eps)
+        counts = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
         tic = time.perf_counter()
         x0 = initializer.build(counts, operator, cfg)
         state = solver.initialize(x0, counts, operator, likelihood, prior, cfg)
@@ -220,6 +221,7 @@ def main() -> None:
         if args.save_figures:
             row["figure_path"] = save_sample_figure(
                 x_true=x_true,
+                observation=counts,
                 x_hat_aligned=x_hat_aligned,
                 gt_gray=gt_gray,
                 row=row,

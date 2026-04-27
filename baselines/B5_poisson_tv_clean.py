@@ -21,6 +21,7 @@ from baselines.B0_truncated_spectral_clean import (
     load_phase_object,
     make_operator,
     measurement_residual,
+    observe_cdp,
     relative_error,
     resolve_device,
     save_sample_figure,
@@ -50,12 +51,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B5_poisson_tv_clean")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=8)
+    parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
+    parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--max-iters", type=int, default=300)
     parser.add_argument("--step-size", type=float, default=1.0)
     parser.add_argument("--admm-rho", type=float, default=1.0)
@@ -102,7 +104,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         tv_iters=args.tv_iters,
         eps=args.eps,
         poisson_eps=args.eps,
-        snr_db=300.0,
+        snr_db=args.snr_db,
         seed=args.seed,
         precision=args.precision,
         device=str(device),
@@ -214,6 +216,7 @@ def main() -> None:
         if args.save_figures:
             row["figure_path"] = save_sample_figure(
                 x_true=x_true,
+                observation=counts,
                 x_hat_aligned=x_hat_aligned,
                 gt_gray=gt_gray,
                 row=row,

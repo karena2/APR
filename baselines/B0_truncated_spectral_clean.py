@@ -34,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "B0 clean-observation baseline for coded diffraction phase retrieval: "
             "faces256 grayscale phase-only objects, truncated spectral initialization only, "
-            "no iterative solver, no measurement noise."
+            "no iterative solver, configurable measurement noise."
         )
     )
     parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
@@ -52,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=3.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
+    parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--save-reconstructions", action="store_true")
@@ -143,6 +144,17 @@ def make_operator(
     return operator, masks
 
 
+def observe_cdp(
+    x_true: torch.Tensor,
+    operator: CDPOperator,
+    snr_db: float | None,
+    seed: int,
+) -> torch.Tensor:
+    rng = torch.Generator(device=operator.device) if operator.device.type == "cuda" else torch.Generator()
+    rng.manual_seed(int(seed))
+    return operator.measure(x_true, snr_db=snr_db, rng=rng)
+
+
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
         init="truncated_spectral",
@@ -158,7 +170,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
         eps=args.eps,
-        snr_db=None,
+        snr_db=args.snr_db,
         seed=args.seed,
         precision=args.precision,
         device=str(device),
@@ -218,8 +230,22 @@ def branch_aligned_phase_display(
     return display_gray.reshape(image_size, image_size).detach().cpu().clamp(0.0, 1.0)
 
 
+def observation_display_image(observation: torch.Tensor, image_size: int) -> torch.Tensor:
+    obs = torch.as_tensor(observation).detach().cpu()
+    if obs.numel() == image_size * image_size:
+        obs = obs.reshape(image_size, image_size)
+    else:
+        obs = obs.reshape(-1, image_size, image_size).mean(dim=0)
+    obs = torch.sqrt(obs.clamp_min(0.0))
+    denom = float(obs.max().item())
+    if denom > 0.0:
+        obs = obs / denom
+    return obs.clamp(0.0, 1.0)
+
+
 def save_sample_figure(
     x_true: torch.Tensor,
+    observation: torch.Tensor,
     x_hat_aligned: torch.Tensor,
     gt_gray: torch.Tensor,
     row: dict[str, object],
@@ -235,25 +261,40 @@ def save_sample_figure(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     sample_index = int(row["sample_index"])
-    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.8))
+    fig, axes = plt.subplots(
+        1,
+        5,
+        figsize=(14.5, 3.8),
+        gridspec_kw={"width_ratios": [1.0, 1.0, 1.0, 1.0, 0.045]},
+    )
 
     axes[0].imshow(gt_gray.reshape(image_size, image_size).detach().cpu(), cmap="gray", vmin=0.0, vmax=1.0)
-    axes[0].set_title("GT grayscale")
+    axes[0].set_title("GT")
     axes[0].axis("off")
 
     axes[1].imshow(
+        observation_display_image(observation, image_size),
+        cmap="gray",
+        vmin=0.0,
+        vmax=1.0,
+    )
+    axes[1].set_title("Observation")
+    axes[1].axis("off")
+
+    axes[2].imshow(
         branch_aligned_phase_display(x_hat_aligned, x_true, gt_gray, image_size),
         cmap="gray",
         vmin=0.0,
         vmax=1.0,
     )
-    axes[1].set_title("B0 phase display")
-    axes[1].axis("off")
-
-    err_im = axes[2].imshow(phase_error_image(x_hat_aligned, x_true, image_size), cmap="magma", vmin=0.0, vmax=1.0)
-    axes[2].set_title("|phase error| / pi")
+    axes[2].set_title("B0 Phase")
     axes[2].axis("off")
-    fig.colorbar(err_im, ax=axes[2], fraction=0.046, pad=0.04)
+
+    err_im = axes[3].imshow(phase_error_image(x_hat_aligned, x_true, image_size), cmap="magma", vmin=0.0, vmax=1.0)
+    axes[3].set_title("phase error")
+    axes[3].axis("off")
+    fig.colorbar(err_im, cax=axes[4])
+    axes[4].axis("off")
 
     fig.suptitle(
         f"{title_prefix} | "
@@ -342,7 +383,7 @@ def main() -> None:
 
     for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
-        y = operator.intensity(x_true)
+        y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
 
         if device.type == "cuda":
             torch.cuda.synchronize()
@@ -367,6 +408,7 @@ def main() -> None:
         if args.save_figures:
             row["figure_path"] = save_sample_figure(
                 x_true=x_true,
+                observation=y,
                 x_hat_aligned=x_hat_aligned,
                 gt_gray=gt_gray,
                 row=row,
