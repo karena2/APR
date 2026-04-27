@@ -4,3 +4,5 @@ results/
 runs/
 .pytest_cache/
     
+
+pretrained_weights/

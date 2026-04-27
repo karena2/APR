@@ -73,15 +73,15 @@ B3
 & Practical default when the exact detector statistics are not fully calibrated. RAF is kept as a single fixed amplitude-flow pipeline: weighted maximal-correlation initialization followed by reweighted amplitude-gradient refinements~\cite{wang2018raf}. \\
 
 B4
-& Robust fixed pipeline
+& Robust ADMM baseline
 & Robust truncated spectral
 & ADMM
 & LAD amplitude residual
 & TV
-& Handles outliers, hot pixels, saturation, and model mismatch. The fixed robust choice is LAD within ADMM, because it is the phase-retrieval-specific robust formulation for outlier-contaminated measurements; TV supplies the explicit spatial regularizer~\cite{jiang2017robust,rudin1992tv}. \\
+& Handles outliers, hot pixels, saturation, and model mismatch. The fixed robust choice is LAD within ADMM, following the outlier-robust phase-retrieval formulation of Jiang et al.; TV supplies the explicit spatial regularizer~\cite{jiang2017robust,rudin1992tv}. \\
 
 B5
-& Photon-noise statistical baseline
+& Low-count Poisson baseline
 & KL-Bregman spectral
 & ADMM
 & Poisson negative log-likelihood
@@ -89,12 +89,12 @@ B5
 & Matches the low-photon-count regime. The fixed statistical choice is Poisson NLL, paired with a KL/Bregman spectral warm start for consistency with photon-counting data and TV as the explicit regularizer~\cite{li2022poisson,yonel2022bregman,rudin1992tv}. \\
 
 B6
-& Modern PnP baseline
+& Poisson-Gaussian PnP baseline
 & Bregman spectral
 & PnP-ADMM
 & Poisson--Gaussian
 & DRUNet denoiser
-& Represents the modern denoising-prior family. PnP-ADMM for masked coherent diffractive imaging follows Song--Lam~\cite{song2022maskedcdi}; DRUNet as a plug-and-play deep denoiser follows DPIR~\cite{zhang2022dpir}; Poisson--Gaussian noise modeling follows Seifert et al.~\cite{seifert2023poissongaussian}. \\
+& Represents the modern denoising-prior family. PnP-ADMM for masked coherent diffractive imaging follows Song--Lam; DRUNet as a plug-and-play deep denoiser follows DPIR; Poisson--Gaussian noise modeling follows Seifert et al.~\cite{song2022maskedcdi,zhang2022dpir,seifert2023poissongaussian}. \\
 
 B7
 & Convex sanity check
@@ -105,19 +105,27 @@ B7
 & Useful for small or medium instances, verification, and failure analysis. PhaseMax provides the convex anchored phase-retrieval reference~\cite{goldstein2018phasemax}. \\
 
 B8
-& Strong-prior rescue baseline
+& Diffusion-prior rescue baseline
 & Spectral
 & CDP-adapted DiffFPR diffusion-guided refinement
 & Poisson negative log-likelihood
 & DiffFPR diffusion prior
 & Tests whether a strong learned prior resolves ambiguous far-field CDP cases. DiffFPR is used as a phase-retrieval-specific diffusion-prior template, but its data-consistency step is adapted to the common coded-diffraction operator used by the rest of the suite~\cite{li2024difffpr}. \\
+
+B9
+& RED denoising baseline
+& Truncated spectral
+& RED update
+& Amplitude least-squares
+& DRUNet denoiser
+& Regularization by denoising for CDP. This baseline keeps the same CDP forward model and uses the denoiser only through the RED regularizer term, as in the RED framework itself and phase-retrieval RED / denoising variants~\cite{romano2017red,wu2019onred,wang2020deepdenoising,li2018redfp}. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 \end{landscape}
 
 \paragraph{Recommended reporting protocol.}
-The minimum fixed suite for the paper should include B1--B6. B0 is a diagnostic, while B7 and B8 are extended baselines for small-scale verification or hard ambiguous cases. All methods should be evaluated under the same measurement operator, sample set, noise level, iteration or time budget, and phase-aligned metrics.
+The minimum fixed suite for the paper should include B1--B6 and B9. B0 is a diagnostic, while B7 and B8 are extended baselines for small-scale verification or hard ambiguous cases. All methods should be evaluated under the same measurement operator, sample set, noise level, iteration or time budget, and phase-aligned metrics.
 
 \paragraph{Ambiguity pruning rule.}
 Each baseline below is intentionally fixed to one initialization, one solver, one likelihood, and one prior. When the source review listed a family of plausible blocks, the table keeps the most method-specific option for that regime: null initialization for the CDP projection baseline, LAD for robust ADMM with outliers, Poisson NLL for the low-count photon baseline, Poisson--Gaussian only for the readout-noise PnP baseline, and DiffFPR for the strong diffusion-prior rescue baseline.
@@ -325,7 +333,9 @@ Proposed & Agent-selected or learned pattern-optimization method & -- & -- & -- 
 
 
 \paragraph{Implementation mapping.}
-The current codebase already covers most of B1, B3, B4, B5, and part of B6 through RAAR, amplitude flow, ADMM, robust/amplitude/Poisson/Poisson--Gaussian likelihoods, TV, and denoiser priors. The main missing pieces for full CDP alignment are an explicit TWF baseline using $\mathcal{A}_{\mathrm{CDP}}$ and $\mathcal{A}_{\mathrm{CDP}}^\ast$, null initialization as a named mode, KL-Bregman spectral initialization, LAD-ADMM as the fixed robust baseline, PhaseMax with a CDP spectral anchor, and CDP-adapted DiffFPR where the diffusion prior is retained but all data-consistency operations use the coded-diffraction operator. No baseline should switch the benchmark to a non-CDP measurement model.
+The current codebase already covers most of B1, B3, B4, B5, B6, and B9 through RAAR, amplitude flow, ADMM, RED, robust/amplitude/Poisson/Poisson--Gaussian likelihoods, TV, and denoiser priors. The main missing pieces for full CDP alignment are an explicit TWF baseline using $\mathcal{A}_{\mathrm{CDP}}$ and $\mathcal{A}_{\mathrm{CDP}}^\ast$, null initialization as a named mode, KL-Bregman spectral initialization, LAD-ADMM as the fixed robust baseline, PhaseMax with a CDP spectral anchor, and CDP-adapted DiffFPR where the diffusion prior is retained but all data-consistency operations use the coded-diffraction operator. No baseline should switch the benchmark to a non-CDP measurement model.
+
+RED is included as a denoiser-regularized CDP baseline using the same measurement model and a learned denoiser through the RED penalty, not through ADMM/PnP.
 
 
 \begin{thebibliography}{99}
@@ -388,6 +398,26 @@ L. Song and E. Y. Lam,
 K. Zhang, Y. Li, W. Zuo, L. Zhang, L. Van Gool, and R. Timofte,
 ``Plug-and-Play Image Restoration With Deep Denoiser Prior,''
 \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 44, no. 10, pp. 6360--6376, 2022.
+
+\bibitem{romano2017red}
+Y. Romano, M. Elad, and P. Milanfar,
+``The little engine that could: Regularization by denoising (RED),''
+\emph{SIAM Journal on Imaging Sciences}, vol. 10, no. 4, pp. 1804--1844, 2017.
+
+\bibitem{wu2019onred}
+Z. Wu, Y. Sun, J. Liu, and U. S. Kamilov,
+``Online regularization by denoising with applications to phase retrieval,''
+in \emph{Proceedings of the IEEE/CVF International Conference on Computer Vision Workshops (ICCVW)}, 2019, pp. 3887--3895.
+
+\bibitem{wang2020deepdenoising}
+Y. Wang, X. Sun, and J. W. Fleischer,
+``When deep denoising meets iterative phase retrieval,''
+in \emph{Proceedings of the 37th International Conference on Machine Learning (ICML)}, 2020, pp. 10007--10017.
+
+\bibitem{li2018redfp}
+Z. Li, D. Wen, Z. Song, G. Liu, W. Zhang, and X. Wei,
+``Sub-diffraction visible imaging using macroscopic Fourier ptychography and regularization by denoising,''
+\emph{Sensors}, vol. 18, no. 9, p. 3154, 2018.
 
 \bibitem{goldstein2018phasemax}
 T. Goldstein and C. Studer,

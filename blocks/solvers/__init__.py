@@ -6,6 +6,7 @@ DEFAULT_SOLVER_PORTFOLIO = [
     "wirtinger_flow",
     "amplitude_flow",
     "admm",
+    "red",
     "phasemax",
     "phasemax_convex",
 ]
@@ -20,4 +21,5 @@ from . import amplitude_flow as _amplitude_flow  # noqa: E402,F401
 from . import phasemax as _phasemax  # noqa: E402,F401
 from . import phasemax_convex as _phasemax_convex  # noqa: E402,F401
 from . import raar as _raar  # noqa: E402,F401
+from . import red as _red  # noqa: E402,F401
 from . import wirtinger_flow as _wirtinger_flow  # noqa: E402,F401
