@@ -56,6 +56,7 @@ class CDPConfig:
     gaussian_noise_var: float = 1.0
     gaussian_prox_iters: int = 8
     poisson_eps: float = 1e-8
+    photon_budget: float = 1.0e4
     poisson_gaussian_read_noise_var: float = 1e-3
     poisson_gaussian_background: float = 0.0
     poisson_gaussian_prox_iters: int = 8
