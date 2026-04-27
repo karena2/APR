@@ -27,9 +27,9 @@ from baselines.B0_truncated_spectral_clean import (
 )
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
-from blocks.likelihoods import amplitude as _amplitude  # noqa: F401
+from blocks.likelihoods import phasemax as _phasemax_likelihood  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
-from blocks.solvers import phasemax as _phasemax  # noqa: F401
+from blocks.solvers import phasemax_convex as _phasemax  # noqa: F401
 from blocks.solvers.base import SOLVER_REGISTRY
 from config.schema import CDPConfig
 from utils.common import get_dtypes
@@ -69,8 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
         init="truncated_spectral",
-        solver="phasemax",
-        likelihood="amplitude",
+        solver="phasemax_convex",
+        likelihood="phasemax",
         prior="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
@@ -151,8 +151,8 @@ def main() -> None:
 
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
     initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
-    solver = SOLVER_REGISTRY.build("phasemax")
-    likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
+    solver = SOLVER_REGISTRY.build("phasemax_convex")
+    likelihood = LIKELIHOOD_REGISTRY.build("phasemax")
 
     rows: list[dict[str, object]] = []
     recon_dir = output_dir / "reconstructions"
@@ -209,10 +209,10 @@ def main() -> None:
         "baseline_name": "phasemax_clean",
         "pipeline": {
             "init": "truncated_spectral",
-            "solver": "phasemax",
-            "likelihood": "amplitude",
+            "solver": "phasemax_convex",
+            "likelihood": "phasemax",
             "prior": "none",
-            "paper_alignment": "This is the closest block-level spectral-anchor + PhaseMax sanity baseline available in the repo.",
+            "paper_alignment": "This is a more convex PhaseMax-style anchored baseline: spectral anchor plus hard amplitude-constraint projection under the CDP operator.",
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},

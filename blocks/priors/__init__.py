@@ -1,6 +1,7 @@
 from .base import PRIOR_REGISTRY, Prior
 
 DEFAULT_PRIOR_PORTFOLIO = [
+    "difffpr",
     "drunet_legacy",
     "tv_legacy",
     "diffusion",
@@ -17,6 +18,7 @@ __all__ = [
 ]
 
 from . import diffusion_adapter as _diffusion  # noqa: E402,F401
+from . import difffpr as _difffpr  # noqa: E402,F401
 from . import drunet_legacy as _drunet_legacy  # noqa: E402,F401
 from . import identity as _identity  # noqa: E402,F401
 from . import latent_generator_adapter as _latent_generator  # noqa: E402,F401
