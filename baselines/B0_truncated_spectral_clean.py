@@ -41,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B0_truncated_spectral_clean")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=8)
+    parser.add_argument("--num-masks", type=int, default=2)
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
@@ -225,6 +225,7 @@ def save_sample_figure(
     row: dict[str, object],
     image_size: int,
     output_dir: Path,
+    title_prefix: str = "B0 truncated spectral clean",
 ) -> str | None:
     os.environ.setdefault("MPLCONFIGDIR", str(output_dir.parent / ".matplotlib"))
     try:
@@ -255,7 +256,7 @@ def save_sample_figure(
     fig.colorbar(err_im, ax=axes[2], fraction=0.046, pad=0.04)
 
     fig.suptitle(
-        "B0 truncated spectral clean | "
+        f"{title_prefix} | "
         f"RE={float(row['rel_error_phase_aligned']):.4f} | "
         f"PSNR={float(row['phase_psnr_db']):.2f} dB | "
         f"RRy={float(row['measurement_residual']):.4f}",
