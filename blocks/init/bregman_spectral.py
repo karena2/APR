@@ -84,6 +84,38 @@ def _bregman_spectral_weights(y: torch.Tensor, cfg: CDPConfig) -> torch.Tensor:
     return _normalize_spectral_weights(weights, float(cfg.eps))
 
 
+def _weighted_maxcorr_weights(y: torch.Tensor, cfg: CDPConfig) -> torch.Tensor:
+    eps = float(cfg.eps)
+    y_pos = y.clamp_min(0.0)
+    y_flat = y_pos.reshape(y_pos.shape[0], -1)
+    y_norm = y_flat / y_flat.mean(dim=1, keepdim=True).clamp_min(eps)
+    tail = str(cfg.init_bregman_tail).lower()
+    if tail in {"upper", "high", "bright"}:
+        score = torch.where(y_norm >= 1.0, y_norm, torch.zeros_like(y_norm))
+    elif tail in {"lower", "low", "weak"}:
+        score = torch.where(y_norm <= 1.0, y_norm, torch.zeros_like(y_norm))
+    elif tail in {"two_sided", "two-sided", "both", "all"}:
+        score = y_norm
+    else:
+        raise ValueError(
+            "Unknown init_bregman_tail "
+            f"'{cfg.init_bregman_tail}'. Expected one of "
+            "{'upper', 'lower', 'two_sided'}."
+        )
+    clip_q = min(max(float(cfg.init_bregman_clip_quantile), 0.0), 1.0)
+    if clip_q < 1.0:
+        cap = torch.quantile(score, q=clip_q, dim=1, keepdim=True)
+        score = torch.minimum(score, cap)
+    keep_frac = min(max(float(cfg.init_bregman_keep_frac), 0.0), 1.0)
+    if keep_frac < 1.0:
+        keep = max(1, min(score.shape[1], int(math.ceil(keep_frac * score.shape[1]))))
+        idx = torch.topk(score, k=keep, dim=1, largest=True, sorted=False).indices
+        support = torch.zeros_like(score)
+        support.scatter_(1, idx, 1.0)
+        score = score * support
+    return _normalize_spectral_weights(score.reshape_as(y), eps)
+
+
 @INITIALIZER_REGISTRY.register("bregman_spectral")
 class BregmanSpectralInitializer(Initializer):
     name = "bregman_spectral"
@@ -115,6 +147,32 @@ class BregmanSpectralInitializer(Initializer):
 
         normest = torch.sqrt(y.reshape(bsz, -1).clamp_min(0.0).mean(dim=1, keepdim=True).clamp_min(eps))
         x = x * normest.to(operator.cdtype)
+        if cfg.init_project:
+            x = _project_unit_modulus(x, eps)
+        return x
+
+
+@INITIALIZER_REGISTRY.register("weighted_maxcorr_spectral")
+class WeightedMaxcorrSpectralInitializer(Initializer):
+    name = "weighted_maxcorr_spectral"
+
+    def build(self, y: torch.Tensor, operator: CDPOperator, cfg: CDPConfig) -> torch.Tensor:
+        bsz, _, n, _ = y.shape
+        eps = float(cfg.eps)
+        weights = _weighted_maxcorr_weights(y, cfg)
+        x = _complex_randn(
+            (bsz, n * n),
+            generator=_make_generator(int(cfg.seed), y.device),
+            dtype=operator.dtype,
+            cdtype=operator.cdtype,
+            device=y.device,
+        )
+        x = _normalize_batch_vectors(x, eps)
+        for _ in range(max(1, int(cfg.init_power_iters))):
+            x = operator.field_adjoint(weights.to(operator.cdtype) * operator.field(x))
+            x = _normalize_batch_vectors(x, eps)
+        normest = torch.sqrt(y.reshape(bsz, -1).sum(dim=1, keepdim=True).clamp_min(eps)).to(operator.cdtype)
+        x = x * normest
         if cfg.init_project:
             x = _project_unit_modulus(x, eps)
         return x
