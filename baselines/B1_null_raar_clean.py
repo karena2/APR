@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "B1 clean-observation baseline for coded diffraction phase retrieval: "
             "faces256/ffhq256 grayscale phase-only objects, null initialization, "
-            "AP/RAAR projection solver, amplitude projection, no measurement noise."
+            "AP projection solver by default, amplitude projection, no measurement noise."
         )
     )
     parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
@@ -284,7 +284,7 @@ def main() -> None:
             "prior": "none",
             "amplitude_projection_policy": "snr_db=300, admm_rho=eps for near-exact clean projection",
             "reference_measurement_count": "Chen-Fannjiang-Liu use one or two coded diffraction patterns in their setting. This benchmark defaults to eight masks because the shared phase-only CDP protocol without oversampling needs more masks for comparable convergence.",
-            "paper_alignment": "projection_solver=ap and init_null_frac=0.5 follow the paper more closely; use --num-masks 2 to reproduce the measurement count, or the default --num-masks 8 for the shared benchmark performance target.",
+            "paper_alignment": "projection_solver=ap and init_null_frac=0.5 are the paper-aligned mode; RAAR is kept only as a repo variant.",
             "code_availability": "No official method repository was found during the baseline check.",
         },
         "config": asdict(cfg),
