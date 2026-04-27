@@ -15,9 +15,16 @@ class LatentGeneratorPriorAdapter(Prior):
         self.model = None
         self.domain = "phase"
         self.device = torch.device("cpu")
+        self.enabled = False
 
     def prepare(self, cfg: CDPConfig) -> None:
         self.domain = str(cfg.prior_domain)
+        model_path = normalize_optional_path(cfg.latent_model_path)
+        self.enabled = model_path is not None
+        if not self.enabled:
+            self.model = None
+            return
+
         channels = 1 if self.domain == "phase" else 2
         dim_input = int(cfg.image_size) * int(cfg.image_size) * channels
 
@@ -33,13 +40,13 @@ class LatentGeneratorPriorAdapter(Prior):
             residual=False,
         ).to(self.device)
 
-        model_path = normalize_optional_path(cfg.latent_model_path)
-        if model_path is not None:
-            state_dict = torch.load(model_path, map_location=self.device)
-            self.model.load_state_dict(state_dict, strict=False)
+        state_dict = torch.load(model_path, map_location=self.device)
+        self.model.load_state_dict(state_dict, strict=False)
         self.model.eval()
 
     def apply(self, x, cfg: CDPConfig):
+        if not self.enabled:
+            return x
         if self.model is None:
             raise RuntimeError("LatentGeneratorPriorAdapter.prepare() must be called before apply().")
 

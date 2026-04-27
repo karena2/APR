@@ -19,11 +19,16 @@ class DRUNetLegacyPrior(Prior):
     def __init__(self):
         self.model = None
         self.domain = "phase"
+        self.enabled = False
 
     def prepare(self, cfg: CDPConfig) -> None:
         self.domain = str(cfg.prior_domain)
         channels = 1 if self.domain == "phase" else 2
         pretrained = normalize_optional_path(cfg.deep_prior_pretrained)
+        self.enabled = pretrained is not None
+        if not self.enabled:
+            self.model = None
+            return
 
         if pretrained == "download" and channels not in {1, 3}:
             raise ValueError(
@@ -42,6 +47,8 @@ class DRUNetLegacyPrior(Prior):
         self.model.eval()
 
     def apply(self, x, cfg: CDPConfig):
+        if not self.enabled:
+            return x
         if self.model is None:
             raise RuntimeError("DRUNetLegacyPrior.prepare() must be called before apply().")
 
@@ -54,4 +61,6 @@ class DRUNetLegacyPrior(Prior):
         with torch.no_grad():
             rep_out_scaled = self.model(rep_scaled.to(next(self.model.parameters()).device), sigma=strength)
         rep_out = unscale_representation(rep_out_scaled.to(rep.device, dtype=rep.dtype), rep_min, dynamic)
+        alpha = min(max(strength, 0.0), 0.25)
+        rep_out = (1.0 - alpha) * rep + alpha * rep_out
         return prior_representation_to_complex(rep_out, self.domain, x.dtype)

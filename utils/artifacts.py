@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+from itertools import zip_longest
 from pathlib import Path
 
 from utils.io import ensure_parent_dir
@@ -14,7 +15,7 @@ def write_history_csv(history: dict[str, list[float]], path: str | Path) -> Path
     keys = [key for key in preferred if key in history]
     keys.extend(key for key in history if key not in keys)
 
-    rows = zip(*(history.get(key, []) for key in keys))
+    rows = zip_longest(*(history.get(key, []) for key in keys), fillvalue="")
     with output_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(keys)

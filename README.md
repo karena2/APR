@@ -55,11 +55,11 @@ Recomendacion practica:
 - `poisson_gaussian` cuando hay readout noise, dark frames o negativos tras sustraccion de fondo.
 
 Priors:
-- `none`
-- `tv_legacy`
 - `drunet_legacy`
+- `tv_legacy`
 - `diffusion`
 - `latent_generator`
+- `none` como baseline sin prior.
 
 ## Requisitos
 
@@ -198,8 +198,8 @@ Comportamiento actual de `demo_prior`:
 - Si ademas pasas flags por CLI como `--prior-strength`, esos valores pisan al preset del archivo.
 
 Presets actuales de priors:
-- `default_demo_priors = [none, tv_legacy]`
-- `best_prior = none`
+- `default_demo_priors = [drunet_legacy, tv_legacy, diffusion, latent_generator]`
+- `best_prior = drunet_legacy`
 
 ## Artefactos
 

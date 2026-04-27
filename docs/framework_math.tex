@@ -138,8 +138,8 @@ Ademas de la formulacion matematica, el estado actual del codigo fija varios val
 \item Los perfiles predefinidos \texttt{fast}, \texttt{balanced} y \texttt{quality} tambien usan \texttt{amplitude}.
 \item El perfil \texttt{balanced} usa \texttt{prior=tv\_legacy}.
 \item El perfil \texttt{quality} usa \texttt{prior=drunet\_legacy}.
-\item El demo de priors carga por defecto la lista \texttt{[none, tv\_legacy]} desde \texttt{params/prior\_defaults.json}.
-\item En ese mismo archivo, el campo \texttt{best\_prior} actual esta fijado en \texttt{none}.
+\item El demo de priors carga por defecto el top 4 \texttt{[drunet\_legacy, tv\_legacy, diffusion, latent\_generator]} desde \texttt{params/prior\_defaults.json}.
+\item En ese mismo archivo, el campo \texttt{best\_prior} actual esta fijado en \texttt{drunet\_legacy}.
 \end{itemize}
 
 En consecuencia, el proyecto distingue tres niveles de uso:

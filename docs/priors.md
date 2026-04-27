@@ -2,6 +2,13 @@
 
 Los priors actuan en el dominio de la senal compleja, pero casi todos convierten primero `x` a una representacion real intermedia.
 
+Top 4 activo para el agente selector:
+
+- `drunet_legacy`: PnP/denoiser como prior general principal.
+- `tv_legacy`: baseline variacional barato y estable.
+- `diffusion`: prior fuerte para casos ambiguos.
+- `latent_generator`: prior generativo/latente para dominios controlados.
+
 ## Representaciones
 
 Archivo: [utils/prior_repr.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/utils/prior_repr.py:1)
@@ -124,8 +131,8 @@ Reconstruye la senal compleja.
 
 ## Resumen
 
-- `none`: identidad.
-- `tv_legacy`: regularizacion variacional clasica.
 - `drunet_legacy`: denoiser aprendido sobre una representacion real.
+- `tv_legacy`: regularizacion variacional clasica.
 - `diffusion`: backbone aprendido tipo diffusion, usado como adaptador determinista.
 - `latent_generator`: proyeccion aproximada a una variedad generativa via autoencoder.
+- `none`: identidad, conservado como baseline sin prior.

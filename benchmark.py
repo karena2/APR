@@ -11,6 +11,7 @@ from statistics import mean
 import torch
 
 from blocks.init import DEFAULT_INITIALIZER_PORTFOLIO
+from blocks.priors import DEFAULT_PRIOR_PORTFOLIO
 from reconstruct import _build_config
 from core.operator_cdp import CDPOperator
 from experiment import CDPExperiment
@@ -22,7 +23,7 @@ from utils.io import ensure_parent_dir, write_json
 
 SUITE_PRESETS: dict[str, dict[str, object]] = {
     "baseline": {
-        "compare_priors": ["none", "tv_legacy", "drunet_legacy"],
+        "compare_priors": ["none", *DEFAULT_PRIOR_PORTFOLIO],
         "compare_likelihoods": ["amplitude"],
         "prior_strength": 0.02,
     },
@@ -56,7 +57,7 @@ SUITE_PRESETS: dict[str, dict[str, object]] = {
     "phase2_official": {
         "init": "truncated_spectral",
         "compare_solvers": ["raar"],
-        "compare_priors": ["none", "tv_legacy", "drunet_legacy"],
+        "compare_priors": ["none", *DEFAULT_PRIOR_PORTFOLIO],
         "compare_likelihoods": ["amplitude"],
         "prior_strength": 0.02,
         "raar_beta": 0.75,

@@ -1,10 +1,10 @@
 {
-  "best_prior": "none",
-  "default_demo_priors": ["none", "tv_legacy"],
+  "best_prior": "drunet_legacy",
+  "default_demo_priors": ["drunet_legacy", "tv_legacy", "diffusion", "latent_generator"],
   "selection_metric": "mean_final_psnr_db",
   "selection_source": "./runs/demo_prior/summary.csv",
   "shared": {
-    "prior_every": 1,
+    "prior_every": 5,
     "prior_domain": "phase"
   },
   "priors": {
@@ -15,20 +15,20 @@
     },
     "tv_legacy": {
       "params": {
-        "prior_strength": 0.02,
-        "tv_iters": 50
+        "prior_strength": 0.005,
+        "tv_iters": 20
       }
     },
     "drunet_legacy": {
       "params": {
         "prior_strength": 0.02,
-        "deep_prior_pretrained": "none"
+        "deep_prior_pretrained": "download"
       }
     },
     "diffusion": {
       "params": {
         "prior_strength": 0.02,
-        "deep_prior_pretrained": "none",
+        "deep_prior_pretrained": "download",
         "diffusion_backbone": "adm"
       }
     },

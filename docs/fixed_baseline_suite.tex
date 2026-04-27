@@ -1,0 +1,181 @@
+\documentclass[10pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{pdflscape}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  pdftitle={Fixed Baseline Suite for Agentic Phase Retrieval},
+  pdfauthor={OpenAI Codex}
+}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\title{Fixed Baseline Suite for Agentic Phase Retrieval}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{landscape}
+\begin{table}[t]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{0.94}
+\caption{Recommended fixed-pipeline baselines for coded diffraction phase retrieval. Each row is a single fixed configuration: one initialization, one solver or update rule, one fidelity model, and one prior. Citations are given only where the row uses a method with a clear literature reference.}
+\label{tab:fixed_baseline_suite}
+\begin{tabularx}{\linewidth}{L{1.1cm} L{2.8cm} L{2.8cm} L{2.8cm} L{3.1cm} L{2.8cm} Y}
+\toprule
+ID & Role & Initialization & Solver / update rule & Fidelity / likelihood & Prior & Motivation and source \\
+\midrule
+B0
+& Initialization reference
+& Weighted spectral
+& None
+& None
+& None
+& Measures the quality of the warm start alone. Spectral initializers are standard references for WF-style phase retrieval~\cite{candes2015wf}. \\
+
+B1
+& Classical CDP projection baseline
+& Orthogonality-promoting
+& RAAR
+& Amplitude projection
+& None
+& Strong low-cost baseline for coded diffraction when masks are diverse and the initial estimate falls in a good basin. Orthogonality-promoting initialization follows the SPARTA family~\cite{wang2018sparta}; RAAR is due to Luke~\cite{luke2005raar}. \\
+
+B2
+& Wirtinger Flow theory baseline
+& Truncated spectral
+& Truncated Wirtinger Flow
+& Intensity least-squares
+& None
+& Canonical nonconvex baseline with mature theory. Wirtinger Flow is from Candes et al.~\cite{candes2015wf}; the truncated variant follows Chen and Candes~\cite{chen2017twf}. \\
+
+B3
+& Amplitude-flow baseline
+& Weighted spectral
+& Reweighted Amplitude Flow
+& Amplitude least-squares
+& None
+& Practical default for Gaussian or weakly calibrated noise regimes. Reweighted Amplitude Flow is a strong amplitude-loss reference~\cite{wang2018raf}. \\
+
+B4
+& Robust fixed pipeline
+& Robust truncated spectral
+& ADMM
+& Huber amplitude loss
+& TV
+& Handles outliers, hot pixels, saturation, and model mismatch. The robust loss uses Huber's classical penalty~\cite{huber1964}; TV regularization follows Rudin--Osher--Fatemi~\cite{rudin1992tv}. \\
+
+B5
+& Photon-noise statistical baseline
+& Bregman spectral
+& ADMM
+& Poisson--Gaussian
+& TV
+& Matches low-photon and readout-noise regimes. Poisson phase retrieval is used as the low-count statistical reference~\cite{li2022poisson}; TV follows Rudin--Osher--Fatemi~\cite{rudin1992tv}. \\
+
+B6
+& Modern PnP baseline
+& Bregman spectral
+& PnP-ADMM
+& Poisson--Gaussian
+& DRUNet denoiser
+& Represents the modern denoising-prior family. DRUNet as a plug-and-play deep denoiser follows DPIR~\cite{zhang2022dpir}. \\
+
+B7
+& Convex sanity check
+& Spectral anchor
+& PhaseMax
+& Convex anchored PR objective
+& None
+& Useful for small or medium instances, verification, and failure analysis. PhaseMax provides the convex anchored phase-retrieval reference~\cite{goldstein2018phasemax}. \\
+
+B8
+& Strong-prior rescue baseline
+& Spectral
+& PnP-ADMM
+& Poisson
+& Diffusion prior
+& Tests whether very strong image priors solve ambiguous far-field cases. The diffusion-prior component follows modern ADM-style diffusion backbones~\cite{dhariwal2021adm}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+\paragraph{Recommended reporting protocol.}
+The minimum fixed suite for the paper should include B1--B6. B0 is a diagnostic, while B7 and B8 are extended baselines for small-scale verification or hard ambiguous cases. All methods should be evaluated under the same measurement operator, sample set, noise level, iteration or time budget, and phase-aligned metrics.
+
+\paragraph{Implementation mapping.}
+The current codebase already covers most of B1, B3, B4, B5, and part of B6 through RAAR, amplitude flow, ADMM, robust/amplitude/Poisson--Gaussian likelihoods, TV, and denoiser priors. The main missing pieces for full alignment are an explicit TWF baseline, the orthogonality-promoting and Bregman spectral initializers if they are not already exposed as named modes, diffusion-prior integration under the same evaluation protocol, and a true PhaseMax reference.
+
+\begin{thebibliography}{9}
+\bibitem{candes2015wf}
+E. J. Cand\`es, X. Li, and M. Soltanolkotabi,
+``Phase retrieval via Wirtinger flow: Theory and algorithms,''
+\emph{IEEE Transactions on Information Theory}, vol. 61, no. 4, pp. 1985--2007, 2015.
+
+\bibitem{luke2005raar}
+D. R. Luke,
+``Relaxed averaged alternating reflections for diffraction imaging,''
+\emph{Inverse Problems}, vol. 21, no. 1, pp. 37--50, 2005.
+
+\bibitem{wang2018sparta}
+G. Wang, G. B. Giannakis, and Y. C. Eldar,
+``SPARTA: Sparse phase retrieval via truncated amplitude flow,''
+\emph{IEEE Transactions on Signal Processing}, vol. 66, no. 2, pp. 479--491, 2018.
+
+\bibitem{chen2017twf}
+Y. Chen and E. J. Cand\`es,
+``Solving random quadratic systems of equations is nearly as easy as solving linear systems,''
+\emph{Communications on Pure and Applied Mathematics}, vol. 70, no. 5, pp. 822--883, 2017.
+
+\bibitem{wang2018raf}
+G. Wang, G. B. Giannakis, Y. Saad, and J. Chen,
+``Phase retrieval via reweighted amplitude flow,''
+\emph{IEEE Transactions on Signal Processing}, vol. 66, no. 11, pp. 2818--2833, 2018.
+
+\bibitem{huber1964}
+P. J. Huber,
+``Robust estimation of a location parameter,''
+\emph{The Annals of Mathematical Statistics}, vol. 35, no. 1, pp. 73--101, 1964.
+
+\bibitem{rudin1992tv}
+L. I. Rudin, S. Osher, and E. Fatemi,
+``Nonlinear total variation based noise removal algorithms,''
+\emph{Physica D: Nonlinear Phenomena}, vol. 60, no. 1--4, pp. 259--268, 1992.
+
+\bibitem{li2022poisson}
+J. Li, K. Lange, and J. A. Fessler,
+``Poisson phase retrieval in very low-count regimes,''
+\emph{IEEE Transactions on Computational Imaging}, vol. 8, pp. 1277--1290, 2022.
+
+\bibitem{zhang2022dpir}
+K. Zhang, Y. Li, W. Zuo, L. Zhang, L. Van Gool, and R. Timofte,
+``Plug-and-Play Image Restoration With Deep Denoiser Prior,''
+\emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 44, no. 10, pp. 6360--6376, 2022.
+
+\bibitem{goldstein2018phasemax}
+T. Goldstein and C. Studer,
+``PhaseMax: Convex phase retrieval via basis pursuit,''
+\emph{IEEE Transactions on Information Theory}, vol. 64, no. 4, pp. 2675--2689, 2018.
+
+\bibitem{dhariwal2021adm}
+P. Dhariwal and A. Nichol,
+``Diffusion models beat GANs on image synthesis,''
+in \emph{Advances in Neural Information Processing Systems 34}, 2021.
+\end{thebibliography}
+
+\end{document}

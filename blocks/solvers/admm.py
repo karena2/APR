@@ -12,6 +12,7 @@ from core.state import SolverState
 @SOLVER_REGISTRY.register("admm")
 class ADMMSolver(Solver):
     name = "admm"
+    supports_prior_hook = True
 
     def initialize(self, x0, y, operator: CDPOperator, likelihood, prior, cfg: CDPConfig) -> SolverState:
         del likelihood, prior
@@ -33,4 +34,13 @@ class ADMMSolver(Solver):
         state.metadata["field_residual"] = float(primal.item())
         state.metadata["field_dual_residual"] = float(dual_res.item())
         state.iteration += 1
+        return state
+
+    def apply_prior(self, state: SolverState, prior, cfg: CDPConfig) -> SolverState:
+        x_before = state.x
+        x_after = project_unit_modulus(prior.apply(x_before, cfg), float(cfg.eps))
+        residual = torch.linalg.norm((x_after - x_before).reshape(x_before.shape[0], -1), dim=1).mean()
+        state.x = x_after
+        state.metadata["prior_residual"] = float(residual.item())
+        state.metadata["prior_applications"] = int(state.metadata.get("prior_applications", 0)) + 1
         return state

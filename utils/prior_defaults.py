@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from config.schema import CDPConfig
+from blocks.priors import DEFAULT_PRIOR_PORTFOLIO
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -43,15 +44,15 @@ VALID_CONFIG_FIELDS = set(CDPConfig.__dataclass_fields__.keys())
 def load_prior_defaults(path: str | Path | None = None) -> dict[str, object]:
     config_path = DEFAULT_PRIOR_PARAMS_PATH if path is None else Path(path)
     if not config_path.exists():
-        return {"best_prior": "none", "shared": {}, "priors": {}, "path": config_path.as_posix()}
+        return {"best_prior": DEFAULT_PRIOR_PORTFOLIO[0], "default_demo_priors": DEFAULT_PRIOR_PORTFOLIO, "shared": {}, "priors": {}, "path": config_path.as_posix()}
     data = json.loads(config_path.read_text(encoding="utf-8"))
     data["path"] = config_path.as_posix()
     return data
 
 
 def resolve_prior_names(selected_priors: list[str] | None, defaults: dict[str, object]) -> list[str]:
-    best_prior = str(defaults.get("best_prior", "none"))
-    default_demo_priors = defaults.get("default_demo_priors", ["none", "tv_legacy"])
+    best_prior = str(defaults.get("best_prior", DEFAULT_PRIOR_PORTFOLIO[0]))
+    default_demo_priors = defaults.get("default_demo_priors", DEFAULT_PRIOR_PORTFOLIO)
     names = list(default_demo_priors) if not selected_priors else list(selected_priors)
     resolved: list[str] = []
     seen: set[str] = set()

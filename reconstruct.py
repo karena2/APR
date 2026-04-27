@@ -11,11 +11,7 @@ from blocks.init import orthogonality_promoting as _orthogonality_promoting  # n
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import INITIALIZER_CHOICES
 from blocks.likelihoods import LIKELIHOOD_CHOICES  # noqa: F401
-from blocks.priors import diffusion_adapter as _diffusion  # noqa: F401
-from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
-from blocks.priors import identity as _identity_prior  # noqa: F401
-from blocks.priors import latent_generator_adapter as _latent_generator  # noqa: F401
-from blocks.priors import tv_legacy as _tv_legacy  # noqa: F401
+from blocks.priors import PRIOR_CHOICES  # noqa: F401
 from blocks.solvers import SOLVER_CHOICES
 from config.schema import CDPConfig
 from config.profiles import RUN_PROFILES
@@ -33,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--profile", default=None, choices=sorted(RUN_PROFILES))
     parser.add_argument("--init", default=defaults.init, choices=INITIALIZER_CHOICES)
     parser.add_argument("--solver", default=defaults.solver, choices=SOLVER_CHOICES)
-    parser.add_argument("--prior", default=defaults.prior, choices=["none", "diffusion", "latent_generator", "tv_legacy", "drunet_legacy"])
+    parser.add_argument("--prior", default=defaults.prior, choices=PRIOR_CHOICES)
     parser.add_argument("--likelihood", default=defaults.likelihood, choices=LIKELIHOOD_CHOICES)
     parser.add_argument("--image-size", type=int, default=defaults.image_size)
     parser.add_argument("--num-masks", type=int, default=defaults.num_masks)

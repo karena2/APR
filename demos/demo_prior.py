@@ -20,11 +20,7 @@ from blocks.init import orthogonality_promoting as _orthogonality_promoting  # n
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import INITIALIZER_CHOICES
 from blocks.likelihoods import LIKELIHOOD_CHOICES  # noqa: F401
-from blocks.priors import diffusion_adapter as _diffusion  # noqa: F401
-from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
-from blocks.priors import identity as _identity_prior  # noqa: F401
-from blocks.priors import latent_generator_adapter as _latent_generator  # noqa: F401
-from blocks.priors import tv_legacy as _tv_legacy  # noqa: F401
+from blocks.priors import DEFAULT_PRIOR_PORTFOLIO, PRIOR_CHOICES  # noqa: F401
 from blocks.solvers import SOLVER_CHOICES
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
@@ -33,6 +29,7 @@ from utils.artifacts import save_history_plot, save_reconstruction_plot, write_h
 from utils.common import gen_random_gaussian_masks, get_dtypes
 from utils.data import iter_phase_samples
 from utils.io import ensure_parent_dir, write_json
+from utils.metrics import align_to_ground_truth, phase_image
 from utils.prior_defaults import (
     DEFAULT_PRIOR_PARAMS_PATH,
     explicit_prior_cli_fields,
@@ -48,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--priors",
         nargs="+",
         default=None,
-        choices=["best", "none", "tv_legacy", "drunet_legacy", "diffusion", "latent_generator"],
+        choices=["best", *PRIOR_CHOICES],
     )
     parser.add_argument("--prior-params-path", type=str, default=DEFAULT_PRIOR_PARAMS_PATH.as_posix())
     parser.add_argument("--use-prior-param-defaults", action=argparse.BooleanOptionalAction, default=True)
@@ -253,6 +250,7 @@ def _write_rows_csv(rows: list[dict[str, object]], path: Path) -> None:
         "final_psnr_db",
         "final_loss",
         "history_length",
+        "prior_applications",
     ]
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
@@ -278,9 +276,71 @@ def _write_summary_csv(rows: list[dict[str, object]], path: Path) -> None:
             writer.writerow({"rank": rank, **{key: row.get(key) for key in fieldnames if key != "rank"}})
 
 
+def _save_prior_comparison_plot(
+    sample_index: int,
+    label_name: str,
+    x_true: torch.Tensor,
+    init_name: str,
+    solver_name: str,
+    likelihood_name: str,
+    init_psnr_db: float | None,
+    prior_rows: list[dict[str, object]],
+    image_size: int,
+    output_dir: Path,
+) -> str | None:
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError:  # pragma: no cover
+        return None
+
+    cols = len(prior_rows) + 2
+    fig, axes = plt.subplots(1, cols, figsize=(4.0 * cols, 5.6))
+    axes = list(axes.flat) if hasattr(axes, "flat") else list(axes)
+
+    axes[0].imshow(phase_image(x_true, image_size), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
+    axes[0].set_title(f"GT\n{label_name}")
+    axes[0].axis("off")
+
+    x_init = align_to_ground_truth(prior_rows[0]["x_init"], x_true)
+    init_lines = [init_name]
+    if init_psnr_db is not None:
+        init_lines.append(f"PSNR={float(init_psnr_db):.2f} dB")
+    axes[1].imshow(phase_image(x_init, image_size), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
+    axes[1].set_title("\n".join(init_lines))
+    axes[1].axis("off")
+
+    for idx, row in enumerate(prior_rows, start=2):
+        x_hat = align_to_ground_truth(row["x_hat"], x_true)
+        axes[idx].imshow(phase_image(x_hat, image_size), cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest")
+        title_lines = [str(row["prior"])]
+        if row["final_psnr_db"] is not None:
+            title_lines.append(f"PSNR={float(row['final_psnr_db']):.2f} dB")
+        if row["prior_applications"] is not None:
+            title_lines.append(f"prior={int(row['prior_applications'])}x")
+        axes[idx].set_title("\n".join(title_lines))
+        axes[idx].axis("off")
+
+    fig.suptitle(f"{label_name} | init={init_name} | solver={solver_name} | likelihood={likelihood_name}", fontsize=12)
+    fig.tight_layout()
+    output_path = output_dir / f"sample_{sample_index}_prior_comparison.png"
+    fig.savefig(output_path, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return output_path.as_posix()
+
+
 def main() -> None:
     args = build_parser().parse_args()
-    prior_defaults = load_prior_defaults(args.prior_params_path) if args.use_prior_param_defaults else {"best_prior": "none", "shared": {}, "priors": {}, "path": args.prior_params_path}
+    prior_defaults = (
+        load_prior_defaults(args.prior_params_path)
+        if args.use_prior_param_defaults
+        else {
+            "best_prior": DEFAULT_PRIOR_PORTFOLIO[0],
+            "default_demo_priors": DEFAULT_PRIOR_PORTFOLIO,
+            "shared": {},
+            "priors": {},
+            "path": args.prior_params_path,
+        }
+    )
     explicit_prior_fields = explicit_prior_cli_fields()
     resolved_priors = resolve_prior_names(args.priors, prior_defaults)
     device = _resolve_device(args.device)
@@ -297,6 +357,7 @@ def main() -> None:
         sample_dir = output_dir / f"sample_{sample_index}"
         sample_dir.mkdir(parents=True, exist_ok=True)
         sample_rows: list[dict[str, object]] = []
+        sample_plot_rows: list[dict[str, object]] = []
 
         for prior_name in resolved_priors:
             run_dir = sample_dir / prior_name
@@ -331,6 +392,7 @@ def main() -> None:
                 "final_psnr_db": float(state.history["psnr"][-1]) if state.history.get("psnr") else None,
                 "final_loss": float(state.history["loss"][-1]) if state.history.get("loss") else None,
                 "history_length": len(state.history.get("iter", [])),
+                "prior_applications": int(state.metadata.get("prior_applications", 0)),
                 "applied_prior_params": prior_param_overrides,
                 "artifacts": {
                     "history_csv": history_csv.as_posix(),
@@ -338,6 +400,13 @@ def main() -> None:
                     "reconstruction_plot": recon_plot.as_posix() if recon_plot is not None else None,
                 },
             }
+            sample_plot_rows.append(
+                {
+                    **row,
+                    "x_init": state.metadata["x_init"].detach().clone(),
+                    "x_hat": x_hat.detach().clone(),
+                }
+            )
             sample_rows.append(row)
             per_run_rows.append({key: value for key, value in row.items() if key not in {"artifacts", "applied_prior_params"}})
 
@@ -347,10 +416,29 @@ def main() -> None:
                 float(row["final_loss"]) if row["final_loss"] is not None else float("inf"),
             )
         )
+        sample_plot_rows.sort(
+            key=lambda row: (
+                -float(row["final_psnr_db"]) if row["final_psnr_db"] is not None else float("inf"),
+                float(row["final_loss"]) if row["final_loss"] is not None else float("inf"),
+            )
+        )
+        comparison_plot = _save_prior_comparison_plot(
+            sample_index=int(sample_index),
+            label_name=label_name,
+            x_true=x_true,
+            init_name=args.init,
+            solver_name=args.solver,
+            likelihood_name=args.likelihood,
+            init_psnr_db=float(sample_plot_rows[0]["init_psnr_db"]) if sample_plot_rows and sample_plot_rows[0]["init_psnr_db"] is not None else None,
+            prior_rows=sample_plot_rows,
+            image_size=args.image_size,
+            output_dir=sample_dir,
+        )
         sample_reports.append(
             {
                 "sample_index": int(sample_index),
                 "label_name": label_name,
+                "comparison_plot": comparison_plot,
                 "results": sample_rows,
             }
         )
@@ -448,8 +536,8 @@ def main() -> None:
             ),
             "priors": resolved_priors,
             "requested_priors": list(args.priors) if args.priors is not None else None,
-            "best_prior": str(prior_defaults.get("best_prior", "none")),
-            "default_demo_priors": list(prior_defaults.get("default_demo_priors", ["none", "tv_legacy"])),
+            "best_prior": str(prior_defaults.get("best_prior", DEFAULT_PRIOR_PORTFOLIO[0])),
+            "default_demo_priors": list(prior_defaults.get("default_demo_priors", DEFAULT_PRIOR_PORTFOLIO)),
             "prior_params_path": str(prior_defaults.get("path", args.prior_params_path)),
             "use_prior_param_defaults": bool(args.use_prior_param_defaults),
             "explicit_prior_cli_fields": sorted(explicit_prior_fields),
