@@ -331,7 +331,6 @@ def main() -> None:
         device=device,
     )
     initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
-
     rows: list[dict[str, object]] = []
     recon_dir = output_dir / "reconstructions"
     figure_dir = output_dir / "figures"

@@ -11,7 +11,7 @@ from core.operator_cdp import CDPOperator
 
 
 def _normalize_batch_vectors(x: torch.Tensor, eps: float) -> torch.Tensor:
-    return x / (torch.linalg.norm(x, dim=1, keepdim=True) + eps)
+    return x / torch.linalg.norm(x, dim=1, keepdim=True).clamp_min(eps)
 
 
 def _project_unit_modulus(x: torch.Tensor, eps: float) -> torch.Tensor:
@@ -90,12 +90,6 @@ class TruncatedSpectralInitializer(Initializer):
         bsz, _, n, _ = y.shape
         eps = float(cfg.eps)
         weights = _truncated_intensity_weights(y, float(cfg.init_truncated_spectral_alpha), eps)
-        kernel = _gaussian_kernel2d(
-            int(cfg.init_truncated_kernel_size),
-            float(cfg.init_truncated_sigma),
-            operator.dtype,
-            y.device,
-        )
         x = _complex_randn(
             (bsz, n * n),
             generator=_make_generator(int(cfg.seed), y.device),
@@ -107,10 +101,9 @@ class TruncatedSpectralInitializer(Initializer):
 
         for _ in range(max(1, int(cfg.init_power_iters))):
             x = operator.field_adjoint(weights.to(operator.cdtype) * operator.field(x))
-            x = _apply_gaussian_filter_complex(x.reshape(bsz, 1, n, n), kernel).reshape(bsz, -1)
             x = _normalize_batch_vectors(x, eps)
 
-        normest = torch.sqrt(y.reshape(bsz, -1).mean(dim=1, keepdim=True).clamp_min(eps)).to(operator.cdtype)
+        normest = torch.sqrt(y.reshape(bsz, -1).sum(dim=1, keepdim=True).clamp_min(eps)).to(operator.cdtype)
         x = x * normest
         if cfg.init_project:
             x = _project_unit_modulus(x, eps)
