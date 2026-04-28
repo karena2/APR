@@ -1,5 +1,5 @@
 # Fdb version 3
-["pdflatex"] 1777321538 "/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/docs/fixed_baseline_suite.tex" "fixed_baseline_suite.pdf" "fixed_baseline_suite" 1777321539
+["pdflatex"] 1777392358 "/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/docs/fixed_baseline_suite.tex" "fixed_baseline_suite.pdf" "fixed_baseline_suite" 1777392358
   "/etc/texmf/web2c/texmf.cnf" 1713820800 475 c0e671620eb5563b2130f56340a5fde8 ""
   "/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/docs/fixed_baseline_suite.tex" 1777321489 26214 607b3bba10c46f4ecc34782becb417fc ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
@@ -109,10 +109,10 @@
   "/usr/share/texmf/fonts/type1/public/cm-super/sfti1000.pfb" 1636152094 186554 e8f0fa8ca05e038f257a06405232745f ""
   "/usr/share/texmf/fonts/type1/public/cm-super/sftt1000.pfb" 1636152094 169201 9ebf99020dde51a5086e186761a34e8f ""
   "/usr/share/texmf/web2c/texmf.cnf" 1644012257 39432 7155514e09a3d69036fac785183a21c2 ""
-  "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1713820946 325460 1cee8f8dee02d4e22d8f26e9f8df0176 ""
-  "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1769860177 1405650 f1be2ab298c40a692d6fca786b409074 ""
-  "fixed_baseline_suite.aux" 1777321539 6118 2251535109376146c1cdc4afe2ea7316 "pdflatex"
-  "fixed_baseline_suite.out" 1777321539 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
+  "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1777385706 362444 d082a522277925383c40fd9e80e279fd ""
+  "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1777385709 1435929 df5af33b0561734c3c16009f352bc644 ""
+  "fixed_baseline_suite.aux" 1777392358 6118 2251535109376146c1cdc4afe2ea7316 "pdflatex"
+  "fixed_baseline_suite.out" 1777392358 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
   "fixed_baseline_suite.tex" 1777321489 26214 607b3bba10c46f4ecc34782becb417fc ""
   (generated)
   "fixed_baseline_suite.aux"
