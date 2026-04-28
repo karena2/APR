@@ -30,11 +30,11 @@ from baselines.B0_truncated_spectral_clean import (
 )
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
-from blocks.likelihoods import poisson as _poisson  # noqa: F401
+from blocks.likelihoods import amplitude as _amplitude  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
 from blocks.priors import difffpr as _difffpr  # noqa: F401
 from blocks.priors.base import PRIOR_REGISTRY
-from blocks.solvers import admm as _admm  # noqa: F401
+from blocks.solvers import raar as _raar  # noqa: F401
 from blocks.solvers.base import SOLVER_REGISTRY
 from config.schema import CDPConfig
 from utils.common import get_dtypes
@@ -45,13 +45,12 @@ from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "B8 clean-observation diffusion-prior baseline for coded diffraction phase retrieval: "
-            "Bregman spectral init, RAAR, amplitude projection, and CDP-adapted diffusion prior."
+            "B8 CDP diffusion-prior baseline: Bregman spectral init, RAAR, amplitude consistency, and local DiffFPR prior."
         )
     )
     parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B8_diffusion_poisson_clean")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B8_difffpr_clean")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
@@ -64,7 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--step-size", type=float, default=1.0)
     parser.add_argument("--raar-beta", type=float, default=0.75)
     parser.add_argument("--prior-strength", type=float, default=0.01)
-    parser.add_argument("--prior-every", type=int, default=10)
+    parser.add_argument("--prior-every", type=int, default=1)
     parser.add_argument("--deep-prior-pretrained", type=str, default="pretrained_weights/ffhq_10m.pt")
     parser.add_argument("--prior-domain", type=str, default="phase", choices=["phase", "real_imag", "amplitude_phase"])
     parser.add_argument("--init-power-iters", type=int, default=100)
@@ -229,7 +228,7 @@ def main() -> None:
 
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
     initializer = INITIALIZER_REGISTRY.build("bregman_spectral")
-    solver = SOLVER_REGISTRY.build("admm")
+    solver = SOLVER_REGISTRY.build("raar")
     likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
     prior = PRIOR_REGISTRY.build("difffpr")
     prior.prepare(cfg)
@@ -284,7 +283,7 @@ def main() -> None:
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix="B8 diffusion Poisson clean",
+                title_prefix="B8 DiffFPR clean",
             )
         rows.append(row)
         if args.save_reconstructions:
@@ -296,13 +295,16 @@ def main() -> None:
 
     report = {
         "baseline_id": "B8",
-        "baseline_name": "diffusion_poisson_clean",
+        "baseline_name": "difffpr_clean",
         "pipeline": {
             "init": "bregman_spectral",
             "solver": "raar",
             "likelihood": "amplitude",
-            "prior": "diffusion",
-            "paper_alignment": "This is the closest block-level CDP-adapted diffusion-prior baseline available in the repo, vendored locally from DiffFPR ideas.",
+            "prior": "difffpr",
+            "paper_alignment": (
+                "This is the closest block-level CDP adaptation of the DiffFPR framework available in the repo: "
+                "RAAR-style iteration with a diffusion prior and amplitude consistency."
+            ),
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},

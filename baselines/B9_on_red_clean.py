@@ -32,7 +32,7 @@ from blocks.likelihoods import amplitude as _amplitude  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
 from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
 from blocks.priors.base import PRIOR_REGISTRY
-from blocks.solvers import red as _red  # noqa: F401
+from blocks.solvers import on_red as _on_red  # noqa: F401
 from blocks.solvers.base import SOLVER_REGISTRY
 from config.schema import CDPConfig
 from utils.common import get_dtypes
@@ -43,13 +43,13 @@ from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "B9 RED baseline for coded diffraction phase retrieval: "
-            "truncated spectral init, alternating measurement projection, RED denoising, and DRUNet."
+            "B9 online RED baseline for coded diffraction phase retrieval: "
+            "truncated spectral init, random mask subsets, and RED denoising."
         )
     )
     parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B9_red_clean")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B9_on_red_clean")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
@@ -64,6 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--prior-every", type=int, default=1)
     parser.add_argument("--deep-prior-pretrained", type=str, default="download")
     parser.add_argument("--prior-domain", type=str, default="phase", choices=["phase", "real_imag", "amplitude_phase"])
+    parser.add_argument("--online-batch-frac", type=float, default=0.5)
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=3.0)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
@@ -76,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
         init="truncated_spectral",
-        solver="red",
+        solver="on_red",
         likelihood="amplitude",
         prior="drunet_legacy",
         image_size=args.image_size,
@@ -90,6 +91,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         prior_every=args.prior_every,
         prior_domain=args.prior_domain,
         deep_prior_pretrained=args.deep_prior_pretrained,
+        online_batch_frac=args.online_batch_frac,
         eps=args.eps,
         snr_db=args.snr_db,
         seed=args.seed,
@@ -161,7 +163,7 @@ def main() -> None:
 
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
     initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
-    solver = SOLVER_REGISTRY.build("red")
+    solver = SOLVER_REGISTRY.build("on_red")
     likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
     prior = PRIOR_REGISTRY.build("drunet_legacy")
     prior.prepare(cfg)
@@ -219,13 +221,16 @@ def main() -> None:
 
     report = {
         "baseline_id": "B9",
-        "baseline_name": "red_clean",
+        "baseline_name": "on_red_clean",
         "pipeline": {
             "init": "truncated_spectral",
-            "solver": "red",
+            "solver": "on_red",
             "likelihood": "amplitude",
             "prior": "drunet_legacy",
-            "paper_alignment": "Alternating measurement projection plus denoising, closer to iterative RED-style phase retrieval than a plain gradient RED loop.",
+            "paper_alignment": (
+                "This is the closest block-level online RED baseline available in the repo: "
+                "random measurement subsets, denoising, and amplitude consistency."
+            ),
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},

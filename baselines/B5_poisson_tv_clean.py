@@ -57,12 +57,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
-    parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--max-iters", type=int, default=300)
     parser.add_argument("--step-size", type=float, default=1.0)
     parser.add_argument("--admm-rho", type=float, default=1.0)
-    parser.add_argument("--photon-budget", type=float, default=1.0e4)
-    parser.add_argument("--prior-strength", type=float, default=0.02)
+    parser.add_argument("--photon-budget", type=float, default=0.25)
+    parser.add_argument("--background", type=float, default=0.0)
+    parser.add_argument("--prior-strength", type=float, default=0.1)
     parser.add_argument("--prior-every", type=int, default=1)
     parser.add_argument("--tv-iters", type=int, default=50)
     parser.add_argument("--init-power-iters", type=int, default=100)
@@ -104,7 +104,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         tv_iters=args.tv_iters,
         eps=args.eps,
         poisson_eps=args.eps,
-        snr_db=args.snr_db,
+        snr_db=None,
         seed=args.seed,
         precision=args.precision,
         device=str(device),
@@ -188,8 +188,10 @@ def main() -> None:
 
     for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
-        intensity = operator.intensity(x_true).clamp_min(args.eps)
-        counts = intensity / intensity.mean(dim=(1, 2, 3), keepdim=True).clamp_min(args.eps) * float(args.photon_budget)
+        expected = operator.intensity(x_true).clamp_min(args.eps)
+        expected = expected / expected.mean(dim=(1, 2, 3), keepdim=True).clamp_min(args.eps)
+        expected = expected * float(args.photon_budget) + float(args.background)
+        counts = torch.poisson(expected.clamp_min(0.0))
         tic = time.perf_counter()
         x0 = initializer.build(counts, operator, cfg)
         state = solver.initialize(x0, counts, operator, likelihood, prior, cfg)
@@ -235,12 +237,14 @@ def main() -> None:
     report = {
         "baseline_id": "B5",
         "baseline_name": "poisson_tv_clean",
+        "description": "KL-Bregman spectral initialization followed by Poisson ADMM with TV regularization on low-count photon observations.",
+        "noise_model": f"poisson_low_count_photon_budget={args.photon_budget}, background={args.background}",
         "pipeline": {
             "init": "bregman_spectral",
             "solver": "admm",
             "likelihood": "poisson",
             "prior": "tv_legacy",
-            "paper_alignment": "This is the closest block-level KL-Bregman spectral + Poisson NLL + TV photon baseline available in the repo.",
+            "paper_alignment": "This is the closest block-level low-count Poisson + TV baseline available in the repo.",
         },
         "config": asdict(cfg),
         "dataset": {
@@ -248,6 +252,7 @@ def main() -> None:
             "split": args.split,
             "num_selected_images": len(selected_paths),
             "photon_budget": float(args.photon_budget),
+            "background": float(args.background),
         },
         "mask_shape": list(masks.shape),
         "summary": summarize(rows),

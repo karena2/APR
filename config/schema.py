@@ -63,6 +63,7 @@ class CDPConfig:
     eps: float = 1e-8
 
     snr_db: float | None = 30.0
+    online_batch_frac: float = 0.5
     seed: int = 0
     precision: int = 32
     device: str = "cuda"
