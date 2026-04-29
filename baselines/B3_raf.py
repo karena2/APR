@@ -27,6 +27,7 @@ from baselines.common import (
     save_sample_figure,
 )
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
+from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.likelihoods import amplitude as _amplitude  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
@@ -45,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
             "Bregman spectral initialization + reweighted amplitude flow + amplitude least-squares."
         )
     )
-    parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
+    parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B3_raf")
     parser.add_argument("--image-size", type=int, default=256)
@@ -56,14 +57,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
-    parser.add_argument("--max-iters", type=int, default=500)
-    parser.add_argument("--step-size", type=float, default=0.1)
+    parser.add_argument("--max-iters", type=int, default=250)
+    parser.add_argument("--step-size", type=float, default=0.25)
+    parser.add_argument("--init", type=str, default="bregman_spectral", choices=["bregman_spectral", "truncated_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument("--init-bregman-divergence", type=str, default="kl", choices=["kl", "poisson", "itakura_saito", "l2"])
+    parser.add_argument("--init-bregman-divergence", type=str, default="l2", choices=["kl", "poisson", "itakura_saito", "l2"])
     parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
     parser.add_argument("--init-bregman-keep-frac", type=float, default=0.5)
     parser.add_argument("--init-bregman-clip-quantile", type=float, default=1.0)
+    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=3.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--eps", type=float, default=1e-8)
@@ -74,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
-        init="weighted_maxcorr_spectral",
+        init=args.init,
         solver="amplitude_flow",
         likelihood="amplitude",
         prior="none",
@@ -88,6 +91,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         init_bregman_tail=args.init_bregman_tail,
         init_bregman_keep_frac=args.init_bregman_keep_frac,
         init_bregman_clip_quantile=args.init_bregman_clip_quantile,
+        init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
         eps=args.eps,
@@ -145,11 +149,28 @@ def summarize(rows: list[dict[str, object]]) -> dict[str, object]:
     return summary
 
 
+def baseline_metadata(init_name: str) -> tuple[str, str, str, str]:
+    if init_name == "truncated_spectral":
+        return (
+            "B3.B",
+            "spectral_raf",
+            "Truncated spectral initialization followed by reweighted amplitude flow on noisy coded-diffraction observations.",
+            "B3 spectral init + RAF",
+        )
+    return (
+        "B3.A",
+        "bregman_raf",
+        "Bregman spectral initialization followed by reweighted amplitude flow on noisy coded-diffraction observations.",
+        "B3 Bregman init + RAF",
+    )
+
+
 def main() -> None:
     args = build_parser().parse_args()
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     cfg = build_config(args, device)
+    baseline_id, baseline_name, description, title_prefix = baseline_metadata(cfg.init)
 
     output_dir = Path(args.save_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -160,7 +181,7 @@ def main() -> None:
         raise ValueError("No samples selected.")
 
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
-    initializer = INITIALIZER_REGISTRY.build("bregman_spectral")
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
     solver = SOLVER_REGISTRY.build("amplitude_flow")
     likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
 
@@ -205,7 +226,7 @@ def main() -> None:
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix="B3 RAF",
+                title_prefix=title_prefix,
             )
         rows.append(row)
         if args.save_reconstructions:
@@ -216,12 +237,12 @@ def main() -> None:
         print(f"[B3] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
 
     report = {
-        "baseline_id": "B3",
-        "baseline_name": "raf",
-        "description": "Weighted maximal-correlation spectral initialization followed by reweighted amplitude flow on noisy coded-diffraction observations.",
+        "baseline_id": baseline_id,
+        "baseline_name": baseline_name,
+        "description": description,
         "noise_model": f"snr_db={args.snr_db}",
         "pipeline": {
-            "init": "weighted_maxcorr_spectral",
+            "init": cfg.init,
             "solver": "amplitude_flow",
             "likelihood": "amplitude",
             "paper_alignment": "This is the closest block-level implementation of the weighted maximal-correlation spectral + RAF baseline available in the repo.",

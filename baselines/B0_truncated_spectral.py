@@ -41,8 +41,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B0_truncated_spectral")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=4)
-    parser.add_argument("--max-samples", type=int, default=4)
+    parser.add_argument("--num-masks", type=int, default= 4)
+    parser.add_argument("--max-samples", type=int, default= 4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
@@ -442,8 +442,8 @@ def main() -> None:
     report = {
         "baseline_id": "B0",
         "baseline_name": "truncated_spectral_clean",
-        "description": "Truncated spectral initializer only on clean coded-diffraction observations.",
-        "noise_model": "none",
+        "description": "Truncated spectral initializer only on noisy coded-diffraction observations.",
+        "noise_model": "none" if args.snr_db is None or args.snr_db <= 0 else f"gaussian_like_measurement_noise_at_snr_db={args.snr_db}",
         "operator": "coded_diffraction",
         "object_model": {
             "source": "faces256 image",

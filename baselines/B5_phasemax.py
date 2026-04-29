@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
             "spectral anchor, PhaseMax, and amplitude projection."
         )
     )
-    parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
+    parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B5_phasemax")
     parser.add_argument("--image-size", type=int, default=256)
