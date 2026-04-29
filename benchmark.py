@@ -28,13 +28,13 @@ SUITE_PRESETS: dict[str, dict[str, object]] = {
         "prior_strength": 0.02,
     },
     "learned": {
-        "compare_priors": ["drunet_legacy", "diffusion", "latent_generator"],
+        "compare_priors": ["drunet_legacy"],
         "compare_likelihoods": ["amplitude"],
         "prior_strength": 0.02,
     },
     "likelihoods": {
         "compare_priors": ["none"],
-        "compare_likelihoods": ["amplitude", "robust", "gaussian", "poisson_gaussian"],
+        "compare_likelihoods": ["amplitude", "robust", "gaussian"],
     },
     "inits": {
         "compare_inits": [*DEFAULT_INITIALIZER_PORTFOLIO],
@@ -46,7 +46,7 @@ SUITE_PRESETS: dict[str, dict[str, object]] = {
     },
     "solvers": {
         "init": "truncated_spectral",
-        "compare_solvers": ["raar", "amplitude_flow", "admm", "phasemax"],
+        "compare_solvers": ["raar", "amplitude_flow", "admm", "phasemax_convex"],
         "compare_priors": ["none"],
         "compare_likelihoods": ["amplitude"],
         "prior_strength": 0.0,

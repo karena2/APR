@@ -1,9 +1,9 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.1.31)  26 APR 2026 19:18
+This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.4.28)  29 APR 2026 14:34
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
-**docs/quantitative_results_report.tex
-(./docs/quantitative_results_report.tex
+**quantitative_results_report.tex
+(./quantitative_results_report.tex
 LaTeX2e <2021-11-15> patch level 1
 L3 programming layer <2022-01-21>
 (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls
@@ -276,7 +276,7 @@ File: l3backend-pdftex.def 2022-01-12 L3 backend support: PDF output (pdfTeX)
 \l__color_backend_stack_int=\count279
 \l__pdf_internal_box=\box52
 )
-(docs/quantitative_results_report.aux)
+(./quantitative_results_report.aux)
 \openout1 = `quantitative_results_report.aux'.
 
 LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 31.
@@ -382,7 +382,7 @@ LaTeX Info: Redefining \ref on input line 31.
 LaTeX Info: Redefining \pageref on input line 31.
 LaTeX Info: Redefining \nameref on input line 31.
 
-(docs/quantitative_results_report.out) (docs/quantitative_results_report.out)
+(./quantitative_results_report.out) (./quantitative_results_report.out)
 \@outlinefile=\write3
 \openout3 = `quantitative_results_report.out'.
 
@@ -401,35 +401,35 @@ LaTeX Font Info:    External font `cmex10' loaded for size
 LaTeX Font Info:    External font `cmex10' loaded for size
 (Font)              <5> on input line 42.
 
-Underfull \hbox (badness 10000) in alignment at lines 105--105
+Underfull \hbox (badness 10000) in alignment at lines 106--106
 [][][][][][][][][][][][] 
  []
 
 [2]
 LaTeX Font Info:    Trying to load font information for T1+cmtt on input line 1
-11.
+12.
  (/usr/share/texlive/texmf-dist/tex/latex/base/t1cmtt.fd
 File: t1cmtt.fd 2019/12/16 v2.5j Standard LaTeX font definitions
 )
 LaTeX Font Info:    External font `cmex10' loaded for size
-(Font)              <9> on input line 118.
+(Font)              <9> on input line 119.
  [3
 
 
 ]
-(docs/quantitative_results_report.aux)
+(./quantitative_results_report.aux)
 Package rerunfilecheck Info: File `quantitative_results_report.out' has not cha
 nged.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 10370 strings out of 480247
- 168577 string characters out of 5896151
- 467102 words of memory out of 5000000
- 28181 multiletter control sequences out of 15000+600000
+ 10369 strings out of 480171
+ 168520 string characters out of 5894489
+ 466347 words of memory out of 5000000
+ 28190 multiletter control sequences out of 15000+600000
  479367 words of font info for 49 fonts, out of 8000000 for 9000
- 14 hyphenation exceptions out of 8191
- 70i,11n,76p,510b,405s stack positions out of 5000i,500n,10000p,200000b,80000s
+ 59 hyphenation exceptions out of 8191
+ 70i,11n,76p,505b,405s stack positions out of 5000i,500n,10000p,200000b,80000s
 {/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-t1.enc}</usr/share/texliv
 e/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texm
 f-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texmf/fonts/type1/p
@@ -439,8 +439,7 @@ texmf/fonts/type1/public/cm-super/sfrm0900.pfb></usr/share/texmf/fonts/type1/pu
 blic/cm-super/sfrm1000.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm12
 00.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1728.pfb></usr/share/t
 exmf/fonts/type1/public/cm-super/sftt1000.pfb>
-Output written on docs/quantitative_results_report.pdf (3 pages, 180869 bytes).
-
+Output written on quantitative_results_report.pdf (3 pages, 180555 bytes).
 PDF statistics:
  82 PDF objects out of 1000 (max. 8388607)
  56 compressed objects within 1 object stream

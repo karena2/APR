@@ -35,7 +35,7 @@ Archivo: [blocks/solvers/wirtinger_flow.py](/home/enmartz/Projects/colab/nonline
 
 Archivo: [blocks/solvers/amplitude_flow.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/solvers/amplitude_flow.py:1)
 
-`amplitude_flow` implementa un flujo de gradiente no convexo con backtracking usando `likelihood.gradient` y `likelihood.loss`. Con `likelihood=amplitude` recupera el comportamiento de flujo de amplitud; con `robust`, `gaussian` o `poisson_gaussian` sigue el likelihood activo.
+`amplitude_flow` implementa un flujo de gradiente no convexo con backtracking usando `likelihood.gradient` y `likelihood.loss`. Con `likelihood=amplitude` recupera el comportamiento de flujo de amplitud; con `robust` o `gaussian` sigue el likelihood activo.
 
 ## ADMM / PnP-ADMM
 

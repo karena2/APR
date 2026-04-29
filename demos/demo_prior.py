@@ -16,7 +16,6 @@ if str(ROOT_DIR) not in sys.path:
 
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
-from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import INITIALIZER_CHOICES
 from blocks.likelihoods import LIKELIHOOD_CHOICES  # noqa: F401
@@ -72,13 +71,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--prior-domain", type=str, default="phase", choices=["phase", "cossin"])
     parser.add_argument("--tv-iters", type=int, default=50)
     parser.add_argument("--deep-prior-pretrained", type=str, default="none")
-    parser.add_argument("--diffusion-backbone", type=str, default="adm", choices=["adm"])
-    parser.add_argument("--latent-backbone", type=str, default="autoencoder", choices=["autoencoder"])
-    parser.add_argument("--latent-dim", type=int, default=64)
-    parser.add_argument("--latent-mid-dim", type=int, default=512)
-    parser.add_argument("--latent-steps", type=int, default=50)
-    parser.add_argument("--latent-lr", type=float, default=1e-2)
-    parser.add_argument("--latent-model-path", type=str, default="none")
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=None)
@@ -87,7 +79,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--init-null-frac", type=float, default=CDPConfig().init_null_frac)
-    parser.add_argument("--init-orthogonal-frac", type=float, default=CDPConfig().init_orthogonal_frac)
     parser.add_argument("--init-bregman-divergence", type=str, default=CDPConfig().init_bregman_divergence, choices=["kl", "poisson", "itakura_saito", "l2"])
     parser.add_argument("--init-bregman-tail", type=str, default=CDPConfig().init_bregman_tail, choices=["upper", "lower", "two_sided"])
     parser.add_argument("--init-bregman-keep-frac", type=float, default=CDPConfig().init_bregman_keep_frac)
@@ -99,9 +90,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--gaussian-noise-var", type=float, default=CDPConfig().gaussian_noise_var)
     parser.add_argument("--gaussian-prox-iters", type=int, default=CDPConfig().gaussian_prox_iters)
     parser.add_argument("--poisson-eps", type=float, default=1e-8)
-    parser.add_argument("--poisson-gaussian-read-noise-var", type=float, default=CDPConfig().poisson_gaussian_read_noise_var)
-    parser.add_argument("--poisson-gaussian-background", type=float, default=CDPConfig().poisson_gaussian_background)
-    parser.add_argument("--poisson-gaussian-prox-iters", type=int, default=CDPConfig().poisson_gaussian_prox_iters)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--raar-beta", type=float, default=0.5)
     parser.add_argument("--hio-beta", type=float, default=0.9)
@@ -147,13 +135,6 @@ def _build_config(args: argparse.Namespace, prior_name: str, save_dir: str, prio
         prior_domain=_value("prior_domain"),
         tv_iters=_value("tv_iters"),
         deep_prior_pretrained=_value("deep_prior_pretrained"),
-        diffusion_backbone=_value("diffusion_backbone"),
-        latent_backbone=_value("latent_backbone"),
-        latent_dim=_value("latent_dim"),
-        latent_mid_dim=_value("latent_mid_dim"),
-        latent_steps=_value("latent_steps"),
-        latent_lr=_value("latent_lr"),
-        latent_model_path=_value("latent_model_path"),
         init_power_iters=args.init_power_iters,
         init_project=args.init_project,
         init_truncated_spectral_alpha=init_truncated_spectral_alpha,
@@ -161,7 +142,6 @@ def _build_config(args: argparse.Namespace, prior_name: str, save_dir: str, prio
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
         init_null_frac=args.init_null_frac,
-        init_orthogonal_frac=args.init_orthogonal_frac,
         init_bregman_divergence=args.init_bregman_divergence,
         init_bregman_tail=args.init_bregman_tail,
         init_bregman_keep_frac=args.init_bregman_keep_frac,
@@ -173,9 +153,6 @@ def _build_config(args: argparse.Namespace, prior_name: str, save_dir: str, prio
         gaussian_noise_var=args.gaussian_noise_var,
         gaussian_prox_iters=args.gaussian_prox_iters,
         poisson_eps=args.poisson_eps,
-        poisson_gaussian_read_noise_var=args.poisson_gaussian_read_noise_var,
-        poisson_gaussian_background=args.poisson_gaussian_background,
-        poisson_gaussian_prox_iters=args.poisson_gaussian_prox_iters,
         eps=args.eps,
         raar_beta=args.raar_beta,
         hio_beta=args.hio_beta,
@@ -481,13 +458,6 @@ def main() -> None:
                     prior_domain=args.prior_domain,
                     tv_iters=args.tv_iters,
                     deep_prior_pretrained=args.deep_prior_pretrained,
-                    diffusion_backbone=args.diffusion_backbone,
-                    latent_backbone=args.latent_backbone,
-                    latent_dim=args.latent_dim,
-                    latent_mid_dim=args.latent_mid_dim,
-                    latent_steps=args.latent_steps,
-                    latent_lr=args.latent_lr,
-                    latent_model_path=args.latent_model_path,
                     init_power_iters=args.init_power_iters,
                     init_project=args.init_project,
                     init_truncated_spectral_alpha=(
@@ -507,7 +477,6 @@ def main() -> None:
                     init_truncated_kernel_size=args.init_truncated_kernel_size,
                     init_truncated_sigma=args.init_truncated_sigma,
                     init_null_frac=args.init_null_frac,
-                    init_orthogonal_frac=args.init_orthogonal_frac,
                     init_bregman_divergence=args.init_bregman_divergence,
                     init_bregman_tail=args.init_bregman_tail,
                     init_bregman_keep_frac=args.init_bregman_keep_frac,
@@ -519,9 +488,6 @@ def main() -> None:
                     gaussian_noise_var=args.gaussian_noise_var,
                     gaussian_prox_iters=args.gaussian_prox_iters,
                     poisson_eps=args.poisson_eps,
-                    poisson_gaussian_read_noise_var=args.poisson_gaussian_read_noise_var,
-                    poisson_gaussian_background=args.poisson_gaussian_background,
-                    poisson_gaussian_prox_iters=args.poisson_gaussian_prox_iters,
                     eps=args.eps,
                     snr_db=args.snr_db,
                     seed=args.seed,

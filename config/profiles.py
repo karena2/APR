@@ -13,7 +13,7 @@ RUN_PROFILES: dict[str, dict[str, object]] = {
     "balanced": {
         "init": "truncated_spectral",
         "solver": "raar",
-        "prior": "tv_legacy",
+        "prior": "none",
         "likelihood": "amplitude",
         "max_iters": 100,
         "prior_strength": 0.02,

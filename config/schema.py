@@ -30,7 +30,6 @@ class CDPConfig:
     init_truncated_kernel_size: int = 3
     init_truncated_sigma: float = 1.0
     init_null_frac: float = 0.65
-    init_orthogonal_frac: float = 0.65
     init_bregman_divergence: str = "kl"
     init_bregman_tail: str = "upper"
     init_bregman_keep_frac: float = 0.25
@@ -43,23 +42,12 @@ class CDPConfig:
     prior_domain: str = "phase"
     tv_iters: int = 50
     deep_prior_pretrained: str = "none"
-    diffusion_backbone: str = "adm"
-    latent_backbone: str = "autoencoder"
-    latent_dim: int = 64
-    latent_mid_dim: int = 512
-    latent_steps: int = 50
-    latent_lr: float = 1e-2
-    latent_model_path: str = "none"
-
     robust_loss: str = "huber"
     robust_delta: float = 0.05
     gaussian_noise_var: float = 1.0
     gaussian_prox_iters: int = 8
     poisson_eps: float = 1e-8
     photon_budget: float = 1.0e4
-    poisson_gaussian_read_noise_var: float = 1e-3
-    poisson_gaussian_background: float = 0.0
-    poisson_gaussian_prox_iters: int = 8
     eps: float = 1e-8
 
     snr_db: float | None = 30.0

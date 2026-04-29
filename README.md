@@ -22,14 +22,15 @@ El proyecto toma una imagen compleja en fase, simula mediciones de intensidad ba
 
 Inicializadores:
 - `truncated_spectral`
+- `filtered_spectral`
 - `bregman_spectral`
 - `null_init`
-- `orthogonality_promoting`
 
 Recomendacion practica para initializers:
 - `truncated_spectral` como default general cuando no hay metadatos fiables.
+- `filtered_spectral` para el B0 de inicializacion inspirado en Deep Unrolled Single Snapshot PR.
 - `bregman_spectral` cuando el agente ya infirio un regimen estadistico, especialmente Poisson-like.
-- `null_init` u `orthogonality_promoting` cuando hay varias mascaras diversas y se quiere explotar mediciones debiles.
+- `null_init` cuando hay varias mascaras diversas y se quiere explotar mediciones debiles.
 
 Solvers:
 - `ap`
@@ -46,19 +47,14 @@ Likelihoods:
 - `amplitude`
 - `robust`
 - `gaussian`
-- `poisson_gaussian`
 
 Recomendacion practica:
 - `amplitude` como baseline general y default del repo.
 - `robust` con `robust_loss=huber` o `robust_loss=lad` si aparecen outliers o mediciones degradadas.
 - `gaussian` cuando el modelo operativo sea intensidad con ruido gaussiano homogeneo.
-- `poisson_gaussian` cuando hay readout noise, dark frames o negativos tras sustraccion de fondo.
 
 Priors:
 - `drunet_legacy`
-- `tv_legacy`
-- `diffusion`
-- `latent_generator`
 - `none` como baseline sin prior.
 
 ## Requisitos
@@ -66,7 +62,7 @@ Priors:
 - `torch` es obligatorio.
 - `torchvision` se usa para cargar datasets como `STL10`.
 - `matplotlib` es opcional, pero necesario para generar figuras.
-- `deepinv` solo hace falta si quieres usar `drunet_legacy`, `diffusion` o `latent_generator`.
+- `deepinv` solo hace falta si quieres usar `drunet_legacy`.
 
 ## Configuracion
 
@@ -75,7 +71,8 @@ La configuracion vive en [config/schema.py](/home/enmartz/Projects/colab/nonline
 Defaults importantes del estado actual del repo:
 - `init="truncated_spectral"` en la configuracion base.
 - `likelihood="amplitude"` en la configuracion base.
-- Perfil `balanced`: `prior="tv_legacy"` y `likelihood="amplitude"`.
+- Perfil `quality`: `prior="drunet_legacy"` y `likelihood="amplitude"`.
+- Perfil `balanced`: `prior="none"` y `likelihood="amplitude"`.
 - Perfil `quality`: `prior="drunet_legacy"` y `likelihood="amplitude"`.
 - Presets de priors para demos en [params/prior_defaults.json](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/params/prior_defaults.json).
 - Parametros de solvers alineados con el PDF:
@@ -173,7 +170,7 @@ Para comparar likelihoods con el baseline principal:
 
 ```bash
 python demos/demo_likelihood.py \
-  --likelihoods amplitude robust gaussian poisson_gaussian \
+  --likelihoods amplitude robust gaussian \
   --measurement-noise gaussian \
   --dataset-name STL10 \
   --split test \
@@ -198,7 +195,7 @@ Comportamiento actual de `demo_prior`:
 - Si ademas pasas flags por CLI como `--prior-strength`, esos valores pisan al preset del archivo.
 
 Presets actuales de priors:
-- `default_demo_priors = [drunet_legacy, tv_legacy, diffusion, latent_generator]`
+- `default_demo_priors = [drunet_legacy]`
 - `best_prior = drunet_legacy`
 
 ## Artefactos
