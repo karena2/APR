@@ -18,6 +18,22 @@ def _project_unit_modulus(x: torch.Tensor, eps: float) -> torch.Tensor:
     return x / (x.abs() + eps)
 
 
+def _amplitude_projection_refine(
+    x: torch.Tensor,
+    y: torch.Tensor,
+    operator: CDPOperator,
+    iters: int,
+    eps: float,
+) -> torch.Tensor:
+    sqrt_y = torch.sqrt(y.clamp_min(0.0) + eps).to(operator.cdtype)
+    for _ in range(max(0, int(iters))):
+        field = operator.field(x)
+        projected = sqrt_y * field / (field.abs() + eps)
+        x = operator.field_adjoint(projected)
+        x = _project_unit_modulus(x, eps)
+    return x
+
+
 def _make_generator(seed: int, device: torch.device) -> torch.Generator:
     gen = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
     gen.manual_seed(seed)
@@ -48,16 +64,6 @@ def _apply_gaussian_filter_complex(x: torch.Tensor, kernel: torch.Tensor) -> tor
     return torch.complex(real, imag)
 
 
-def _top_measurement_support(y: torch.Tensor, p: float) -> torch.Tensor:
-    bsz = y.shape[0]
-    y_flat = y.reshape(bsz, -1)
-    keep = max(1, min(y_flat.shape[1], int(math.ceil(y_flat.shape[1] / max(float(p), 1.0)))))
-    idx = torch.topk(y_flat, k=keep, dim=1, largest=True, sorted=False).indices
-    support = torch.zeros_like(y_flat)
-    support.scatter_(1, idx, 1.0)
-    return support.reshape_as(y)
-
-
 def _normalize_spectral_weights(
     weights: torch.Tensor,
     eps: float,
@@ -79,7 +85,13 @@ def _normalize_spectral_weights(
 
 
 def _truncated_intensity_weights(y: torch.Tensor, alpha: float, eps: float) -> torch.Tensor:
-    return _top_measurement_support(y, alpha)
+    bsz = y.shape[0]
+    y_pos = y.clamp_min(0.0)
+    y_flat = y_pos.reshape(bsz, -1)
+    mean_y = y_flat.mean(dim=1, keepdim=True).clamp_min(eps)
+    cutoff = max(float(alpha), 1.0) * mean_y
+    weights = torch.minimum(y_flat, cutoff)
+    return _normalize_spectral_weights(weights.reshape_as(y), eps, fallback=y_pos)
 
 
 @INITIALIZER_REGISTRY.register("truncated_spectral")
@@ -90,6 +102,12 @@ class TruncatedSpectralInitializer(Initializer):
         bsz, _, n, _ = y.shape
         eps = float(cfg.eps)
         weights = _truncated_intensity_weights(y, float(cfg.init_truncated_spectral_alpha), eps)
+        kernel = _gaussian_kernel2d(
+            int(cfg.init_truncated_kernel_size),
+            float(cfg.init_truncated_sigma),
+            operator.dtype,
+            y.device,
+        )
         x = _complex_randn(
             (bsz, n * n),
             generator=_make_generator(int(cfg.seed), y.device),
@@ -101,10 +119,12 @@ class TruncatedSpectralInitializer(Initializer):
 
         for _ in range(max(1, int(cfg.init_power_iters))):
             x = operator.field_adjoint(weights.to(operator.cdtype) * operator.field(x))
+            x = _apply_gaussian_filter_complex(x.reshape(bsz, 1, n, n), kernel).reshape(bsz, -1)
             x = _normalize_batch_vectors(x, eps)
 
-        normest = torch.sqrt(y.reshape(bsz, -1).sum(dim=1, keepdim=True).clamp_min(eps)).to(operator.cdtype)
+        normest = torch.sqrt(y.reshape(bsz, -1).mean(dim=1, keepdim=True).clamp_min(eps)).to(operator.cdtype)
         x = x * normest
         if cfg.init_project:
             x = _project_unit_modulus(x, eps)
+            x = _amplitude_projection_refine(x, y, operator, max(5, int(cfg.init_power_iters)), eps)
         return x
