@@ -16,13 +16,6 @@ PRIOR_PARAM_FIELDS = {
     "prior_domain",
     "tv_iters",
     "deep_prior_pretrained",
-    "diffusion_backbone",
-    "latent_backbone",
-    "latent_dim",
-    "latent_mid_dim",
-    "latent_steps",
-    "latent_lr",
-    "latent_model_path",
 }
 CLI_OPTION_TO_FIELD = {
     "--prior-strength": "prior_strength",
@@ -30,13 +23,6 @@ CLI_OPTION_TO_FIELD = {
     "--prior-domain": "prior_domain",
     "--tv-iters": "tv_iters",
     "--deep-prior-pretrained": "deep_prior_pretrained",
-    "--diffusion-backbone": "diffusion_backbone",
-    "--latent-backbone": "latent_backbone",
-    "--latent-dim": "latent_dim",
-    "--latent-mid-dim": "latent_mid_dim",
-    "--latent-steps": "latent_steps",
-    "--latent-lr": "latent_lr",
-    "--latent-model-path": "latent_model_path",
 }
 VALID_CONFIG_FIELDS = set(CDPConfig.__dataclass_fields__.keys())
 

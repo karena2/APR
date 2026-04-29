@@ -15,23 +15,22 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from baselines.B0_truncated_spectral_clean import (
+from baselines.common import (
     amplitude_error,
     list_images,
     load_phase_object,
     make_operator,
     measurement_residual,
+    observe_cdp,
     relative_error,
     resolve_device,
     save_sample_figure,
 )
-from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
+from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
-from blocks.likelihoods import poisson_gaussian as _poisson_gaussian  # noqa: F401
+from blocks.likelihoods import gaussian as _gaussian  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
-from blocks.priors import structure_tensor_harris_legacy as _structure_tensor_harris_legacy  # noqa: F401
-from blocks.priors.base import PRIOR_REGISTRY
-from blocks.solvers import admm as _admm  # noqa: F401
+from blocks.solvers import wirtinger_flow as _wirtinger_flow  # noqa: F401
 from blocks.solvers.base import SOLVER_REGISTRY
 from config.schema import CDPConfig
 from utils.common import get_dtypes
@@ -42,13 +41,13 @@ from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "B6 masked-CDI-style prior baseline for phase retrieval: "
-            "Bregman spectral init, ADMM, Poisson-Gaussian likelihood, and a structure-tensor/Harris prior."
+            "B2 noisy-observation baseline for coded diffraction phase retrieval: "
+            "truncated spectral initialization + truncated Wirtinger flow + intensity least-squares."
         )
     )
     parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B6_pnp_poisson_gaussian_clean")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B2_twf")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
@@ -56,25 +55,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
-    parser.add_argument("--max-iters", type=int, default=300)
-    parser.add_argument("--step-size", type=float, default=1.0)
-    parser.add_argument("--admm-rho", type=float, default=1.0)
-    parser.add_argument("--prior-strength", type=float, default=0.02)
-    parser.add_argument("--prior-every", type=int, default=5)
-    parser.add_argument("--prior-domain", type=str, default="phase", choices=["phase"])
+    parser.add_argument("--snr-db", type=float, default=30.0)
+    parser.add_argument("--max-iters", type=int, default=500)
+    parser.add_argument("--step-size", type=float, default=0.2)
+    parser.add_argument("--amplitude-flow-gamma", type=float, default=0.35)
     parser.add_argument("--init-power-iters", type=int, default=100)
-    parser.add_argument("--init-bregman-divergence", type=str, default="kl", choices=["kl", "poisson", "itakura_saito", "l2"])
-    parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
-    parser.add_argument("--init-bregman-keep-frac", type=float, default=0.25)
-    parser.add_argument("--init-bregman-clip-quantile", type=float, default=1.0)
+    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=3.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
-    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--eps", type=float, default=1e-8)
-    parser.add_argument("--poisson-gaussian-read-noise-var", type=float, default=1e-3)
-    parser.add_argument("--poisson-gaussian-background", type=float, default=0.0)
-    parser.add_argument("--poisson-gaussian-prox-iters", type=int, default=8)
-    parser.add_argument("--photon-budget", type=float, default=1.0e4)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--save-reconstructions", action="store_true")
     return parser
@@ -82,32 +72,22 @@ def build_parser() -> argparse.ArgumentParser:
 
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
-        init="bregman_spectral",
-        solver="admm",
-        likelihood="poisson_gaussian",
-        prior="structure_tensor_harris_legacy",
+        init="truncated_spectral",
+        solver="wirtinger_flow",
+        likelihood="gaussian",
+        prior="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
         max_iters=args.max_iters,
         step_size=args.step_size,
-        admm_rho=args.admm_rho,
+        amplitude_flow_gamma=args.amplitude_flow_gamma,
         init_power_iters=args.init_power_iters,
-        init_bregman_divergence=args.init_bregman_divergence,
-        init_bregman_tail=args.init_bregman_tail,
-        init_bregman_keep_frac=args.init_bregman_keep_frac,
-        init_bregman_clip_quantile=args.init_bregman_clip_quantile,
+        init_project=args.init_project,
+        init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
-        init_project=args.init_project,
-        prior_strength=args.prior_strength,
-        prior_every=args.prior_every,
-        prior_domain=args.prior_domain,
-        poisson_gaussian_read_noise_var=args.poisson_gaussian_read_noise_var,
-        poisson_gaussian_background=args.poisson_gaussian_background,
-        poisson_gaussian_prox_iters=args.poisson_gaussian_prox_iters,
-        photon_budget=args.photon_budget,
         eps=args.eps,
-        snr_db=None,
+        snr_db=args.snr_db,
         seed=args.seed,
         precision=args.precision,
         device=str(device),
@@ -176,11 +156,9 @@ def main() -> None:
         raise ValueError("No samples selected.")
 
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
-    initializer = INITIALIZER_REGISTRY.build("bregman_spectral")
-    solver = SOLVER_REGISTRY.build("admm")
-    likelihood = LIKELIHOOD_REGISTRY.build("poisson_gaussian")
-    prior = PRIOR_REGISTRY.build("structure_tensor_harris_legacy")
-    prior.prepare(cfg)
+    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    solver = SOLVER_REGISTRY.build("wirtinger_flow")
+    likelihood = LIKELIHOOD_REGISTRY.build("gaussian")
 
     rows: list[dict[str, object]] = []
     recon_dir = output_dir / "reconstructions"
@@ -192,36 +170,31 @@ def main() -> None:
 
     for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
-        expected = operator.intensity(x_true)
-        expected_mean = expected.mean().clamp_min(float(args.eps))
-        expected = expected / expected_mean * float(args.photon_budget)
-        generator = torch.Generator(device=expected.device)
-        generator.manual_seed(int(args.seed + sample_index))
-        counts = torch.poisson(expected.clamp_min(0.0), generator=generator)
-        if float(args.poisson_gaussian_background) != 0.0:
-            counts = counts + float(args.poisson_gaussian_background)
-        if float(args.poisson_gaussian_read_noise_var) > 0.0:
-            counts = counts + torch.randn_like(counts) * float(args.poisson_gaussian_read_noise_var) ** 0.5
-        counts = counts.clamp_min(0.0)
+        y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
         tic = time.perf_counter()
-        x0 = initializer.build(counts, operator, cfg)
-        state = solver.initialize(x0, counts, operator, likelihood, prior, cfg)
-        for iteration in range(1, int(cfg.max_iters) + 1):
+        x0 = initializer.build(y, operator, cfg)
+        state = solver.initialize(x0, y, operator, likelihood, prior=None, cfg=cfg)
+        best_x = state.x.detach().clone()
+        best_loss = likelihood.loss(state.x, state.y, operator, cfg)
+        for _ in range(int(cfg.max_iters)):
             state = solver.step(state, operator, likelihood, cfg)
-            if args.prior_strength > 0.0 and args.prior_every > 0 and iteration % int(args.prior_every) == 0:
-                state = solver.apply_prior(state, prior, cfg)
+            current_loss = likelihood.loss(state.x, state.y, operator, cfg)
+            if torch.isfinite(current_loss) and current_loss <= best_loss:
+                best_loss = current_loss
+                best_x = state.x.detach().clone()
         runtime_sec = time.perf_counter() - tic
-        x_hat_aligned = align_to_ground_truth(state.x, x_true)
+        x_eval = best_x
+        x_hat_aligned = align_to_ground_truth(x_eval, x_true)
         row = {
             "sample_index": int(sample_index),
             "image_path": image_path.as_posix(),
             "init_rel_error_phase_aligned": relative_error(x0, x_true, args.eps),
             "init_phase_psnr_db": compute_global_phase_psnr(x0, x_true),
-            "init_measurement_residual": measurement_residual(x0, counts, operator, args.eps),
-            "rel_error_phase_aligned": relative_error(state.x, x_true, args.eps),
-            "phase_psnr_db": compute_global_phase_psnr(state.x, x_true),
-            "amplitude_error": amplitude_error(state.x, x_true, args.eps),
-            "measurement_residual": measurement_residual(state.x, counts, operator, args.eps),
+            "init_measurement_residual": measurement_residual(x0, y, operator, args.eps),
+            "rel_error_phase_aligned": relative_error(x_eval, x_true, args.eps),
+            "phase_psnr_db": compute_global_phase_psnr(x_eval, x_true),
+            "amplitude_error": amplitude_error(x_eval, x_true, args.eps),
+            "measurement_residual": measurement_residual(x_eval, y, operator, args.eps),
             "runtime_sec": float(runtime_sec),
             "iterations": int(state.iteration),
             "figure_path": None,
@@ -229,34 +202,32 @@ def main() -> None:
         if args.save_figures:
             row["figure_path"] = save_sample_figure(
                 x_true=x_true,
-                observation=counts,
+                observation=y,
                 x_hat_aligned=x_hat_aligned,
                 gt_gray=gt_gray,
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix="B6 pnp Poisson-Gaussian clean",
+                title_prefix="B2 TWF",
             )
         rows.append(row)
         if args.save_reconstructions:
             torch.save(
-                {"x_true": x_true.cpu(), "x0": x0.cpu(), "x_hat": state.x.cpu(), "y": counts.cpu(), "metrics": row},
+                {"x_true": x_true.cpu(), "x0": x0.cpu(), "x_hat": x_eval.cpu(), "y": y.cpu(), "metrics": row},
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
-        print(f"[B6] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
+        print(f"[B2] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
 
     report = {
-        "baseline_id": "B6",
-        "baseline_name": "pnp_poisson_gaussian_clean",
+        "baseline_id": "B2",
+        "baseline_name": "twf",
+        "description": "Truncated spectral initialization followed by truncated Wirtinger flow on noisy coded-diffraction intensity observations.",
+        "noise_model": f"snr_db={args.snr_db}",
         "pipeline": {
-            "init": "bregman_spectral",
-            "solver": "admm",
-            "likelihood": "poisson_gaussian",
-            "prior": "structure_tensor_harris_legacy",
-            "paper_alignment": (
-                "This is the closest block-level masked-CDI style ADMM + Poisson-Gaussian + "
-                "structure-tensor/Harris regularizer baseline available in the repo."
-            ),
+            "init": "truncated_spectral",
+            "solver": "wirtinger_flow",
+            "likelihood": "gaussian",
+            "paper_alignment": "Truncated spectral init plus truncated intensity-residual Wirtinger flow, adapted to the shared noisy CDP benchmark.",
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},

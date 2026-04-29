@@ -16,7 +16,6 @@ if str(ROOT_DIR) not in sys.path:
 
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
-from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import INITIALIZER_CHOICES
 from blocks.likelihoods import LIKELIHOOD_CHOICES  # noqa: F401
@@ -60,7 +59,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--init-null-frac", type=float, default=CDPConfig().init_null_frac)
-    parser.add_argument("--init-orthogonal-frac", type=float, default=CDPConfig().init_orthogonal_frac)
     parser.add_argument("--init-bregman-divergence", type=str, default=CDPConfig().init_bregman_divergence, choices=["kl", "poisson", "itakura_saito", "l2"])
     parser.add_argument("--init-bregman-tail", type=str, default=CDPConfig().init_bregman_tail, choices=["upper", "lower", "two_sided"])
     parser.add_argument("--init-bregman-keep-frac", type=float, default=CDPConfig().init_bregman_keep_frac)
@@ -72,9 +70,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--gaussian-noise-var", type=float, default=CDPConfig().gaussian_noise_var)
     parser.add_argument("--gaussian-prox-iters", type=int, default=CDPConfig().gaussian_prox_iters)
     parser.add_argument("--poisson-eps", type=float, default=1e-8)
-    parser.add_argument("--poisson-gaussian-read-noise-var", type=float, default=CDPConfig().poisson_gaussian_read_noise_var)
-    parser.add_argument("--poisson-gaussian-background", type=float, default=CDPConfig().poisson_gaussian_background)
-    parser.add_argument("--poisson-gaussian-prox-iters", type=int, default=CDPConfig().poisson_gaussian_prox_iters)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--raar-beta", type=float, default=0.5)
     parser.add_argument("--hio-beta", type=float, default=0.9)
@@ -117,7 +112,6 @@ def _build_config(args: argparse.Namespace, solver_name: str, save_dir: str) -> 
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
         init_null_frac=args.init_null_frac,
-        init_orthogonal_frac=args.init_orthogonal_frac,
         init_bregman_divergence=args.init_bregman_divergence,
         init_bregman_tail=args.init_bregman_tail,
         init_bregman_keep_frac=args.init_bregman_keep_frac,
@@ -129,9 +123,6 @@ def _build_config(args: argparse.Namespace, solver_name: str, save_dir: str) -> 
         gaussian_noise_var=args.gaussian_noise_var,
         gaussian_prox_iters=args.gaussian_prox_iters,
         poisson_eps=args.poisson_eps,
-        poisson_gaussian_read_noise_var=args.poisson_gaussian_read_noise_var,
-        poisson_gaussian_background=args.poisson_gaussian_background,
-        poisson_gaussian_prox_iters=args.poisson_gaussian_prox_iters,
         eps=args.eps,
         raar_beta=args.raar_beta,
         hio_beta=args.hio_beta,
@@ -417,7 +408,6 @@ def main() -> None:
                     init_truncated_kernel_size=args.init_truncated_kernel_size,
                     init_truncated_sigma=args.init_truncated_sigma,
                     init_null_frac=args.init_null_frac,
-                    init_orthogonal_frac=args.init_orthogonal_frac,
                     init_bregman_divergence=args.init_bregman_divergence,
                     init_bregman_tail=args.init_bregman_tail,
                     init_bregman_keep_frac=args.init_bregman_keep_frac,
@@ -429,9 +419,6 @@ def main() -> None:
                     gaussian_noise_var=args.gaussian_noise_var,
                     gaussian_prox_iters=args.gaussian_prox_iters,
                     poisson_eps=args.poisson_eps,
-                    poisson_gaussian_read_noise_var=args.poisson_gaussian_read_noise_var,
-                    poisson_gaussian_background=args.poisson_gaussian_background,
-                    poisson_gaussian_prox_iters=args.poisson_gaussian_prox_iters,
                     eps=args.eps,
                     snr_db=args.snr_db,
                     seed=args.seed,

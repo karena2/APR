@@ -46,17 +46,24 @@
 ID & Pipeline & Init & Solver & Likelihood & Prior
 & PSNR $\uparrow$ & SSIM $\uparrow$ & Rel. Err. $\downarrow$ & Residual $\downarrow$ & Time (s) $\downarrow$ & Success \% $\uparrow$ \\
 \midrule
+B0 & Deep-unrolled init
+& Filtered spectral
+& None
+& Reporting only
+& None
+& -- & -- & -- & -- & -- & -- \\
+
 B1 & Classical CDP projection
-& Orthog.
-& RAAR
-& Amplitude projection
+& Null init
+& AP
+& Amplitude
 & None
 & -- & -- & -- & -- & -- & -- \\
 
 B2 & Wirtinger Flow
 & Truncated spectral
 & TWF
-& Intensity LS
+& Gaussian intensity
 & None
 & -- & -- & -- & -- & -- & -- \\
 
@@ -68,39 +75,33 @@ B3 & Amplitude Flow
 & -- & -- & -- & -- & -- & -- \\
 
 B4 & Robust fixed pipeline
-& Robust spectral
+& Truncated spectral
 & ADMM
 & Huber amplitude
-& TV
-& -- & -- & -- & -- & -- & -- \\
-
-B5 & Photon-noise pipeline
-& Bregman spectral
-& ADMM
-& PG
-& TV
-& -- & -- & -- & -- & -- & -- \\
-
-B6 & PnP modern baseline
-& Bregman spectral
-& PnP-ADMM
-& PG
-& DRUNet
-& -- & -- & -- & -- & -- & -- \\
-
-B7 & Convex reference
-& Spectral anchor
-& PhaseMax
-& Convex anchored PR
 & None
 & -- & -- & -- & -- & -- & -- \\
 
-B8 & Strong-prior rescue
-& Spectral
-& PnP-ADMM
-& Poisson
-& Diffusion
+B5 & PhaseMax
+& Truncated spectral
+& PhaseMax
+& Convex PR
+& None
 & -- & -- & -- & -- & -- & -- \\
+
+B6 & DiffFPR prior
+& Bregman spectral
+& RAAR
+& Amplitude
+& DiffFPR
+& -- & -- & -- & -- & -- & -- \\
+
+B7 & Online RED
+& Truncated spectral
+& On-RED
+& Amplitude
+& DRUNet
+& -- & -- & -- & -- & -- & -- \\
+
 \bottomrule
 \end{tabularx}
 \end{table}

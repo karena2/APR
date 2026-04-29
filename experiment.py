@@ -4,15 +4,11 @@ from dataclasses import asdict
 
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
-from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
-from blocks.priors import diffusion_adapter as _diffusion  # noqa: F401
 from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
 from blocks.priors import identity as _identity_prior  # noqa: F401
-from blocks.priors import latent_generator_adapter as _latent_generator  # noqa: F401
-from blocks.priors import tv_legacy as _tv_legacy  # noqa: F401
 from blocks.priors.base import PRIOR_REGISTRY
 from blocks.solvers import admm as _admm  # noqa: F401
 from blocks.solvers import amplitude_flow as _amplitude_flow  # noqa: F401

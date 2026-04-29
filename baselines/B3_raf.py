@@ -15,7 +15,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from baselines.B0_truncated_spectral_clean import (
+from baselines.common import (
     amplitude_error,
     list_images,
     load_phase_object,
@@ -26,11 +26,11 @@ from baselines.B0_truncated_spectral_clean import (
     resolve_device,
     save_sample_figure,
 )
-from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
+from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
-from blocks.likelihoods import phasemax as _phasemax_likelihood  # noqa: F401
+from blocks.likelihoods import amplitude as _amplitude  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
-from blocks.solvers import phasemax_convex as _phasemax  # noqa: F401
+from blocks.solvers import amplitude_flow as _amplitude_flow  # noqa: F401
 from blocks.solvers.base import SOLVER_REGISTRY
 from config.schema import CDPConfig
 from utils.common import get_dtypes
@@ -41,13 +41,13 @@ from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "B7 clean-observation convex sanity baseline for coded diffraction phase retrieval: "
-            "spectral anchor, PhaseMax, and amplitude projection."
+            "B3-observation baseline for coded diffraction phase retrieval: "
+            "Bregman spectral initialization + reweighted amplitude flow + amplitude least-squares."
         )
     )
     parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B7_phasemax_clean")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B3_raf")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
@@ -56,12 +56,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
-    parser.add_argument("--max-iters", type=int, default=300)
-    parser.add_argument("--step-size", type=float, default=1.0)
-    parser.add_argument("--phasemax-step", type=float, default=0.1)
+    parser.add_argument("--max-iters", type=int, default=500)
+    parser.add_argument("--step-size", type=float, default=0.1)
     parser.add_argument("--init-power-iters", type=int, default=100)
-    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=3.0)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--init-bregman-divergence", type=str, default="kl", choices=["kl", "poisson", "itakura_saito", "l2"])
+    parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
+    parser.add_argument("--init-bregman-keep-frac", type=float, default=0.5)
+    parser.add_argument("--init-bregman-clip-quantile", type=float, default=1.0)
+    parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
+    parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--save-reconstructions", action="store_true")
@@ -70,18 +74,22 @@ def build_parser() -> argparse.ArgumentParser:
 
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
-        init="truncated_spectral",
-        solver="phasemax_convex",
-        likelihood="phasemax",
+        init="weighted_maxcorr_spectral",
+        solver="amplitude_flow",
+        likelihood="amplitude",
         prior="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
         max_iters=args.max_iters,
         step_size=args.step_size,
-        phasemax_step=args.phasemax_step,
         init_power_iters=args.init_power_iters,
-        init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_project=args.init_project,
+        init_bregman_divergence=args.init_bregman_divergence,
+        init_bregman_tail=args.init_bregman_tail,
+        init_bregman_keep_frac=args.init_bregman_keep_frac,
+        init_bregman_clip_quantile=args.init_bregman_clip_quantile,
+        init_truncated_kernel_size=args.init_truncated_kernel_size,
+        init_truncated_sigma=args.init_truncated_sigma,
         eps=args.eps,
         snr_db=args.snr_db,
         seed=args.seed,
@@ -152,9 +160,9 @@ def main() -> None:
         raise ValueError("No samples selected.")
 
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
-    solver = SOLVER_REGISTRY.build("phasemax_convex")
-    likelihood = LIKELIHOOD_REGISTRY.build("phasemax")
+    initializer = INITIALIZER_REGISTRY.build("bregman_spectral")
+    solver = SOLVER_REGISTRY.build("amplitude_flow")
+    likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
 
     rows: list[dict[str, object]] = []
     recon_dir = output_dir / "reconstructions"
@@ -197,7 +205,7 @@ def main() -> None:
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix="B7 PhaseMax clean",
+                title_prefix="B3 RAF",
             )
         rows.append(row)
         if args.save_reconstructions:
@@ -205,17 +213,18 @@ def main() -> None:
                 {"x_true": x_true.cpu(), "x0": x0.cpu(), "x_hat": state.x.cpu(), "y": y.cpu(), "metrics": row},
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
-        print(f"[B7] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
+        print(f"[B3] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
 
     report = {
-        "baseline_id": "B7",
-        "baseline_name": "phasemax_clean",
+        "baseline_id": "B3",
+        "baseline_name": "raf",
+        "description": "Weighted maximal-correlation spectral initialization followed by reweighted amplitude flow on noisy coded-diffraction observations.",
+        "noise_model": f"snr_db={args.snr_db}",
         "pipeline": {
-            "init": "truncated_spectral",
-            "solver": "phasemax_convex",
-            "likelihood": "phasemax",
-            "prior": "none",
-            "paper_alignment": "This is a more convex PhaseMax-style anchored baseline: spectral anchor plus hard amplitude-constraint projection under the CDP operator.",
+            "init": "weighted_maxcorr_spectral",
+            "solver": "amplitude_flow",
+            "likelihood": "amplitude",
+            "paper_alignment": "This is the closest block-level implementation of the weighted maximal-correlation spectral + RAF baseline available in the repo.",
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},

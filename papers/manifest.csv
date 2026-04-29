@@ -1,11 +1,12 @@
-baseline_id,title,reference_url,download_status
-B0,Phase Retrieval via Wirtinger Flow: Theory and Algorithms,https://doi.org/10.1109/TIT.2015.2399924,official page only
-B1,Phase Retrieval with One or Two Diffraction Patterns by Alternating Projections with the Null Initialization,https://doi.org/10.1007/s00041-017-9536-8,official page only
-B2,Solving Random Quadratic Systems of Equations Is Nearly as Easy as Solving Linear Systems,https://doi.org/10.1002/cpa.21638,official page only
-B3,Phase Retrieval via Reweighted Amplitude Flow,https://doi.org/10.1109/TSP.2018.2818077,official page only
-B4,Robust phase retrieval via ADMM with outliers,https://arxiv.org/abs/1702.06157,official page only
-B5,Poisson Phase Retrieval in Very Low-Count Regimes,https://pmc.ncbi.nlm.nih.gov/articles/PMC10099278/,downloaded via PMC
-B6,Fast and robust phase retrieval for masked coherent diffractive imaging,https://doi.org/10.1364/PRJ.10.000758,official page only
-B7,PhaseMax: Convex phase retrieval via basis pursuit,https://doi.org/10.1109/TIT.2018.2828776,official page only
-B8,DiffFPR: Diffusion Prior for Oversampled Fourier Phase Retrieval,https://github.com/Chilie/DiffFPR,official repo page only
-B9,Online regularization by denoising with applications to phase retrieval,https://doi.org/10.1109/ICCVW.2019.00482,official page only
+baseline_id,baseline_file,pdf_file,title,reference_url,status
+B0,baselines/B0_deep_unrolled_init.py,papers/B0_deep_unrolled_init.pdf,Deep Unrolled Single Snapshot Phase Retrieval via Non-Convex Formulation and Phase Mask Design,https://doi.org/10.1109/JSTSP.2024.3395979,active
+B1,baselines/B1_null_ap.py,papers/B1_null_ap.pdf,Phase Retrieval with One or Two Diffraction Patterns by Alternating Projections with the Null Initialization,https://doi.org/10.1007/s00041-017-9536-8,active
+B2,baselines/B2_twf.py,papers/B2_twf.pdf,Solving Random Quadratic Systems of Equations Is Nearly as Easy as Solving Linear Systems,https://doi.org/10.1002/cpa.21638,active
+B3,baselines/B3_raf.py,papers/B3_raf.pdf,Phase Retrieval via Reweighted Amplitude Flow,https://doi.org/10.1109/TSP.2018.2818077,active
+B4,baselines/B4_robust_tv.py,papers/B4_robust_tv.pdf,Robust phase retrieval via ADMM with outliers,https://arxiv.org/abs/1702.06157,active
+B5,baselines/B5_phasemax.py,papers/B5_phasemax.pdf,PhaseMax: Convex phase retrieval via basis pursuit,https://doi.org/10.1109/TIT.2018.2828776,active
+B6,baselines/B6_difffpr.py,papers/B6_difffpr.pdf,DiffFPR: Diffusion Prior for Oversampled Fourier Phase Retrieval,https://github.com/Chilie/DiffFPR,active
+B7,baselines/B7_on_red.py,papers/B7_on_red.pdf,Online regularization by denoising with applications to phase retrieval,https://doi.org/10.1109/ICCVW.2019.00482,active
+legacy_wirtinger_flow,,papers/archive/B0_wirtinger_flow.pdf,Phase Retrieval via Wirtinger Flow: Theory and Algorithms,https://doi.org/10.1109/TIT.2015.2399924,historical
+legacy_poisson,,papers/archive/B5_poisson_phase_retrieval.pdf,Poisson Phase Retrieval in Very Low-Count Regimes,https://pmc.ncbi.nlm.nih.gov/articles/PMC10099278/,historical
+legacy_masked_cdi,,papers/archive/B6_masked_cdi_admm_prj.pdf,Fast and robust phase retrieval for masked coherent diffractive imaging,https://doi.org/10.1364/PRJ.10.000758,historical

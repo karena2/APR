@@ -63,7 +63,6 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
     "init_weak": {
         "init_power_iters": [50, 100],
         "init_null_frac": [0.25, 0.5, 0.75],
-        "init_orthogonal_frac": [0.25, 0.5, 0.75],
     },
     "init_portfolio_quick": {
         "init_power_iters": [50, 100],
@@ -72,7 +71,6 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
         "init_truncated_kernel_size": [1, 3],
         "init_truncated_sigma": [1.0],
         "init_null_frac": [0.25, 0.5, 0.75],
-        "init_orthogonal_frac": [0.25, 0.5, 0.75],
         "init_bregman_divergence": ["kl"],
         "init_bregman_tail": ["upper"],
         "init_bregman_keep_frac": [0.25, 0.5, 0.75],
@@ -85,7 +83,6 @@ TUNING_PRESETS: dict[str, dict[str, list[object]]] = {
         "init_truncated_kernel_size": [1, 3, 5],
         "init_truncated_sigma": [0.5, 1.0, 1.5],
         "init_null_frac": [0.2, 0.35, 0.5, 0.65, 0.8],
-        "init_orthogonal_frac": [0.2, 0.35, 0.5, 0.65, 0.8],
         "init_bregman_divergence": ["kl", "itakura_saito", "l2"],
         "init_bregman_tail": ["upper", "lower", "two_sided"],
         "init_bregman_keep_frac": [0.15, 0.25, 0.5, 0.75],
@@ -120,6 +117,11 @@ INIT_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
         *SPECTRAL_SMOOTHING_GRID_KEYS,
         "init_truncated_spectral_alpha",
     },
+    "filtered_spectral": {
+        *COMMON_INIT_GRID_KEYS,
+        *SPECTRAL_SMOOTHING_GRID_KEYS,
+        "init_truncated_spectral_alpha",
+    },
     "bregman_spectral": {
         *COMMON_INIT_GRID_KEYS,
         *SPECTRAL_SMOOTHING_GRID_KEYS,
@@ -131,10 +133,6 @@ INIT_RELEVANT_GRID_KEYS: dict[str, set[str]] = {
     "null_init": {
         *COMMON_INIT_GRID_KEYS,
         "init_null_frac",
-    },
-    "orthogonality_promoting": {
-        *COMMON_INIT_GRID_KEYS,
-        "init_orthogonal_frac",
     },
 }
 
@@ -148,7 +146,6 @@ INIT_REPORT_KEYS = [
     "init_truncated_kernel_size",
     "init_truncated_sigma",
     "init_null_frac",
-    "init_orthogonal_frac",
     "init_bregman_divergence",
     "init_bregman_tail",
     "init_bregman_keep_frac",
@@ -225,7 +222,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--grid-init-truncated-kernel-size", nargs="+", type=int, default=None)
     parser.add_argument("--grid-init-truncated-sigma", nargs="+", type=float, default=None)
     parser.add_argument("--grid-init-null-frac", nargs="+", type=float, default=None)
-    parser.add_argument("--grid-init-orthogonal-frac", nargs="+", type=float, default=None)
     parser.add_argument(
         "--grid-init-bregman-divergence",
         nargs="+",
@@ -275,7 +271,6 @@ def _collect_grid(args) -> dict[str, list[object]]:
         "init_truncated_kernel_size": args.grid_init_truncated_kernel_size,
         "init_truncated_sigma": args.grid_init_truncated_sigma,
         "init_null_frac": args.grid_init_null_frac,
-        "init_orthogonal_frac": args.grid_init_orthogonal_frac,
         "init_bregman_divergence": args.grid_init_bregman_divergence,
         "init_bregman_tail": args.grid_init_bregman_tail,
         "init_bregman_keep_frac": args.grid_init_bregman_keep_frac,

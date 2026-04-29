@@ -16,7 +16,6 @@ if str(ROOT_DIR) not in sys.path:
 
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init import null as _null  # noqa: F401
-from blocks.init import orthogonality_promoting as _orthogonality_promoting  # noqa: F401
 from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import DEFAULT_INITIALIZER_PORTFOLIO, INITIALIZER_CHOICES
 from blocks.init.base import INITIALIZER_REGISTRY
@@ -57,7 +56,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
     parser.add_argument("--init-null-frac", type=float, default=CDPConfig().init_null_frac)
-    parser.add_argument("--init-orthogonal-frac", type=float, default=CDPConfig().init_orthogonal_frac)
     parser.add_argument("--init-bregman-divergence", type=str, default=CDPConfig().init_bregman_divergence, choices=["kl", "poisson", "itakura_saito", "l2"])
     parser.add_argument("--init-bregman-tail", type=str, default=CDPConfig().init_bregman_tail, choices=["upper", "lower", "two_sided"])
     parser.add_argument("--init-bregman-keep-frac", type=float, default=CDPConfig().init_bregman_keep_frac)
@@ -94,7 +92,6 @@ def _build_config(args: argparse.Namespace, init_name: str, save_dir: str) -> CD
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
         init_null_frac=args.init_null_frac,
-        init_orthogonal_frac=args.init_orthogonal_frac,
         init_bregman_divergence=args.init_bregman_divergence,
         init_bregman_tail=args.init_bregman_tail,
         init_bregman_keep_frac=args.init_bregman_keep_frac,
@@ -326,7 +323,6 @@ def main() -> None:
                     init_truncated_kernel_size=args.init_truncated_kernel_size,
                     init_truncated_sigma=args.init_truncated_sigma,
                     init_null_frac=args.init_null_frac,
-                    init_orthogonal_frac=args.init_orthogonal_frac,
                     init_bregman_divergence=args.init_bregman_divergence,
                     init_bregman_tail=args.init_bregman_tail,
                     init_bregman_keep_frac=args.init_bregman_keep_frac,
