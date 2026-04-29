@@ -2,9 +2,8 @@ from .base import INITIALIZER_REGISTRY, Initializer
 
 DEFAULT_INITIALIZER_PORTFOLIO = [
     "truncated_spectral",
-    "filtered_spectral",
-    "bregman_spectral",
     "null_init",
+    "bregman_spectral",
 ]
 
 INITIALIZER_CHOICES = [

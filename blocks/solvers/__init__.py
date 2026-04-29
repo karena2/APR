@@ -1,16 +1,16 @@
 from .base import SOLVER_REGISTRY, Solver
 
 DEFAULT_SOLVER_PORTFOLIO = [
-    "ap",
-    "raar",
+    "pap",
     "wirtinger_flow",
     "amplitude_flow",
     "admm",
-    "on_red",
     "phasemax_convex",
+    "raar",
+    "on_red",
 ]
 
-SOLVER_CHOICES = [*DEFAULT_SOLVER_PORTFOLIO]
+SOLVER_CHOICES = ["ap", *DEFAULT_SOLVER_PORTFOLIO]
 
 __all__ = ["DEFAULT_SOLVER_PORTFOLIO", "SOLVER_CHOICES", "SOLVER_REGISTRY", "Solver"]
 

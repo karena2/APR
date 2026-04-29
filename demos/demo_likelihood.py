@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -21,12 +22,12 @@ from blocks.init import INITIALIZER_CHOICES
 from blocks.likelihoods import DEFAULT_LIKELIHOOD_PORTFOLIO, LIKELIHOOD_CHOICES  # noqa: F401
 from blocks.priors import identity as _identity_prior  # noqa: F401
 from blocks.solvers import SOLVER_CHOICES
+from baselines.common import list_images, load_phase_object
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
 from experiment import CDPExperiment
 from utils.artifacts import save_history_plot, save_reconstruction_plot, write_history_csv
 from utils.common import gen_random_gaussian_masks, get_dtypes
-from utils.data import iter_phase_samples
 from utils.io import ensure_parent_dir, write_json
 from utils.metrics import align_to_ground_truth, phase_image
 
@@ -43,8 +44,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--init", type=str, default=CDPConfig().init, choices=INITIALIZER_CHOICES)
     parser.add_argument("--solver", type=str, default="amplitude_flow", choices=SOLVER_CHOICES)
-    parser.add_argument("--image-size", type=int, default=96)
-    parser.add_argument("--num-masks", type=int, default=8)
+    parser.add_argument("--image-size", type=int, default=256)
+    parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--measurement-noise", type=str, default="gaussian", choices=["none", "gaussian", "poisson", "outliers"])
     parser.add_argument("--photon-scale", type=float, default=50.0)
@@ -53,11 +54,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
-    parser.add_argument("--dataset-name", type=str, default="STL10")
-    parser.add_argument("--split", type=str, default="test", choices=["train", "test"])
+    parser.add_argument("--dataset-name", type=str, default="faces256")
+    parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--sample-indices", nargs="+", type=int, default=[0, 1, 2])
-    parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--data-dir", type=str, default="./data")
+    parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
     parser.add_argument("--synthetic", action="store_true")
     parser.add_argument("--save-dir", type=str, default="./runs/demo_likelihood")
     parser.add_argument("--max-iters", type=int, default=100)
@@ -186,16 +187,11 @@ def _iter_samples(args: argparse.Namespace, cdtype, device: torch.device):
     if args.synthetic:
         yield from _make_synthetic_samples(sample_indices, args.image_size, cdtype, device, args.seed)
         return
-    for sample_index, x_true, label_name in iter_phase_samples(
-        dataset_name=args.dataset_name,
-        data_dir=args.data_dir,
-        image_size=args.image_size,
-        split=args.split,
-        sample_indices=sample_indices,
-        batch_size=args.batch_size,
-        cdtype=cdtype,
-    ):
-        yield int(sample_index), x_true.to(device=device, dtype=cdtype), label_name
+    image_paths = list_images(Path(args.data_dir).expanduser(), args.split)
+    for sample_index in sample_indices:
+        image_path = image_paths[int(sample_index)]
+        x_true, _gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
+        yield int(sample_index), x_true, image_path.as_posix()
 
 
 def _measure_sample(
@@ -315,6 +311,7 @@ def main() -> None:
     operator, masks = _make_operator(args, device, dtype, cdtype)
     output_dir = Path(args.save_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("MPLCONFIGDIR", str(output_dir / ".matplotlib"))
 
     per_run_rows: list[dict[str, object]] = []
     sample_reports: list[dict[str, object]] = []
