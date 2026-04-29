@@ -1,0 +1,168 @@
+\documentclass[10pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{pdflscape}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  pdftitle={Quantitative Results Tables for Agentic Phase Retrieval},
+  pdfauthor={OpenAI Codex}
+}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\best}[1]{\textbf{#1}}
+\newcommand{\second}[1]{\underline{#1}}
+
+\title{Quantitative Results Tables for Agentic Phase Retrieval}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section*{Main Fixed-Pipeline Report Table}
+
+\begin{landscape}
+\begin{table}[t]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{0.96}
+\setlength{\tabcolsep}{2.3pt}
+\caption{Recommended quantitative reporting format for fixed phase-retrieval pipelines. Each row is one concrete fixed configuration, not a menu of alternatives. Values should be reported as mean $\pm$ standard deviation across samples and random seeds. The best result should be bolded and the second best underlined for each metric.}
+\label{tab:quantitative_fixed_pipelines}
+\begin{tabularx}{\linewidth}{L{0.8cm} L{2.2cm} L{1.9cm} L{2.0cm} L{2.1cm} L{1.7cm} C{1.28cm} C{1.24cm} C{1.35cm} C{1.35cm} C{1.25cm} C{1.25cm}}
+\toprule
+ID & Pipeline & Init & Solver & Likelihood & Prior
+& PSNR $\uparrow$ & SSIM $\uparrow$ & Rel. Err. $\downarrow$ & Residual $\downarrow$ & Time (s) $\downarrow$ & Success \% $\uparrow$ \\
+\midrule
+B1 & Classical CDP projection
+& Orthog.
+& RAAR
+& Amplitude projection
+& None
+& -- & -- & -- & -- & -- & -- \\
+
+B2 & Wirtinger Flow
+& Truncated spectral
+& TWF
+& Intensity LS
+& None
+& -- & -- & -- & -- & -- & -- \\
+
+B3 & Amplitude Flow
+& Weighted spectral
+& RAF
+& Amplitude LS
+& None
+& -- & -- & -- & -- & -- & -- \\
+
+B4 & Robust fixed pipeline
+& Robust spectral
+& ADMM
+& Huber amplitude
+& TV
+& -- & -- & -- & -- & -- & -- \\
+
+B5 & Photon-noise pipeline
+& Bregman spectral
+& ADMM
+& PG
+& TV
+& -- & -- & -- & -- & -- & -- \\
+
+B6 & PnP modern baseline
+& Bregman spectral
+& PnP-ADMM
+& PG
+& DRUNet
+& -- & -- & -- & -- & -- & -- \\
+
+B7 & Convex reference
+& Spectral anchor
+& PhaseMax
+& Convex anchored PR
+& None
+& -- & -- & -- & -- & -- & -- \\
+
+B8 & Strong-prior rescue
+& Spectral
+& PnP-ADMM
+& Poisson
+& Diffusion
+& -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+\section*{Current Demo Summaries}
+
+The following tables summarize the diagnostic CSV outputs currently present in \texttt{runs/}. These are useful sanity checks, but they are not yet the final fixed-pipeline baseline suite because each demo varies only one block family at a time.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Current solver sweep summary from \texttt{runs/demo\_solver/summary.csv}.}
+\label{tab:current_solver_summary}
+\begin{tabular}{lccccc}
+\toprule
+Solver & Init PSNR & Final PSNR & Best PSNR & Final loss & Samples \\
+\midrule
+PhaseMax & 17.05 & \best{19.80} & 20.56 & 0.0148 & 3 \\
+Amplitude Flow & 17.05 & 19.62 & 20.21 & 0.0150 & 3 \\
+ADMM & 17.05 & 19.54 & \best{21.24} & 0.0131 & 3 \\
+RAAR & 17.05 & 18.28 & 20.90 & \best{0.0124} & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Current likelihood sweep summary from \texttt{runs/demo\_likelihood/summary.csv}.}
+\label{tab:current_likelihood_summary}
+\begin{tabular}{lccccc}
+\toprule
+Likelihood & Init PSNR & Final PSNR & Best PSNR & Final loss & Samples \\
+\midrule
+Poisson--Gaussian & 16.81 & \best{20.69} & \best{21.63} & -1.7720 & 3 \\
+Amplitude & 16.81 & 18.72 & 20.10 & 0.0046 & 3 \\
+Robust & 16.81 & 18.61 & 20.14 & 0.0045 & 3 \\
+Gaussian & 16.81 & 17.77 & 17.77 & 0.7801 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Current prior sweep summary from \texttt{runs/demo\_prior/summary.csv}.}
+\label{tab:current_prior_summary}
+\begin{tabular}{lcccc}
+\toprule
+Prior & Init PSNR & Final PSNR & Final loss & Samples \\
+\midrule
+DRUNet & 17.09 & \best{18.16} & 0.0043 & 3 \\
+Diffusion & 17.09 & \best{18.16} & 0.0043 & 3 \\
+Latent generator & 17.09 & \best{18.16} & 0.0043 & 3 \\
+TV & 17.09 & 17.84 & \best{0.0043} & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Notes for the Paper}
+
+For the final paper, the preferred table is Table~\ref{tab:quantitative_fixed_pipelines}. The current diagnostic tables should be replaced by a full run where each row corresponds to the complete fixed pipeline named in that row, with the same dataset split, measurement operator, noise level, iteration or wall-clock budget, and phase-aligned evaluation metrics.
+
+\end{document}

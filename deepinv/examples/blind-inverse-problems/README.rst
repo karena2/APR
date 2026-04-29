@@ -1,3 +1,0 @@
-Blind Inverse Problems
-----------------------
-

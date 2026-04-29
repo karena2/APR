@@ -1,0 +1,647 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{bm}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{booktabs}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  pdftitle={CDP-PR: Documentacion Matematica},
+  pdfauthor={OpenAI Codex}
+}
+
+\title{CDP-PR: Documentacion Matematica del Framework}
+\author{}
+\date{\today}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\prox}{\operatorname{prox}}
+\newcommand{\odotm}{\odot}
+\newcommand{\vx}{\mathbf{x}}
+\newcommand{\vy}{\mathbf{y}}
+\newcommand{\vu}{\mathbf{u}}
+\newcommand{\va}{\mathbf{a}}
+\newcommand{\vd}{\mathbf{d}}
+\newcommand{\vz}{\mathbf{z}}
+\newcommand{\vr}{\mathbf{r}}
+\newcommand{\vxi}{\boldsymbol{\xi}}
+\newcommand{\vlambda}{\boldsymbol{\lambda}}
+\newcommand{\vphi}{\boldsymbol{\phi}}
+\newcommand{\mD}{\mathbf{D}}
+\newcommand{\mS}{\mathbf{S}}
+\newcommand{\mW}{\mathbf{W}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\cM}{\mathcal{M}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\cG}{\mathcal{G}}
+\newcommand{\cN}{\mathcal{N}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\cI}{\mathcal{I}}
+\newcommand{\cJ}{\mathcal{J}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cPhi}{\mathcal{\Phi}}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+
+\section{Vision General}
+
+Este documento resume la matematica del framework tal como esta implementado en el codigo actual del proyecto. El problema base es \emph{coded diffraction pattern phase retrieval} sobre una senal compleja
+\[
+\vx \in \C^n,
+\]
+que en la practica se organiza como una imagen compleja bidimensional.
+
+La tuberia completa del framework es:
+\[
+\texttt{init} \rightarrow \texttt{solver} \rightarrow \texttt{likelihood} \rightarrow \texttt{prior}.
+\]
+
+\subsection{Operador CDP}
+
+Para cada mascara \(l = 1, \dots, L\), el framework define
+\[
+\cA_l(\vx) = s\, \cF(\mD_l \vx),
+\]
+donde:
+\begin{itemize}[leftmargin=1.5em]
+\item \(\mD_l = \diag(e^{i\vphi_l})\) es la mascara de fase asociada a la instantanea \(l\).
+\item \(\cF\) es la FFT 2D centrada y unitaria.
+\item \(s = 1/\sqrt{L}\) si \texttt{normalize\_operator=True}, y \(s=1\) en caso contrario.
+\end{itemize}
+
+Agrupando todas las mascaras,
+\[
+\cA(\vx) = \{\cA_l(\vx)\}_{l=1}^L.
+\]
+
+La medicion ideal es de intensidad:
+\[
+\vy = |\cA(\vx)|^2.
+\]
+
+Ademas, el framework puede agregar ruido AWGN directamente sobre \(\vy\) via \texttt{snr\_db}.
+
+\subsection{Objetos intermedios}
+
+Dado un candidato \(\vx\) y la medicion \(\vy\), la API interna construye:
+\begin{align*}
+\vu &= \cA(\vx), \\
+\va &= |\vu|, \\
+\sqrt{\vy} &= \sqrt{\vy}, \\
+\vr_I &= |\cA(\vx)|^2 - \vy, \\
+\vr_A &= |\cA(\vx)| - \sqrt{\vy}, \\
+\vd &= \frac{\vu}{|\vu| + \varepsilon}.
+\end{align*}
+
+Aqui:
+\begin{itemize}[leftmargin=1.5em]
+\item \(\vu\) es el campo complejo en el dominio de medicion.
+\item \(\va\) es su amplitud.
+\item \(\vr_I\) es el residuo de intensidad.
+\item \(\vr_A\) es el residuo de amplitud.
+\item \(\vd\) es la direccion compleja normalizada del campo.
+\end{itemize}
+
+\subsection{Flujo de una corrida}
+
+Una corrida completa hace lo siguiente:
+\begin{enumerate}[leftmargin=1.5em]
+\item Construye una inicializacion \(\vx_0\).
+\item Inicializa el estado del solver.
+\item Aplica \texttt{max\_iters} pasos iterativos.
+\item Si el solver soporta hook de prior, aplica el prior cada \texttt{prior\_every}.
+\item Produce la reconstruccion final \(\hat{\vx}\) desde el estado final del solver.
+\item Evalua la loss del likelihood y, si hay referencia, el PSNR de fase global.
+\end{enumerate}
+
+\subsection{Configuracion Vigente del Repositorio}
+
+Ademas de la formulacion matematica, el estado actual del codigo fija varios valores por defecto que conviene dejar explicitados:
+\begin{itemize}[leftmargin=1.5em]
+\item El \texttt{likelihood} por defecto en \texttt{CDPConfig} es \texttt{amplitude}.
+\item Los perfiles predefinidos \texttt{fast}, \texttt{balanced} y \texttt{quality} tambien usan \texttt{amplitude}.
+\item El perfil \texttt{balanced} usa \texttt{prior=tv\_legacy}.
+\item El perfil \texttt{quality} usa \texttt{prior=drunet\_legacy}.
+\item El demo de priors carga por defecto el top 4 \texttt{[drunet\_legacy, tv\_legacy, diffusion, latent\_generator]} desde \texttt{params/prior\_defaults.json}.
+\item En ese mismo archivo, el campo \texttt{best\_prior} actual esta fijado en \texttt{drunet\_legacy}.
+\end{itemize}
+
+En consecuencia, el proyecto distingue tres niveles de uso:
+\begin{enumerate}[leftmargin=1.5em]
+\item \textbf{Baseline general:} \texttt{amplitude} en likelihood.
+\item \textbf{Prior variacional por defecto:} \texttt{tv\_legacy}.
+\item \textbf{Prior aprendido mas fuerte entre los perfiles activos:} \texttt{drunet\_legacy}.
+\end{enumerate}
+
+\section{Inicializaciones}
+
+Las inicializaciones construyen una estimacion \(\vx_0\) a partir de \(\vy\). En todas las implementaciones actuales:
+\begin{itemize}[leftmargin=1.5em]
+\item se arranca desde un vector aleatorio complejo normalizado,
+\item se usan \texttt{init\_power\_iters} iteraciones,
+\item se estima una norma global mediante
+\[
+\texttt{normest} = \sqrt{\operatorname{mean}(\vy)},
+\]
+\item y si \texttt{init\_project=True}, se proyecta a modulo unidad:
+\[
+\vx \leftarrow \frac{\vx}{|\vx| + \varepsilon}.
+\]
+\end{itemize}
+
+\subsection{Truncated Spectral}
+
+La inicializacion \texttt{truncated\_spectral} aplica iteraciones tipo power method con reemplazo de amplitud:
+\begin{align*}
+\vu_k &= \cA(\vx_k), \\
+\vu_k' &= \sqrt{\vy} \odotm \frac{\vu_k}{|\vu_k| + \varepsilon}, \\
+\vx_{k+1} &= \cA^*(\vu_k'), \\
+\vx_{k+1} &\leftarrow \frac{\vx_{k+1}}{\|\vx_{k+1}\|}.
+\end{align*}
+
+Es, en esencia, una combinacion de reemplazo de amplitud y retroproyeccion.
+
+\paragraph{Referencia bibliografica.}
+Esta inicializacion sigue la familia de metodos espectrales y de power iterations usadas como warm start en phase retrieval, en particular la linea de Wirtinger Flow \cite{candes2015wf}.
+
+\subsection{Robust Spectral}
+
+La variante \texttt{robust\_spectral} selecciona primero un soporte binario \(\mS\) sobre las mediciones fuertes, reteniendo aproximadamente el top \(\lceil m/p \rceil\), donde \(m\) es el numero total de mediciones y \(p = \texttt{init\_truncated\_p}\).
+
+Luego itera:
+\[
+\vx_{k+1} = \cA^*(\mS \odotm \cA(\vx_k)).
+\]
+
+Despues de cada retroproyeccion aplica un filtro gaussiano 2D separado sobre parte real e imaginaria:
+\[
+\vx_{k+1} \leftarrow \cG_\sigma * \vx_{k+1},
+\]
+y normaliza nuevamente.
+
+Matematicamente, esto aproxima una iteracion de potencia sobre el operador truncado
+\[
+\cA^* \diag(\mS)\cA,
+\]
+mas un suavizado espacial.
+
+\paragraph{Referencia bibliografica.}
+La idea de truncar mediciones extremas para robustecer la inicializacion conecta con Truncated Wirtinger Flow y variantes truncadas posteriores \cite{chen2017twf}.
+
+\subsection{Null Initialization}
+
+La inicializacion \texttt{null\_init} construye un soporte \(\mW\) con una fraccion de las entradas mas pequenas de \(\vy\), controlada por \texttt{init\_null\_frac}. La idea es minimizar la energia del campo en esas mediciones debiles:
+\[
+\min_{\vx} \| \mW \odotm \cA(\vx) \|^2.
+\]
+
+El gradiente correspondiente es
+\[
+\nabla f(\vx) = \cA^*(\mW \odotm \cA(\vx)).
+\]
+
+La implementacion hace descenso proyectado:
+\[
+\vx_{k+1} = \operatorname{Normalize}\!\left(\vx_k - \eta \cA^*(\mW \odotm \cA(\vx_k))\right),
+\]
+con \(\eta = 1.0\).
+
+\paragraph{Referencia bibliografica.}
+La intuicion de explotar las mediciones de baja energia para construir una inicializacion de tipo null vector viene de la literatura de phase retrieval basada en ortogonalidad y mediciones pequenas \cite{wang2018sparta}.
+
+\subsection{Orthogonality Promoting}
+
+La inicializacion \texttt{orthogonality\_promoting} comparte la misma estructura base que \texttt{null\_init}, pero usa:
+\begin{itemize}[leftmargin=1.5em]
+\item una fraccion \texttt{init\_orthogonal\_frac},
+\item y un paso mas agresivo \(\eta = 2.0\).
+\end{itemize}
+
+En la practica, el update es
+\[
+\vx_{k+1} = \operatorname{Normalize}\!\left(\vx_k - 2 \cA^*(\mW \odotm \cA(\vx_k))\right).
+\]
+
+\paragraph{Referencia bibliografica.}
+Esta variante corresponde a la familia de inicializaciones \emph{orthogonality-promoting} usadas por SPARTA y trabajos relacionados \cite{wang2018sparta}.
+
+\section{Solvers}
+
+Los solvers reciben \(\vx_0\), la medicion \(\vy\), el operador \(\cA\) y un likelihood. Su objetivo es generar la trayectoria iterativa \(\vx_k\).
+
+\subsection{AP}
+
+El solver \texttt{ap} implementa \emph{alternating projections}. En cada iteracion:
+\begin{align*}
+\vu_k &= \cA(\vx_k), \\
+\mathcal{P}_M(\vu_k) &= \sqrt{\vy} \odotm \frac{\vu_k}{|\vu_k| + \varepsilon}, \\
+\vx_{k+1} &= \cA^*(\mathcal{P}_M(\vu_k)).
+\end{align*}
+
+Es la forma mas directa de imponer consistencia con la amplitud medida.
+
+\paragraph{Referencia bibliografica.}
+El esquema de alternating projections desciende directamente del algoritmo clasico de Gerchberg--Saxton para recuperacion de fase \cite{gerchberg1972}.
+
+\subsection{RAAR}
+
+La implementacion actual de \texttt{raar} usa una proyeccion de medicion y una proyeccion de objeto.
+
+La proyeccion de medicion es
+\begin{align*}
+\mathbf{p}_k &= \cA^*\!\left(\sqrt{\vy} \odotm \frac{\cA(\vx_k)}{|\cA(\vx_k)| + \varepsilon}\right), \\
+\cP_X(\vx) &= \frac{\vx}{|\vx| + \varepsilon}, \\
+\mathbf{r}^{(M)}_k &= 2\mathbf{p}_k - \vx_k, \\
+\mathbf{r}^{(X)}_k &= 2\cP_X(\mathbf{r}^{(M)}_k) - \mathbf{r}^{(M)}_k.
+\end{align*}
+
+Con esto, el update es
+\[
+\vx_{k+1} = \beta \cdot \frac{\mathbf{r}^{(X)}_k + \vx_k}{2} + (1-\beta)\mathbf{p}_k.
+\]
+
+Aqui \(\beta = \texttt{raar\_beta}\).
+
+\paragraph{Referencia bibliografica.}
+RAAR proviene del algoritmo \emph{Relaxed Averaged Alternating Reflections}, introducido por Luke para problemas de factibilidad no convexa \cite{luke2005raar}.
+
+\subsection{Wirtinger Flow}
+
+El solver \texttt{wirtinger\_flow} hace descenso por gradiente sobre una loss de intensidad. Si
+\[
+\vr_I = |\cA(\vx)|^2 - \vy,
+\]
+entonces el gradiente implementado es
+\[
+\nabla f(\vx) = \cJ_{\cI}(\vx)^\top \vr_I,
+\]
+con \(\cI(\vx)=|\cA(\vx)|^2\).
+
+El update es
+\[
+\vx_{k+1} = \vx_k - \eta \nabla f(\vx_k),
+\]
+con \(\eta = \texttt{step\_size}\).
+
+\paragraph{Referencia bibliografica.}
+La formulacion sigue la linea de Wirtinger Flow para phase retrieval no convexo \cite{candes2015wf}.
+
+\subsection{TAF}
+
+El solver \texttt{taf} implementa una variante truncada de amplitude flow. Si
+\[
+\vr_A = |\cA(\vx)| - \sqrt{\vy},
+\]
+y se define la mascara truncada
+\[
+\mW_k = \mathbf{1}\!\left\{|\cA(\vx_k)| \ge \frac{\sqrt{\vy}}{1+\gamma}\right\},
+\]
+con \(\gamma = \texttt{taf\_gamma}\), entonces el gradiente truncado es
+\[
+\nabla f_{\text{taf}}(\vx_k) =
+\cA^*\left(\mW_k \odotm \vr_A(\vx_k) \odotm \frac{\cA(\vx_k)}{|\cA(\vx_k)|+\varepsilon}\right).
+\]
+
+El update es
+\[
+\vx_{k+1} = \vx_k - \eta \nabla f_{\text{taf}}(\vx_k),
+\]
+con \(\eta = \texttt{step\_size}\).
+
+\paragraph{Referencia bibliografica.}
+El truncamiento sobre el gradiente de amplitud sigue la familia de Truncated Amplitude Flow propuesta para phase retrieval \cite{wang2018taf}.
+
+\section{Likelihoods}
+
+Los likelihoods definen tres objetos:
+\begin{itemize}[leftmargin=1.5em]
+\item una loss \(\cL(\vx;\vy)\),
+\item un gradiente respecto a \(\vx\),
+\item y un proximal en el dominio de campo \(\vu=\cA(\vx)\).
+\end{itemize}
+
+\subsection{Amplitude}
+
+La loss implementada es
+\[
+\cL(\vx) = \frac{1}{2}\operatorname{mean}\left( |\cA(\vx)| - \sqrt{\vy} \right)^2.
+\]
+
+Si \(\vu=\cA(\vx)\), \(\va=|\vu|\) y \(\vd=\vu/(\va+\varepsilon)\), entonces el gradiente es
+\[
+\nabla \cL(\vx) = \cA^*\left((\va-\sqrt{\vy}) \odotm \vd\right).
+\]
+
+El proximal sobre el campo actua solo sobre la amplitud:
+\begin{align*}
+\text{dir} &= \frac{\mathbf{q}}{|\mathbf{q}|+\varepsilon}, \\
+\text{amp} &= \frac{\sqrt{\vy} + \rho |\mathbf{q}|}{1+\rho}, \\
+\prox(\mathbf{q}) &= \text{amp} \cdot \text{dir}.
+\end{align*}
+
+\paragraph{Referencia bibliografica.}
+La perdida en amplitud es la base de la familia Amplitude Flow y Reweighted Amplitude Flow, que hoy sigue siendo una referencia practica fuerte para phase retrieval \cite{wang2018raf}.
+
+\subsection{Gaussian Intensity}
+
+Para el regimen gaussiano homogeneo, el likelihood \texttt{gaussian} modela directamente
+\[
+\vy = |\cA(\vx)|^2 + \boldsymbol{\eta}, \qquad \boldsymbol{\eta}\sim\mathcal{N}(0,\sigma^2).
+\]
+
+La loss implementada es
+\[
+\cL(\vx) =
+\frac{1}{2\sigma^2}\operatorname{mean}\left(|\cA(\vx)|^2-\vy\right)^2,
+\]
+donde \(\sigma^2=\texttt{gaussian\_noise\_var}\).
+
+Si \(I(\vx)=|\cA(\vx)|^2\), el gradiente es
+\[
+\nabla \cL(\vx) =
+\frac{1}{2}\cJ_I(\vx)^\top \frac{I(\vx)-\vy}{\sigma^2}.
+\]
+
+El proximal en el campo resuelve de forma iterativa el subproblema escalar no negativo en amplitud
+\[
+\min_{a\ge0}
+\frac{1}{2\sigma^2}(a^2-y)^2+\frac{\rho}{2}(a-|q|)^2,
+\]
+durante \texttt{gaussian\_prox\_iters} pasos.
+
+\subsection{Poisson especializado}
+
+La loss es la negativa de log-verosimilitud Poisson promedio sobre intensidad:
+\[
+\cL(\vx) = \operatorname{mean}\left(|\cA(\vx)|^2 - \vy \log(|\cA(\vx)|^2)\right),
+\]
+con truncamiento inferior via \texttt{poisson\_eps}.
+
+Si \(\cI(\vx)=|\cA(\vx)|^2\), el gradiente implementado es
+\[
+\nabla \cL(\vx) = \frac{1}{2} \cJ_{\cI}(\vx)^\top \left(1 - \frac{\vy}{\cI(\vx)}\right),
+\]
+donde \(\cJ_{\cI}\) denota el jacobiano de la intensidad.
+
+El proximal en amplitud usa una formula cerrada:
+\[
+a^* =
+\frac{
+\rho \va + \sqrt{(\rho \va)^2 + 8(\rho+2)\vy}
+}{
+2(\rho+2)
+},
+\]
+y luego
+\[
+\prox(\mathbf{q}) = a^* \frac{\mathbf{q}}{|\mathbf{q}|+\varepsilon}.
+\]
+
+\paragraph{Referencia bibliografica.}
+La verosimilitud Poisson es el modelo fisico natural cuando las mediciones responden a conteo de fotones; queda fuera del portafolio gaussiano principal, pero se conserva como modo especializado. Una referencia directa para phase retrieval en bajo conteo es \cite{li2022poisson}.
+
+\subsection{Poisson-Gaussian}
+
+El likelihood mixto \texttt{poisson\_gaussian} usa una aproximacion heteroscedastica con media \(I+b\) y varianza \(I+b+\sigma_r^2\), donde \(I=|\cA(\vx)|^2\). La loss implementada es
+\[
+\cL(\vx)=\operatorname{mean}\left(
+\frac{1}{2}\frac{(I+b-\vy)^2}{I+b+\sigma_r^2}
++\frac{1}{2}\log(I+b+\sigma_r^2)
+\right).
+\]
+
+Los parametros expuestos son \texttt{poisson\_gaussian\_read\_noise\_var}, \texttt{poisson\_gaussian\_background} y \texttt{poisson\_gaussian\_prox\_iters}.
+
+\subsection{Robust LAD/Huber}
+
+El likelihood \texttt{robust} agrupa LAD y Huber sobre el residuo de amplitud
+\[
+\vr = |\cA(\vx)| - \sqrt{\vy}.
+\]
+
+Con \texttt{robust\_loss=huber} y parametro \(\delta=\texttt{robust\_delta}\), la penalizacion es
+\[
+\phi_\delta(\vr)=
+\begin{cases}
+\frac{1}{2}r^2, & |r|\le \delta,\\
+\delta |r| - \frac{1}{2}\delta^2, & |r|>\delta.
+\end{cases}
+\]
+
+Con \texttt{robust\_loss=lad}, la penalizacion cambia a \(|r|\). El gradiente de la variante Huber usa el residuo recortado:
+\[
+\nabla \cL(\vx) = \cA^*(\operatorname{clip}(\vr,-\delta,\delta)\odotm \vd).
+\]
+
+En el proximal sobre amplitud, con \(\lambda = 1/\rho\) y \(s = |\mathbf{q}|-\sqrt{\vy}\), el codigo usa:
+\[
+s^* =
+\begin{cases}
+\dfrac{s}{1+\lambda}, & |s| \le (1+\lambda)\delta,\\[6pt]
+s - \lambda \delta \,\operatorname{sign}(s), & \text{en otro caso},
+\end{cases}
+\]
+y despues
+\[
+a^* = \max(0, \sqrt{\vy} + s^*).
+\]
+
+\paragraph{Referencia bibliografica.}
+La penalizacion Huber es la construccion clasica para robustez suave frente a outliers y fue introducida en estadistica robusta por Huber \cite{huber1964}; la variante LAD se usa cuando se requiere mayor tolerancia a outliers.
+
+\section{Priors}
+
+Los priors actuan sobre la senal compleja, pero casi todos convierten primero \(\vx\) a una representacion real intermedia.
+
+\subsection{Representaciones}
+
+En dominio \texttt{phase}, si \(\mathbf{X}\) es la imagen compleja asociada a \(\vx\),
+\[
+\cPhi_{\text{phase}}(\mathbf{X}) = \angle(\mathbf{X}).
+\]
+La reconstruccion inversa es
+\[
+\mathbf{X} = e^{i \cPhi_{\text{phase}}}.
+\]
+
+En dominio \texttt{cossin},
+\[
+\cPhi_{\text{cossin}}(\mathbf{X}) =
+\begin{bmatrix}
+\cos(\angle \mathbf{X})\\
+\sin(\angle \mathbf{X})
+\end{bmatrix}.
+\]
+
+La vuelta a complejo normaliza esos dos canales y reconstruye la fase.
+
+\subsection{Prior \texttt{none}}
+
+Es simplemente la identidad:
+\[
+\cP(\vx)=\vx.
+\]
+
+\paragraph{Referencia bibliografica.}
+Este bloque no corresponde a un prior regularizante de la literatura; se incluye como baseline sin regularizacion explicita.
+
+\subsection{TV Legacy}
+
+El prior \texttt{tv\_legacy} convierte \(\vx\) a una representacion real y aplica denoising TV por canal. La energia implicita es del tipo
+\[
+\min_{\mathbf{u}} \frac{1}{2}\|\mathbf{u}-\mathbf{u}_0\|^2 + \lambda \, \cT(\mathbf{u}).
+\]
+
+La implementacion usa diferencias finitas horizontales y verticales, y una iteracion primal-dual sencilla por canal.
+
+\paragraph{Referencia bibliografica.}
+Este prior corresponde a la familia de regularizacion por variacion total inaugurada por Rudin, Osher y Fatemi \cite{rudin1992tv}.
+
+\subsection{DRUNet Legacy}
+
+Este prior aplica un denoiser aprendido sobre una representacion real escalada:
+\[
+\cP(\vx)=\cPhi^{-1}\!\left(\cS^{-1}\!\left(\cD_\sigma(\cS(\cPhi(\vx)))\right)\right),
+\]
+donde:
+\begin{itemize}[leftmargin=1.5em]
+\item \(\cPhi\) convierte a \texttt{phase} o \texttt{cossin},
+\item \(\cS\) escala muestra a muestra a un rango normalizado,
+\item \(\cD_\sigma\) es DRUNet con \(\sigma = \texttt{prior\_strength}\).
+\end{itemize}
+
+\paragraph{Referencia bibliografica.}
+Como prior aprendido, este bloque sigue el paradigma Plug-and-Play con denoiser profundo. Una referencia central para este uso de DRUNet es \cite{zhang2022dpir}.
+
+\subsection{Diffusion Adapter}
+
+La estructura es similar a \texttt{drunet\_legacy}, pero usando el backbone \texttt{ADMUNet}:
+\[
+\cP(\vx)=\cPhi^{-1}\!\left(\cS^{-1}\!\left(\cM_\sigma(\cS(\cPhi(\vx)))\right)\right).
+\]
+
+En la implementacion actual no se ejecuta una cadena diffusion completa; se usa el backbone como operador feed-forward condicionado por \(\sigma\).
+
+\paragraph{Referencia bibliografica.}
+El backbone usado aqui se inspira en la linea de modelos de difusion basados en U-Net para generacion y restauracion, con referencia canonica en \cite{dhariwal2021adm}.
+
+\subsection{Latent Generator}
+
+El prior \texttt{latent\_generator} usa un autoencoder.
+
+Primero convierte \(\vx\) a una representacion real \(\mathbf{r}\). Luego:
+\begin{align*}
+\vz_0 &= \cE(\mathbf{r}), \\
+\vz^* &= \arg\min_{\vz} \|\cG(\vz)-\mathbf{r}\|^2,
+\end{align*}
+aproximado mediante Adam durante \texttt{latent\_steps} iteraciones.
+
+Finalmente mezcla la reconstruccion generativa con la representacion original:
+\[
+\mathbf{r}_{\text{out}} = (1-\alpha)\mathbf{r} + \alpha \cG(\vz^*),
+\]
+donde
+\[
+\alpha = \operatorname{clip}(\texttt{prior\_strength}, 0, 1).
+\]
+
+\paragraph{Referencia bibliografica.}
+La idea de restringir la solucion a una variedad generativa latente conecta con autoencoders y priors generativos; una referencia clasica para la compresion latente profunda es \cite{hinton2006ae}.
+
+\section{Referencias Bibliograficas}
+
+\begin{thebibliography}{99}
+
+\bibitem{gerchberg1972}
+R. W. Gerchberg and W. O. Saxton,
+``A practical algorithm for the determination of phase from image and diffraction plane pictures,''
+\emph{Optik}, vol. 35, pp. 237--246, 1972.
+
+\bibitem{luke2005raar}
+D. R. Luke,
+``Relaxed averaged alternating reflections for diffraction imaging,''
+\emph{Inverse Problems}, vol. 21, no. 1, pp. 37--50, 2005.
+
+\bibitem{candes2015wf}
+E. J. Cand\`es, X. Li, and M. Soltanolkotabi,
+``Phase retrieval via Wirtinger flow: Theory and algorithms,''
+\emph{IEEE Transactions on Information Theory}, vol. 61, no. 4, pp. 1985--2007, 2015.
+
+\bibitem{chen2017twf}
+Y. Chen and E. J. Cand\`es,
+``Solving random quadratic systems of equations is nearly as easy as solving linear systems,''
+\emph{Communications on Pure and Applied Mathematics}, vol. 70, no. 5, pp. 822--883, 2017.
+
+\bibitem{wang2018taf}
+G. Wang, G. B. Giannakis, and Y. C. Eldar,
+``Solving systems of random quadratic equations via truncated amplitude flow,''
+\emph{IEEE Transactions on Information Theory}, vol. 64, no. 2, pp. 773--794, 2018.
+
+\bibitem{wang2018sparta}
+G. Wang, G. B. Giannakis, and Y. C. Eldar,
+``SPARTA: Sparse phase retrieval via truncated amplitude flow,''
+\emph{IEEE Transactions on Signal Processing}, vol. 66, no. 2, pp. 479--491, 2018.
+
+\bibitem{wang2018raf}
+G. Wang, G. B. Giannakis, Y. Saad, and J. Chen,
+``Phase retrieval via reweighted amplitude flow,''
+\emph{IEEE Transactions on Signal Processing}, vol. 66, no. 11, pp. 2818--2833, 2018.
+
+\bibitem{li2022poisson}
+J. Li, K. Lange, and J. A. Fessler,
+``Poisson phase retrieval in very low-count regimes,''
+\emph{IEEE Transactions on Computational Imaging}, vol. 8, pp. 1277--1290, 2022.
+
+\bibitem{huber1964}
+P. J. Huber,
+``Robust estimation of a location parameter,''
+\emph{The Annals of Mathematical Statistics}, vol. 35, no. 1, pp. 73--101, 1964.
+
+\bibitem{rudin1992tv}
+L. I. Rudin, S. Osher, and E. Fatemi,
+``Nonlinear total variation based noise removal algorithms,''
+\emph{Physica D: Nonlinear Phenomena}, vol. 60, no. 1--4, pp. 259--268, 1992.
+
+\bibitem{zhang2022dpir}
+K. Zhang, Y. Li, W. Zuo, L. Zhang, L. Van Gool, and R. Timofte,
+``Plug-and-Play Image Restoration With Deep Denoiser Prior,''
+\emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 44, no. 10, pp. 6360--6376, 2022.
+
+\bibitem{dhariwal2021adm}
+P. Dhariwal and A. Nichol,
+``Diffusion models beat GANs on image synthesis,''
+in \emph{Advances in Neural Information Processing Systems 34}, 2021.
+
+\bibitem{hinton2006ae}
+G. E. Hinton and R. R. Salakhutdinov,
+``Reducing the dimensionality of data with neural networks,''
+\emph{Science}, vol. 313, no. 5786, pp. 504--507, 2006.
+
+\end{thebibliography}
+
+\section{Comentario Final}
+
+La documentacion anterior describe la matematica implementada en el repositorio actual, no la formulacion mas canonica o mas general de cada metodo en la literatura. Eso importa especialmente en dos puntos:
+\begin{itemize}[leftmargin=1.5em]
+\item la implementacion actual de \texttt{raar} colapsa a \texttt{ap},
+\item varios priors aprendidos se usan como operadores pragmativos dentro de la arquitectura modular, no como esquemas teoricos completos.
+\item el PDF refleja la configuracion vigente del repositorio al momento de compilarse, incluyendo defaults de \texttt{likelihood}, perfiles y presets de priors.
+\end{itemize}
+
+\end{document}
