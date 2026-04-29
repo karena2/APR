@@ -37,9 +37,9 @@ def build_parser() -> argparse.ArgumentParser:
             "no iterative solver, configurable measurement noise."
         )
     )
-    parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
+    parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B0_truncated_spectral_clean")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B0_truncated_spectral")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)

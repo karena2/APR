@@ -10,10 +10,19 @@ from blocks.init.truncated_spectral import (
     _make_generator,
     _normalize_batch_vectors,
     _project_unit_modulus,
-    _top_measurement_support,
 )
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
+
+
+def _top_measurement_support(y: torch.Tensor, p: float) -> torch.Tensor:
+    bsz = y.shape[0]
+    y_flat = y.reshape(bsz, -1)
+    keep = max(1, min(y_flat.shape[1], int(torch.ceil(torch.tensor(y_flat.shape[1] / max(float(p), 1.0))).item())))
+    idx = torch.topk(y_flat, k=keep, dim=1, largest=True, sorted=False).indices
+    support = torch.zeros_like(y_flat)
+    support.scatter_(1, idx, 1.0)
+    return support.reshape_as(y)
 
 
 @INITIALIZER_REGISTRY.register("filtered_spectral")

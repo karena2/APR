@@ -28,7 +28,6 @@ Inicializadores:
 
 Recomendacion practica para initializers:
 - `truncated_spectral` como default general cuando no hay metadatos fiables.
-- `filtered_spectral` para el B0 de inicializacion inspirado en Deep Unrolled Single Snapshot PR.
 - `bregman_spectral` cuando el agente ya infirio un regimen estadistico, especialmente Poisson-like.
 - `null_init` cuando hay varias mascaras diversas y se quiere explotar mediciones debiles.
 

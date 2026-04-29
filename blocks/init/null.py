@@ -1,16 +1,38 @@
 from __future__ import annotations
 
+import math
+
 import torch
 
 from blocks.init.base import INITIALIZER_REGISTRY, Initializer
-from blocks.init.truncated_spectral import (
-    _complex_randn,
-    _make_generator,
-    _normalize_batch_vectors,
-    _project_unit_modulus,
-)
 from config.schema import CDPConfig
 from core.operator_cdp import CDPOperator
+
+
+def _normalize_batch_vectors(x: torch.Tensor, eps: float) -> torch.Tensor:
+    return x / torch.linalg.norm(x, dim=1, keepdim=True).clamp_min(eps)
+
+
+def _project_unit_modulus(x: torch.Tensor, eps: float) -> torch.Tensor:
+    return x / x.abs().clamp_min(eps)
+
+
+def _make_generator(seed: int, device: torch.device) -> torch.Generator:
+    gen = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
+    gen.manual_seed(seed)
+    return gen
+
+
+def _complex_randn(
+    shape,
+    generator: torch.Generator,
+    dtype: torch.dtype,
+    cdtype: torch.dtype,
+    device: torch.device,
+) -> torch.Tensor:
+    real = torch.randn(shape, generator=generator, dtype=dtype, device=device)
+    imag = torch.randn(shape, generator=generator, dtype=dtype, device=device)
+    return torch.complex(real, imag).to(cdtype) / math.sqrt(2.0)
 
 
 def _weak_measurement_support(y: torch.Tensor, frac: float) -> torch.Tensor:

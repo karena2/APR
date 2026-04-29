@@ -4,7 +4,6 @@ Las inicializaciones construyen una estimacion `x0` a partir de la medicion `y`.
 El portafolio recomendado para el agente, alineado con la revision del PDF, es:
 
 - `truncated_spectral`: default general, espectral ponderada por intensidad y truncada.
-- `filtered_spectral`: inicializacion filtrada de baja frecuencia para el B0 basado en Deep Unrolled Single Snapshot PR.
 - `bregman_spectral`: espectral adaptada a una divergencia estadistica.
 - `null_init`: explota mediciones debiles en CDP con mascaras diversas.
 
@@ -61,18 +60,6 @@ Luego `init_bregman_keep_frac` conserva solo las mediciones con mayor puntuacion
 
 Uso recomendado: cuando el agente ya infirio algo sobre la estadistica del ruido. Por defecto queda en modo `kl` + `upper`, que es el candidato natural para datos Poisson-like.
 
-## Filtered Spectral
-
-Archivo: [blocks/init/filtered_spectral.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/init/filtered_spectral.py:1)
-
-`filtered_spectral` implementa el nucleo clasico de la inicializacion filtrada descrita en el paper de Deep Unrolled Single Snapshot Phase Retrieval. Selecciona las mediciones de mayor intensidad, aplica iteraciones de potencia y filtra cada iterado con un kernel gaussiano low-pass:
-
-`x_{k+1} = Normalize(G(A^*(W odot A(x_k))))`
-
-En el paper, este filtro se reemplaza dentro de la red por un bloque aprendible `G_theta`. En este repositorio, `filtered_spectral` se mantiene como baseline reproducible de inicializacion fria: no entrena `G_theta`, no aprende la mascara de fase y no ejecuta el refinamiento unrolled.
-
-Uso recomendado: `B0_deep_unrolled_init.py`, especialmente en modo single-snapshot con `num_masks=1`.
-
 ## Null Initialization
 
 Archivo: [blocks/init/null.py](/home/enmartz/Projects/colab/nonlinear-agentic/Agentic-Nonlinear/blocks/init/null.py:1)
@@ -90,7 +77,6 @@ Uso recomendado: CDP con varias mascaras diversas, especialmente como primer int
 ## Regla para el agente
 
 - Sin metadatos fiables: `truncated_spectral`.
-- Para reproducir el B0 de inicializacion del paper deep-unrolled: `filtered_spectral`.
 - Ruido Poisson-like o bajo conteo inferido: `bregman_spectral` con `kl`, `upper`.
 - Muchas mascaras diversas y solver AP/RAAR: probar `null_init`.
 - Corridas incrementales de optimizacion de patron: priorizar warm start desde la reconstruccion previa antes de cualquier inicializador frio.

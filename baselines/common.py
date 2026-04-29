@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import math
+import os
 from pathlib import Path
 
 import torch
+from PIL import Image
 
 from core.operator_cdp import CDPOperator
-from utils.artifacts import save_reconstruction_plot
 from utils.common import gen_random_gaussian_masks
-from utils.data import load_phase_sample
+
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 
 
 def resolve_device(device_name: str) -> torch.device:
@@ -57,38 +60,169 @@ def observe_cdp(x_true: torch.Tensor, operator: CDPOperator, snr_db: float, seed
 
 
 def list_images(data_dir: Path, split: str) -> list[Path]:
-    del data_dir, split
-    return [Path(f"sample_{idx:06d}.png") for idx in range(100_000)]
+    if not data_dir.exists():
+        parent = data_dir.parent
+        visible = []
+        if parent.exists():
+            visible = sorted(path.name for path in parent.iterdir() if path.is_dir())
+        raise FileNotFoundError(
+            f"Dataset directory not found: {data_dir}. "
+            f"Visible directories under {parent}: {visible}"
+        )
+
+    if split == "all":
+        search_dirs = [data_dir]
+    else:
+        split_candidates = [data_dir / split]
+        if split == "validation":
+            split_candidates.extend([data_dir / "val", data_dir / "test"])
+        search_dirs = [candidate for candidate in split_candidates if candidate.exists()]
+        if not search_dirs:
+            raise FileNotFoundError(
+                f"Dataset split directory not found under: {data_dir}. "
+                "Expected ffhq256 to contain train/ and validation/."
+            )
+
+    paths = [
+        path
+        for search_dir in search_dirs
+        for path in search_dir.rglob("*")
+        if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
+    ]
+    if not paths:
+        raise FileNotFoundError(f"No image files found under: {data_dir} for split={split}")
+    return sorted(paths)
 
 
 def load_phase_object(image_path: Path, image_size: int, cdtype: torch.dtype, device: torch.device):
-    stem = image_path.stem
-    sample_index = int(stem.split("_")[-1])
-    sample, label_name = load_phase_sample(
-        dataset_name="STL10",
-        data_dir="/home/enmartz/Datasets",
-        image_size=image_size,
-        split="test",
-        sample_index=sample_index,
-        batch_size=1,
-        cdtype=cdtype,
-    )
-    return sample.to(device=device, dtype=cdtype), label_name
+    image = Image.open(image_path).convert("L")
+    if image.size != (image_size, image_size):
+        image = image.resize((image_size, image_size), Image.BICUBIC)
+    pixels = torch.as_tensor(list(image.getdata()), dtype=torch.float32, device=device)
+    gray = pixels.reshape(1, image_size * image_size) / 255.0
+    phase = (2.0 * math.pi * gray) - math.pi
+    return torch.exp(1j * phase).to(dtype=cdtype), gray
+
+
+def wrap_to_pi(x: torch.Tensor) -> torch.Tensor:
+    return torch.remainder(x + math.pi, 2.0 * math.pi) - math.pi
+
+
+def branch_aligned_phase_display(
+    x_hat_aligned: torch.Tensor,
+    x_true: torch.Tensor,
+    gt_gray: torch.Tensor,
+    image_size: int,
+) -> torch.Tensor:
+    err = wrap_to_pi(torch.angle(x_hat_aligned) - torch.angle(x_true))
+    gt_phase = (2.0 * math.pi * gt_gray) - math.pi
+    display_gray = (gt_phase + err + math.pi) / (2.0 * math.pi)
+    return display_gray.reshape(image_size, image_size).detach().cpu().clamp(0.0, 1.0)
+
+
+def phase_error_image(x_hat_aligned: torch.Tensor, x_true: torch.Tensor, image_size: int) -> torch.Tensor:
+    err = wrap_to_pi(torch.angle(x_hat_aligned) - torch.angle(x_true))
+    return (err.abs().reshape(image_size, image_size).detach().cpu() / math.pi).clamp(0.0, 1.0)
+
+
+def observation_display_image(observation: torch.Tensor, image_size: int) -> torch.Tensor:
+    obs = torch.as_tensor(observation).detach().cpu()
+    if obs.numel() == image_size * image_size:
+        obs = obs.reshape(image_size, image_size)
+    else:
+        obs = obs.reshape(-1, image_size, image_size).mean(dim=0)
+    obs = torch.sqrt(obs.clamp_min(0.0))
+    denom = float(obs.max().item())
+    if denom > 0.0:
+        obs = obs / denom
+    return obs.clamp(0.0, 1.0)
 
 
 def save_sample_figure(*args, **kwargs):
     x_true = kwargs.get("x_true")
+    observation = kwargs.get("observation")
+    x_init_aligned = kwargs.get("x_init_aligned")
     x_hat_aligned = kwargs.get("x_hat_aligned")
+    gt_gray = kwargs.get("gt_gray")
     row = kwargs.get("row", {})
     output_dir = kwargs.get("output_dir")
     title_prefix = kwargs.get("title_prefix", "baseline")
     image_size = kwargs.get("image_size")
-    path = output_dir / f"{title_prefix.lower().replace(' ', '_')}_{int(row.get('sample_index', 0)):06d}.png"
-    return save_reconstruction_plot(
-        x_true=x_true,
-        x_init=x_hat_aligned,
-        x_hat=x_hat_aligned,
-        image_size=image_size,
-        path=path,
-        title=title_prefix,
+
+    os.environ.setdefault("MPLCONFIGDIR", str(output_dir.parent / ".matplotlib"))
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError:
+        return None
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    sample_index = int(row.get("sample_index", 0))
+
+    show_init = x_init_aligned is not None
+    panel_count = 5 if show_init else 4
+    fig_width = 17.0 if show_init else 14.5
+    fig, axes = plt.subplots(
+        1,
+        panel_count + 1,
+        figsize=(fig_width, 3.8),
+        gridspec_kw={"width_ratios": [1.0] * panel_count + [0.045]},
     )
+
+    panel = 0
+    axes[panel].imshow(gt_gray.reshape(image_size, image_size).detach().cpu(), cmap="gray", vmin=0.0, vmax=1.0)
+    axes[panel].set_title("GT")
+    axes[panel].axis("off")
+    panel += 1
+
+    if show_init:
+        axes[panel].imshow(
+            branch_aligned_phase_display(x_init_aligned, x_true, gt_gray, image_size),
+            cmap="gray",
+            vmin=0.0,
+            vmax=1.0,
+        )
+        axes[panel].set_title("Init")
+        axes[panel].axis("off")
+        panel += 1
+
+    axes[panel].imshow(observation_display_image(observation, image_size), cmap="gray", vmin=0.0, vmax=1.0)
+    axes[panel].set_title("Observation")
+    axes[panel].axis("off")
+    panel += 1
+
+    axes[panel].imshow(
+        branch_aligned_phase_display(x_hat_aligned, x_true, gt_gray, image_size),
+        cmap="gray",
+        vmin=0.0,
+        vmax=1.0,
+    )
+    axes[panel].set_title("Recon")
+    axes[panel].axis("off")
+    panel += 1
+
+    err_im = axes[panel].imshow(phase_error_image(x_hat_aligned, x_true, image_size), cmap="magma", vmin=0.0, vmax=1.0)
+    axes[panel].set_title("phase error")
+    axes[panel].axis("off")
+    fig.colorbar(err_im, cax=axes[panel + 1])
+    axes[panel + 1].axis("off")
+
+    recon_metrics = (
+        f"Recon: RE={float(row['rel_error_phase_aligned']):.4f} | "
+        f"PSNR={float(row['phase_psnr_db']):.2f} dB | "
+        f"RRy={float(row['measurement_residual']):.4f}"
+    )
+    title_lines = [title_prefix]
+    if show_init:
+        title_lines.append(
+            f"Init: RE={float(row['init_rel_error_phase_aligned']):.4f} | "
+            f"PSNR={float(row['init_phase_psnr_db']):.2f} dB | "
+            f"RRy={float(row['init_measurement_residual']):.4f}"
+        )
+    title_lines.append(recon_metrics)
+
+    fig.suptitle("\n".join(title_lines), fontsize=11)
+    fig.tight_layout()
+    output_path = output_dir / f"sample_{sample_index:06d}.png"
+    fig.savefig(output_path, dpi=170, bbox_inches="tight")
+    plt.close(fig)
+    return output_path.as_posix()

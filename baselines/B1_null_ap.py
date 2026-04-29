@@ -31,7 +31,6 @@ from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.likelihoods import amplitude as _amplitude  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
 from blocks.solvers import ap as _ap  # noqa: F401
-from blocks.solvers import raar as _raar  # noqa: F401
 from blocks.solvers.base import SOLVER_REGISTRY
 from config.schema import CDPConfig
 from utils.common import get_dtypes
@@ -44,26 +43,24 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "B1-observation baseline for coded diffraction phase retrieval: "
             "faces256/ffhq256 grayscale phase-only objects, null initialization, "
-            "AP projection solver by default, amplitude projection, no measurement noise."
+            "paper-aligned parallel AP projection solver, amplitude projection, no measurement noise."
         )
     )
     parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B1_null_ap")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=4)
+    parser.add_argument("--num-masks", type=int, default=2)
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
-    parser.add_argument("--snr-db", type=float, default=30.0)
+    parser.add_argument("--snr-db", type=float, default=0.0)
     parser.add_argument("--max-iters", type=int, default=500)
-    parser.add_argument("--projection-solver", type=str, default="ap", choices=["ap", "raar"])
-    parser.add_argument("--raar-beta", type=float, default=0.75)
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-null-frac", type=float, default=0.5)
-    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--log-every", type=int, default=25)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
@@ -74,14 +71,13 @@ def build_parser() -> argparse.ArgumentParser:
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
         init="null_init",
-        solver=args.projection_solver,
+        solver="pap",
         likelihood="amplitude",
         prior="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
         max_iters=args.max_iters,
-        raar_beta=args.raar_beta,
-        admm_rho=args.eps,
+        admm_rho=0.0,
         init_power_iters=args.init_power_iters,
         init_null_frac=args.init_null_frac,
         init_project=args.init_project,
@@ -177,7 +173,7 @@ def main() -> None:
         device=device,
     )
     initializer = INITIALIZER_REGISTRY.build("null_init")
-    solver = SOLVER_REGISTRY.build(args.projection_solver)
+    solver = SOLVER_REGISTRY.build("pap")
     likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
 
     rows: list[dict[str, object]] = []
@@ -229,16 +225,18 @@ def main() -> None:
         }
 
         x_hat_aligned = align_to_ground_truth(state.x, x_true)
+        x0_aligned = align_to_ground_truth(x0, x_true)
         if args.save_figures:
             row["figure_path"] = save_sample_figure(
                 x_true=x_true,
                 observation=y,
+                x_init_aligned=x0_aligned,
                 x_hat_aligned=x_hat_aligned,
                 gt_gray=gt_gray,
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix=f"B1 null init + {args.projection_solver.upper()}",
+                title_prefix="B1 null init + PAP",
             )
         rows.append(row)
         sample_logs.append({"sample_index": int(sample_index), "image_path": image_path.as_posix(), "logs": logs})
@@ -271,8 +269,8 @@ def main() -> None:
     report = {
         "baseline_id": "B1",
         "baseline_name": "null_ap",
-        "description": "Null initialization followed by AP with noisy amplitude projection.",
-        "noise_model": f"gaussian_like_measurement_noise_at_snr_db={args.snr_db}",
+        "description": "Null initialization followed by paper-aligned parallel AP.",
+        "noise_model": "none" if args.snr_db <= 0 else f"gaussian_like_measurement_noise_at_snr_db={args.snr_db}",
         "operator": "coded_diffraction",
         "object_model": {
             "source": "faces256/ffhq256 image",
@@ -282,12 +280,12 @@ def main() -> None:
         },
         "pipeline": {
             "init": "null_init",
-            "solver": args.projection_solver,
-            "likelihood": "amplitude",
+            "solver": "pap",
+            "likelihood": "exact_amplitude_projection",
             "prior": "none",
-            "amplitude_projection_policy": f"snr_db={args.snr_db}, admm_rho=eps for near-exact noisy projection",
-            "reference_measurement_count": "Chen-Fannjiang-Liu use one or two coded diffraction patterns in their setting. This benchmark uses four masks under the shared noisy phase-only CDP protocol.",
-            "paper_alignment": "projection_solver=ap and init_null_frac=0.5 are the paper-aligned mode; RAAR is kept only as a repo variant.",
+            "amplitude_projection_policy": "PAP map: x <- A(sqrt(y) * A*x / |A*x|)",
+            "reference_measurement_count": "Chen-Fannjiang-Liu use one or two coded diffraction patterns; default num_masks=2 follows the complex-valued PAP setting.",
+            "paper_alignment": "init_null_frac=0.5, init_project=False, num_masks=2, snr_db=0, and solver=pap match the paper's two-pattern X=C^n PAP mode.",
             "code_availability": "No official method repository was found during the baseline check.",
         },
         "config": asdict(cfg),

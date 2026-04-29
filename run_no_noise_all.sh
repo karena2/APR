@@ -15,8 +15,8 @@ run() {
 
 cd "$ROOT"
 
-run B0 baselines/B0_deep_unrolled_init.py \
-  --save-dir runs/baselines/no_noise/B0_deep_unrolled_init \
+run B0 baselines/B0_truncated_spectral.py \
+  --save-dir runs/baselines/no_noise/B0_truncated_spectral \
   --snr-db 300
 
 run B1 baselines/B1_null_ap.py \

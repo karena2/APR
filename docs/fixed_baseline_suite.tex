@@ -40,7 +40,7 @@
 \toprule
 ID & Role & Initialization & Solver / update rule & Fidelity / likelihood & Prior & Motivation and source \\
 \midrule
-B0 & Initialization-only baseline & Filtered spectral initialization & None & Amplitude residual for reporting & None & Initialization stage from the deep unrolled single-snapshot PR paper; excludes learned mask and unrolled recovery network~\cite{jerez2024deepunrolled}. \\
+B0 & Initialization-only baseline & Truncated spectral initialization & None & Amplitude residual for reporting & None & Initialization-only baseline associated with the deep unrolled single-snapshot PR paper; excludes learned mask and unrolled recovery network~\cite{jerez2024deepunrolled}. \\
 B1 & Null-AP projection baseline & Null initialization & Alternating projections & Amplitude consistency & None & Paper-aligned AP with null initialization~\cite{chen2018null}. \\
 B2 & Truncated Wirtinger Flow baseline & Truncated spectral & Truncated Wirtinger Flow & Gaussian intensity loss & None & TWF-style nonconvex baseline adapted to the shared CDP benchmark~\cite{chen2017twf}. \\
 B3 & Amplitude-flow baseline & Weighted spectral & Reweighted Amplitude Flow & Amplitude least-squares & None & Practical amplitude-flow pipeline~\cite{wang2018raf}. \\
@@ -81,7 +81,7 @@ resized or center-cropped to $256\times256$ before generating CDP measurements.
 Use one table per regime, for example high-SNR CDP, low photon count, outliers, or hard ambiguous cases. Report mean $\pm$ std over test instances and random seeds, and include failed runs rather than dropping them silently.
 
 \paragraph{Implementation mapping.}
-The current codebase covers B0--B7 through filtered spectral initialization, AP, Wirtinger Flow, amplitude flow, ADMM, PhaseMax, RAAR with DiffFPR, and On-RED. The paper mapping in \texttt{papers/manifest.csv} is keyed to these active files.
+The current codebase covers B0--B7 through truncated spectral initialization, AP, Wirtinger Flow, amplitude flow, ADMM, PhaseMax, RAAR with DiffFPR, and On-RED. The paper mapping in \texttt{papers/manifest.csv} is keyed to these active files.
 
 \begin{thebibliography}{99}
 \bibitem{jerez2024deepunrolled}
