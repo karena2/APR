@@ -37,6 +37,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--grad-clip", type=float, default=1.0)
     parser.add_argument("--num-layers", type=int, default=10)
     parser.add_argument("--hidden-channels", type=int, default=32)
+    parser.add_argument("--unrolled-denoiser", type=str, default="drunet", choices=["drunet", "small", "none"])
+    parser.add_argument("--drunet-pretrained", type=str, default="download")
+    parser.add_argument("--drunet-sigma", type=float, default=0.02)
+    parser.add_argument("--drunet-domain", type=str, default="phase", choices=["phase", "cossin"])
+    parser.add_argument("--drunet-max-batch", type=int, default=4)
     parser.add_argument("--init-step-size", type=float, default=0.25)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
@@ -66,11 +71,11 @@ def main() -> None:
             "pipeline": {
                 "init": "truncated_spectral_on_learned_masks",
                 "solver": "unrolled_nonconvex_amplitude_flow",
-                "prior": "small_learned_complex_cnn",
+                "prior": "frozen_pretrained_drunet",
                 "mask_design": "learned_phase_masks",
                 "paper_alignment": (
                     "Implements the core state-of-the-art idea from deep unrolled mask-design PR: "
-                    "jointly train phase masks and a fixed-depth non-convex reconstruction network."
+                    "jointly train phase masks and a fixed-depth non-convex reconstruction network with a frozen pretrained DRUNet proximal."
                 ),
             },
         },

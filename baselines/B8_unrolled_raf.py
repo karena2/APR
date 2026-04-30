@@ -36,6 +36,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--grad-clip", type=float, default=1.0)
     parser.add_argument("--num-layers", type=int, default=12)
     parser.add_argument("--hidden-channels", type=int, default=32)
+    parser.add_argument("--unrolled-denoiser", type=str, default="drunet", choices=["drunet", "small", "none"])
+    parser.add_argument("--drunet-pretrained", type=str, default="download")
+    parser.add_argument("--drunet-sigma", type=float, default=0.02)
+    parser.add_argument("--drunet-domain", type=str, default="phase", choices=["phase", "cossin"])
+    parser.add_argument("--drunet-max-batch", type=int, default=48)
     parser.add_argument("--init-step-size", type=float, default=0.25)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
@@ -65,6 +70,11 @@ def main() -> None:
             init_tau=0.2,
             use_prior=True,
             channels=parsed_args.hidden_channels,
+            denoiser_kind=parsed_args.unrolled_denoiser,
+            drunet_pretrained=parsed_args.drunet_pretrained,
+            drunet_sigma=parsed_args.drunet_sigma,
+            drunet_domain=parsed_args.drunet_domain,
+            drunet_max_batch=parsed_args.drunet_max_batch,
         )
 
     run_fixed_operator_baseline(
@@ -77,10 +87,10 @@ def main() -> None:
             "pipeline": {
                 "init": "truncated_spectral",
                 "solver": "unrolled_reweighted_amplitude_flow",
-                "prior": "small_learned_complex_cnn",
+                "prior": "frozen_pretrained_drunet",
                 "paper_alignment": (
                     "Follows the UPR/deep-unfolding idea: a fixed number of amplitude-flow iterations "
-                    "with trainable per-layer step sizes, reweighting parameters, and learned proximal corrections."
+                    "with trainable per-layer step sizes, reweighting parameters, and frozen pretrained DRUNet proximal corrections."
                 ),
             },
         },
