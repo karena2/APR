@@ -30,6 +30,9 @@ METHODS = [
     ("B5", "PhaseMax", "baselines/B5_phasemax.py"),
     ("B6", "DiffFPR", "baselines/B6_difffpr.py"),
     ("B7", "Online RED", "baselines/B7_on_red.py"),
+    ("B8", "Unrolled RAF", "baselines/B8_unrolled_raf.py"),
+    ("B9", "Unrolled learned mask PR", "baselines/B9_unrolled_mask_pr.py"),
+    ("B10", "HIONet-style AP", "baselines/B10_hionet_ap.py"),
 ]
 
 
@@ -55,6 +58,7 @@ PARAMETER_KEYS = [
     "init_bregman_divergence",
     "init_bregman_tail",
     "init_bregman_keep_frac",
+    "batch_size",
 ]
 
 

@@ -1,0 +1,761 @@
+from __future__ import annotations
+
+import csv
+import json
+import math
+import time
+from dataclasses import asdict
+from pathlib import Path
+from statistics import mean, pstdev
+from typing import Callable
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from baselines.common import (
+    amplitude_error,
+    list_images,
+    load_phase_object,
+    make_operator,
+    measurement_residual,
+    observe_cdp,
+    relative_error,
+    resolve_device,
+    save_sample_figure,
+)
+from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
+from blocks.init.base import INITIALIZER_REGISTRY
+from blocks.solvers.common import project_unit_modulus
+from config.schema import CDPConfig
+from core.operator_cdp import CDPOperator
+from utils.common import get_dtypes
+from utils.io import write_json
+from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
+
+
+def softplus_param(value: float) -> torch.Tensor:
+    value = max(float(value), 1e-8)
+    return torch.log(torch.expm1(torch.as_tensor(value, dtype=torch.float32)))
+
+
+def phase_correlation_loss(x_hat: torch.Tensor, x_true: torch.Tensor, eps: float) -> torch.Tensor:
+    xh = x_hat.reshape(x_hat.shape[0], -1)
+    xt = x_true.reshape(x_true.shape[0], -1)
+    inner = torch.sum(torch.conj(xt) * xh, dim=1).abs()
+    denom = torch.linalg.norm(xh, dim=1).clamp_min(eps) * torch.linalg.norm(xt, dim=1).clamp_min(eps)
+    return (1.0 - inner / denom).mean()
+
+
+def amplitude_data_loss(x_hat: torch.Tensor, y: torch.Tensor, operator: CDPOperator) -> torch.Tensor:
+    return (operator.field(x_hat).abs() - torch.sqrt(y.clamp_min(0.0))).square().mean()
+
+
+class SmallComplexDenoiser(nn.Module):
+    """Small learned phase-domain proximal block used by the unrolled baselines."""
+
+    def __init__(self, image_size: int, channels: int = 32, depth: int = 3, residual_scale: float = 0.1):
+        super().__init__()
+        self.image_size = int(image_size)
+        self.residual_scale = float(residual_scale)
+        layers: list[nn.Module] = [nn.Conv2d(2, channels, 3, padding=1), nn.ReLU(inplace=True)]
+        for _ in range(max(0, int(depth) - 2)):
+            layers.extend([nn.Conv2d(channels, channels, 3, padding=1), nn.ReLU(inplace=True)])
+        layers.append(nn.Conv2d(channels, 2, 3, padding=1))
+        self.net = nn.Sequential(*layers)
+
+    def forward(self, x: torch.Tensor, eps: float) -> torch.Tensor:
+        bsz = x.shape[0]
+        image = x.reshape(bsz, self.image_size, self.image_size)
+        rep = torch.stack((image.real, image.imag), dim=1)
+        rep = rep + self.residual_scale * self.net(rep)
+        out = torch.complex(rep[:, 0], rep[:, 1]).reshape(bsz, -1)
+        return project_unit_modulus(out, eps)
+
+
+class UnrolledAmplitudeFlowNet(nn.Module):
+    """UPR-style unfolded amplitude-flow network with learned per-layer weights."""
+
+    def __init__(
+        self,
+        image_size: int,
+        num_layers: int,
+        init_step: float = 0.25,
+        init_tau: float = 0.2,
+        use_prior: bool = True,
+        channels: int = 32,
+    ):
+        super().__init__()
+        self.image_size = int(image_size)
+        self.num_layers = int(num_layers)
+        self.raw_steps = nn.Parameter(torch.stack([softplus_param(init_step) for _ in range(self.num_layers)]))
+        self.raw_taus = nn.Parameter(torch.stack([softplus_param(init_tau) for _ in range(self.num_layers)]))
+        self.raw_prior = nn.Parameter(torch.full((self.num_layers,), -3.0))
+        self.denoiser = SmallComplexDenoiser(image_size, channels=channels) if use_prior else None
+
+    def forward(self, y: torch.Tensor, operator: CDPOperator, x0: torch.Tensor, eps: float) -> torch.Tensor:
+        x = project_unit_modulus(x0, eps)
+        sqrt_y = torch.sqrt(y.clamp_min(0.0))
+        y_mean = y.reshape(y.shape[0], -1).mean(dim=1, keepdim=True).reshape(y.shape[0], 1, 1, 1).clamp_min(eps)
+        for layer in range(self.num_layers):
+            field = operator.field(x)
+            amp = field.abs()
+            direction = field / amp.clamp_min(eps)
+            tau = F.softplus(self.raw_taus[layer]).to(y.dtype)
+            weight = (y / (y + tau * y_mean + eps)).clamp(0.05, 1.0)
+            grad = operator.field_adjoint((weight * (amp - sqrt_y)).to(operator.cdtype) * direction)
+            grad_norm = torch.linalg.norm(grad, dim=1, keepdim=True).clamp_min(eps)
+            step = F.softplus(self.raw_steps[layer]).to(grad.real.dtype)
+            x = project_unit_modulus(x - step * grad / grad_norm, eps)
+            if self.denoiser is not None:
+                lam = 0.25 * torch.sigmoid(self.raw_prior[layer]).to(grad.real.dtype)
+                x_prior = self.denoiser(x, eps)
+                x = project_unit_modulus((1.0 - lam) * x + lam * x_prior, eps)
+        return x
+
+
+class HIONetStyleAPNet(nn.Module):
+    """HIONet-style unfolded alternating projection network with learned object prior."""
+
+    def __init__(self, image_size: int, num_layers: int, init_beta: float = 0.8, channels: int = 32):
+        super().__init__()
+        self.image_size = int(image_size)
+        self.num_layers = int(num_layers)
+        beta_logit = math.log(float(init_beta) / (1.0 - float(init_beta)))
+        self.raw_beta = nn.Parameter(torch.full((self.num_layers,), beta_logit))
+        self.raw_prior = nn.Parameter(torch.full((self.num_layers,), -2.5))
+        self.denoiser = SmallComplexDenoiser(image_size, channels=channels)
+
+    def forward(self, y: torch.Tensor, operator: CDPOperator, x0: torch.Tensor, eps: float) -> torch.Tensor:
+        x = project_unit_modulus(x0, eps)
+        sqrt_y = torch.sqrt(y.clamp_min(0.0))
+        for layer in range(self.num_layers):
+            field = operator.field(x)
+            direction = field / field.abs().clamp_min(eps)
+            x_data = project_unit_modulus(operator.field_adjoint(sqrt_y.to(operator.cdtype) * direction), eps)
+            x_prior = self.denoiser(x_data, eps)
+            prior_weight = 0.35 * torch.sigmoid(self.raw_prior[layer]).to(x.real.dtype)
+            x_proj = project_unit_modulus((1.0 - prior_weight) * x_data + prior_weight * x_prior, eps)
+            beta = torch.sigmoid(self.raw_beta[layer]).to(x.real.dtype)
+            x = project_unit_modulus(beta * x_proj + (1.0 - beta) * x, eps)
+        return x
+
+
+class SingleSnapshotMaskNet(nn.Module):
+    """Learned-mask unrolled PR with one or more learned phase masks."""
+
+    def __init__(
+        self,
+        image_size: int,
+        dtype: torch.dtype,
+        cdtype: torch.dtype,
+        device: torch.device,
+        num_masks: int,
+        num_layers: int,
+        seed: int,
+        init_step: float = 0.25,
+        channels: int = 32,
+    ):
+        super().__init__()
+        self.image_size = int(image_size)
+        self.dtype = dtype
+        self.cdtype = cdtype
+        self.device_ref = device
+        self.num_masks = int(num_masks)
+        rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
+        rng.manual_seed(int(seed))
+        mask = torch.empty((self.num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
+            -math.pi, math.pi, generator=rng
+        )
+        self.mask_phase = nn.Parameter(mask)
+        self.reconstructor = UnrolledAmplitudeFlowNet(
+            image_size=image_size,
+            num_layers=num_layers,
+            init_step=init_step,
+            init_tau=0.25,
+            use_prior=True,
+            channels=channels,
+        )
+
+    def operator(self) -> CDPOperator:
+        mask = torch.remainder(self.mask_phase + math.pi, 2.0 * math.pi) - math.pi
+        return CDPOperator(mask, dtype=self.dtype, cdtype=self.cdtype, device=self.device_ref, normalize=True)
+
+    def initial_estimate(self, y: torch.Tensor, operator: CDPOperator, eps: float) -> torch.Tensor:
+        amp = torch.sqrt(y.clamp_min(0.0))
+        x0 = operator.field_adjoint(amp.to(operator.cdtype))
+        return project_unit_modulus(x0, eps)
+
+    def forward(self, x_true: torch.Tensor, snr_db: float | None, seed: int, eps: float) -> tuple[torch.Tensor, torch.Tensor, CDPOperator]:
+        operator = self.operator()
+        rng = torch.Generator(device=x_true.device) if x_true.is_cuda else torch.Generator()
+        rng.manual_seed(int(seed))
+        y = operator.measure(x_true, snr_db=snr_db, rng=rng)
+        x0 = self.initial_estimate(y, operator, eps)
+        return self.reconstructor(y, operator, x0, eps), y, operator
+
+    def reconstruct(self, y: torch.Tensor, eps: float) -> tuple[torch.Tensor, torch.Tensor, CDPOperator]:
+        operator = self.operator()
+        x0 = self.initial_estimate(y, operator, eps)
+        return self.reconstructor(y, operator, x0, eps), x0, operator
+
+
+def build_config(args, device: torch.device, baseline_id: str, init: str, solver: str, prior: str) -> CDPConfig:
+    return CDPConfig(
+        init=init,
+        solver=solver,
+        likelihood="amplitude",
+        prior=prior,
+        image_size=args.image_size,
+        num_masks=args.num_masks,
+        max_iters=args.num_layers,
+        step_size=args.init_step_size,
+        init_power_iters=args.init_power_iters,
+        init_project=True,
+        init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
+        init_truncated_kernel_size=args.init_truncated_kernel_size,
+        init_truncated_sigma=args.init_truncated_sigma,
+        prior_strength=args.train_data_weight,
+        eps=args.eps,
+        snr_db=args.snr_db,
+        seed=args.seed,
+        precision=args.precision,
+        device=str(device),
+        dataset_name="faces256",
+        split=args.split,
+        batch_size=args.train_batch_size,
+        data_dir=args.data_dir,
+        save_dir=args.save_dir,
+    )
+
+
+def load_batch(paths: list[Path], image_size: int, cdtype: torch.dtype, device: torch.device) -> tuple[torch.Tensor, torch.Tensor]:
+    xs = []
+    grays = []
+    for path in paths:
+        x, gray = load_phase_object(path, image_size, cdtype, device)
+        xs.append(x)
+        grays.append(gray)
+    return torch.cat(xs, dim=0), torch.cat(grays, dim=0)
+
+
+def select_train_paths(args) -> list[Path]:
+    train_paths = list_images(Path(args.data_dir).expanduser(), args.train_split)
+    start = max(0, int(args.train_start_index))
+    train_paths = train_paths[start:]
+    max_train = int(args.max_train_samples)
+    if max_train > 0:
+        train_paths = train_paths[:max_train]
+    return train_paths
+
+
+def _format_duration(seconds: float) -> str:
+    seconds_int = max(0, int(seconds))
+    hours, rem = divmod(seconds_int, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours:
+        return f"{hours:d}h{minutes:02d}m{secs:02d}s"
+    if minutes:
+        return f"{minutes:d}m{secs:02d}s"
+    return f"{secs:d}s"
+
+
+def _print_train_progress(
+    *,
+    epoch: int,
+    total_epochs: int,
+    batch: int,
+    total_batches: int,
+    loss: float,
+    psnr: float | None,
+    started_at: float,
+    final: bool = False,
+) -> None:
+    total_batches = max(1, int(total_batches))
+    batch = min(max(0, int(batch)), total_batches)
+    fraction = batch / total_batches
+    width = 28
+    filled = int(round(width * fraction))
+    bar = "#" * filled + "-" * (width - filled)
+    elapsed = time.perf_counter() - started_at
+    eta = 0.0 if batch == 0 else elapsed * (total_batches - batch) / max(1, batch)
+    psnr_text = "" if psnr is None else f" psnr={psnr:.2f}dB"
+    message = (
+        f"\r[train] epoch {epoch:03d}/{total_epochs:03d} "
+        f"[{bar}] {batch:>5d}/{total_batches:<5d} "
+        f"loss={loss:.6f}{psnr_text} elapsed={_format_duration(elapsed)} eta={_format_duration(eta)}"
+    )
+    print(message, end="\n" if final else "", flush=True)
+
+
+def maybe_load_checkpoint(model: nn.Module, checkpoint: str, device: torch.device) -> bool:
+    if not checkpoint:
+        return False
+    path = Path(checkpoint).expanduser()
+    if not path.exists():
+        return False
+    payload = torch.load(path, map_location=device)
+    state_dict = payload.get("model", payload)
+    try:
+        model.load_state_dict(state_dict)
+    except RuntimeError as exc:
+        print(f"[checkpoint] skipped incompatible checkpoint {path}: {exc}", flush=True)
+        return False
+    return True
+
+
+def save_checkpoint(model: nn.Module, checkpoint: Path, metadata: dict[str, object]) -> None:
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({"model": model.state_dict(), "metadata": metadata}, checkpoint)
+
+
+def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cfg: CDPConfig, dtype, cdtype, device) -> list[dict[str, float]]:
+    train_paths = select_train_paths(args)
+    if not train_paths:
+        raise ValueError("No training samples selected.")
+    print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
+    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    optimizer = torch.optim.AdamW(model.parameters(), lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
+    history: list[dict[str, float]] = []
+    model.train()
+    total_epochs = int(args.train_epochs)
+    batch_size = max(1, int(args.train_batch_size))
+    for epoch in range(1, total_epochs + 1):
+        generator = torch.Generator()
+        generator.manual_seed(int(args.seed) + epoch)
+        order = torch.randperm(len(train_paths), generator=generator).tolist()
+        losses = []
+        running_loss = 0.0
+        running_psnr = 0.0
+        samples_seen = 0
+        total_batches = max(1, math.ceil(len(order) / batch_size))
+        refresh_every = max(1, total_batches // 100)
+        epoch_started = time.perf_counter()
+        for batch_number, offset in enumerate(range(0, len(order), batch_size), start=1):
+            batch_paths = [train_paths[index] for index in order[offset : offset + batch_size]]
+            x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
+            rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
+            rng.manual_seed(int(args.seed) + epoch * 1000 + offset)
+            y = operator.measure(x_true, snr_db=args.snr_db, rng=rng)
+            with torch.no_grad():
+                x0 = initializer.build(y, operator, cfg)
+            x_hat = model(y, operator, x0, float(args.eps))
+            loss = phase_correlation_loss(x_hat, x_true, float(args.eps))
+            if args.train_data_weight > 0.0:
+                loss = loss + float(args.train_data_weight) * amplitude_data_loss(x_hat, y, operator)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), float(args.grad_clip))
+            optimizer.step()
+            loss_value = float(loss.detach().cpu())
+            losses.append(loss_value)
+            running_loss += loss_value
+            batch_count = int(x_true.shape[0])
+            batch_psnr = compute_global_phase_psnr(x_hat.detach(), x_true)
+            running_psnr += batch_psnr * batch_count
+            samples_seen += batch_count
+            if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
+                _print_train_progress(
+                    epoch=epoch,
+                    total_epochs=total_epochs,
+                    batch=batch_number,
+                    total_batches=total_batches,
+                    loss=running_loss / batch_number,
+                    psnr=running_psnr / max(1, samples_seen),
+                    started_at=epoch_started,
+                )
+        row = {
+            "epoch": float(epoch),
+            "loss": float(mean(losses)),
+            "phase_psnr_db": float(running_psnr / max(1, samples_seen)),
+        }
+        history.append(row)
+        _print_train_progress(
+            epoch=epoch,
+            total_epochs=total_epochs,
+            batch=total_batches,
+            total_batches=total_batches,
+            loss=row["loss"],
+            psnr=row["phase_psnr_db"],
+            started_at=epoch_started,
+            final=True,
+        )
+    return history
+
+
+def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype, device) -> list[dict[str, float]]:
+    train_paths = select_train_paths(args)
+    if not train_paths:
+        raise ValueError("No training samples selected.")
+    print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
+    initializer = INITIALIZER_REGISTRY.build("truncated_spectral") if int(args.init_power_iters) > 0 else None
+    history: list[dict[str, float]] = []
+    model.train()
+    total_epochs = int(args.train_epochs)
+    batch_size = max(1, int(args.train_batch_size))
+    for epoch in range(1, total_epochs + 1):
+        generator = torch.Generator()
+        generator.manual_seed(int(args.seed) + epoch)
+        order = torch.randperm(len(train_paths), generator=generator).tolist()
+        losses = []
+        running_loss = 0.0
+        running_psnr = 0.0
+        samples_seen = 0
+        total_batches = max(1, math.ceil(len(order) / batch_size))
+        refresh_every = max(1, total_batches // 100)
+        epoch_started = time.perf_counter()
+        for batch_number, offset in enumerate(range(0, len(order), batch_size), start=1):
+            batch_paths = [train_paths[index] for index in order[offset : offset + batch_size]]
+            x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
+            operator = model.operator()
+            rng = torch.Generator(device=x_true.device) if x_true.is_cuda else torch.Generator()
+            rng.manual_seed(int(args.seed) + epoch * 1000 + offset)
+            y = operator.measure(x_true, snr_db=args.train_snr_db, rng=rng)
+            with torch.no_grad():
+                if initializer is None:
+                    x0 = model.initial_estimate(y, operator, float(args.eps))
+                else:
+                    x0 = initializer.build(y, operator, cfg)
+            x_hat = model.reconstructor(y, operator, x0, float(args.eps))
+            loss = phase_correlation_loss(x_hat, x_true, float(args.eps))
+            if args.train_data_weight > 0.0:
+                loss = loss + float(args.train_data_weight) * amplitude_data_loss(x_hat, y, operator)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), float(args.grad_clip))
+            optimizer.step()
+            loss_value = float(loss.detach().cpu())
+            losses.append(loss_value)
+            running_loss += loss_value
+            batch_count = int(x_true.shape[0])
+            batch_psnr = compute_global_phase_psnr(x_hat.detach(), x_true)
+            running_psnr += batch_psnr * batch_count
+            samples_seen += batch_count
+            if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
+                _print_train_progress(
+                    epoch=epoch,
+                    total_epochs=total_epochs,
+                    batch=batch_number,
+                    total_batches=total_batches,
+                    loss=running_loss / batch_number,
+                    psnr=running_psnr / max(1, samples_seen),
+                    started_at=epoch_started,
+                )
+        row = {
+            "epoch": float(epoch),
+            "loss": float(mean(losses)),
+            "phase_psnr_db": float(running_psnr / max(1, samples_seen)),
+        }
+        history.append(row)
+        _print_train_progress(
+            epoch=epoch,
+            total_epochs=total_epochs,
+            batch=total_batches,
+            total_batches=total_batches,
+            loss=row["loss"],
+            psnr=row["phase_psnr_db"],
+            started_at=epoch_started,
+            final=True,
+        )
+    return history
+
+
+def write_rows_csv(rows: list[dict[str, object]], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = [
+        "sample_index",
+        "image_path",
+        "init_rel_error_phase_aligned",
+        "init_phase_psnr_db",
+        "init_measurement_residual",
+        "rel_error_phase_aligned",
+        "phase_psnr_db",
+        "amplitude_error",
+        "measurement_residual",
+        "runtime_sec",
+        "iterations",
+        "figure_path",
+    ]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({key: row.get(key) for key in fieldnames})
+
+
+def summarize(rows: list[dict[str, object]]) -> dict[str, object]:
+    metric_names = [
+        "init_rel_error_phase_aligned",
+        "init_phase_psnr_db",
+        "init_measurement_residual",
+        "rel_error_phase_aligned",
+        "phase_psnr_db",
+        "amplitude_error",
+        "measurement_residual",
+        "runtime_sec",
+    ]
+    summary: dict[str, object] = {"num_samples": len(rows)}
+    for name in metric_names:
+        values = [float(row[name]) for row in rows]
+        summary[f"{name}_mean"] = float(mean(values))
+        summary[f"{name}_std"] = float(pstdev(values)) if len(values) > 1 else 0.0
+    return summary
+
+
+def evaluate_fixed_operator_model(
+    args,
+    model: nn.Module,
+    operator: CDPOperator,
+    masks: torch.Tensor,
+    cfg: CDPConfig,
+    title_prefix: str,
+    report_fields: dict[str, object],
+    dtype,
+    cdtype,
+    device,
+    training_history: list[dict[str, float]] | None = None,
+) -> None:
+    output_dir = Path(args.save_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    image_paths = list_images(Path(args.data_dir).expanduser(), args.split)
+    selected_paths = image_paths[args.start_index : args.start_index + args.max_samples]
+    if not selected_paths:
+        raise ValueError("No samples selected.")
+    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    rows: list[dict[str, object]] = []
+    recon_dir = output_dir / "reconstructions"
+    figure_dir = output_dir / "figures"
+    if args.save_reconstructions:
+        recon_dir.mkdir(parents=True, exist_ok=True)
+    if args.save_figures:
+        figure_dir.mkdir(parents=True, exist_ok=True)
+    model.eval()
+    for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
+        x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
+        y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
+        tic = time.perf_counter()
+        with torch.no_grad():
+            x0 = initializer.build(y, operator, cfg)
+            x_eval = model(y, operator, x0, float(args.eps))
+        runtime_sec = time.perf_counter() - tic
+        x_hat_aligned = align_to_ground_truth(x_eval, x_true)
+        x0_aligned = align_to_ground_truth(x0, x_true)
+        row = {
+            "sample_index": int(sample_index),
+            "image_path": image_path.as_posix(),
+            "init_rel_error_phase_aligned": relative_error(x0, x_true, args.eps),
+            "init_phase_psnr_db": compute_global_phase_psnr(x0, x_true),
+            "init_measurement_residual": measurement_residual(x0, y, operator, args.eps),
+            "rel_error_phase_aligned": relative_error(x_eval, x_true, args.eps),
+            "phase_psnr_db": compute_global_phase_psnr(x_eval, x_true),
+            "amplitude_error": amplitude_error(x_eval, x_true, args.eps),
+            "measurement_residual": measurement_residual(x_eval, y, operator, args.eps),
+            "runtime_sec": float(runtime_sec),
+            "iterations": int(args.num_layers),
+            "figure_path": None,
+        }
+        if args.save_figures:
+            row["figure_path"] = save_sample_figure(
+                x_true=x_true,
+                observation=y,
+                x_init_aligned=x0_aligned,
+                x_hat_aligned=x_hat_aligned,
+                gt_gray=gt_gray,
+                row=row,
+                image_size=args.image_size,
+                output_dir=figure_dir,
+                title_prefix=title_prefix,
+            )
+        rows.append(row)
+        if args.save_reconstructions:
+            torch.save(
+                {
+                    "x_true": x_true.detach().cpu(),
+                    "x0": x0.detach().cpu(),
+                    "x_hat": x_eval.detach().cpu(),
+                    "x_hat_aligned": x_hat_aligned.detach().cpu(),
+                    "y": y.detach().cpu(),
+                    "metrics": row,
+                },
+                recon_dir / f"sample_{sample_index:06d}.pt",
+            )
+        print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
+    report = {
+        **report_fields,
+        "noise_model": f"snr_db={args.snr_db}",
+        "config": asdict(cfg),
+        "learning": {
+            "train_epochs": int(args.train_epochs),
+            "max_train_samples": int(args.max_train_samples),
+            "effective_train_samples": len(select_train_paths(args)),
+            "train_batch_size": int(args.train_batch_size),
+            "train_lr": float(args.train_lr),
+            "checkpoint": str(args.checkpoint),
+            "history": training_history or [],
+        },
+        "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
+        "mask_shape": list(masks.shape),
+        "summary": summarize(rows),
+        "rows": rows,
+    }
+    write_json(report, output_dir / "report.json")
+    write_rows_csv(rows, output_dir / "per_sample.csv")
+    torch.save({"masks": masks.detach().cpu(), "config": asdict(cfg)}, output_dir / "operator_masks.pt")
+    print(json.dumps(report["summary"], indent=2))
+
+
+def evaluate_mask_model(
+    args,
+    model: SingleSnapshotMaskNet,
+    cfg: CDPConfig,
+    title_prefix: str,
+    report_fields: dict[str, object],
+    cdtype,
+    device,
+    training_history: list[dict[str, float]] | None = None,
+) -> None:
+    output_dir = Path(args.save_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    image_paths = list_images(Path(args.data_dir).expanduser(), args.split)
+    selected_paths = image_paths[args.start_index : args.start_index + args.max_samples]
+    if not selected_paths:
+        raise ValueError("No samples selected.")
+    rows: list[dict[str, object]] = []
+    recon_dir = output_dir / "reconstructions"
+    figure_dir = output_dir / "figures"
+    if args.save_reconstructions:
+        recon_dir.mkdir(parents=True, exist_ok=True)
+    if args.save_figures:
+        figure_dir.mkdir(parents=True, exist_ok=True)
+    initializer = INITIALIZER_REGISTRY.build("truncated_spectral") if int(args.init_power_iters) > 0 else None
+    model.eval()
+    for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
+        x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
+        operator = model.operator()
+        y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
+        tic = time.perf_counter()
+        with torch.no_grad():
+            if initializer is None:
+                x0 = model.initial_estimate(y, operator, float(args.eps))
+            else:
+                x0 = initializer.build(y, operator, cfg)
+            x_eval = model.reconstructor(y, operator, x0, float(args.eps))
+        runtime_sec = time.perf_counter() - tic
+        x_hat_aligned = align_to_ground_truth(x_eval, x_true)
+        x0_aligned = align_to_ground_truth(x0, x_true)
+        row = {
+            "sample_index": int(sample_index),
+            "image_path": image_path.as_posix(),
+            "init_rel_error_phase_aligned": relative_error(x0, x_true, args.eps),
+            "init_phase_psnr_db": compute_global_phase_psnr(x0, x_true),
+            "init_measurement_residual": measurement_residual(x0, y, operator, args.eps),
+            "rel_error_phase_aligned": relative_error(x_eval, x_true, args.eps),
+            "phase_psnr_db": compute_global_phase_psnr(x_eval, x_true),
+            "amplitude_error": amplitude_error(x_eval, x_true, args.eps),
+            "measurement_residual": measurement_residual(x_eval, y, operator, args.eps),
+            "runtime_sec": float(runtime_sec),
+            "iterations": int(args.num_layers),
+            "figure_path": None,
+        }
+        if args.save_figures:
+            row["figure_path"] = save_sample_figure(
+                x_true=x_true,
+                observation=y,
+                x_init_aligned=x0_aligned,
+                x_hat_aligned=x_hat_aligned,
+                gt_gray=gt_gray,
+                row=row,
+                image_size=args.image_size,
+                output_dir=figure_dir,
+                title_prefix=title_prefix,
+            )
+        rows.append(row)
+        if args.save_reconstructions:
+            torch.save(
+                {
+                    "x_true": x_true.detach().cpu(),
+                    "x0": x0.detach().cpu(),
+                    "x_hat": x_eval.detach().cpu(),
+                    "x_hat_aligned": x_hat_aligned.detach().cpu(),
+                    "y": y.detach().cpu(),
+                    "metrics": row,
+                },
+                recon_dir / f"sample_{sample_index:06d}.pt",
+            )
+        print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
+    masks = torch.remainder(model.mask_phase.detach() + math.pi, 2.0 * math.pi) - math.pi
+    report = {
+        **report_fields,
+        "noise_model": f"snr_db={args.snr_db}",
+        "config": asdict(cfg),
+        "learning": {
+            "train_epochs": int(args.train_epochs),
+            "max_train_samples": int(args.max_train_samples),
+            "effective_train_samples": len(select_train_paths(args)),
+            "train_batch_size": int(args.train_batch_size),
+            "train_lr": float(args.train_lr),
+            "checkpoint": str(args.checkpoint),
+            "learned_mask": True,
+            "history": training_history or [],
+        },
+        "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
+        "mask_shape": list(masks.shape),
+        "summary": summarize(rows),
+        "rows": rows,
+    }
+    write_json(report, output_dir / "report.json")
+    write_rows_csv(rows, output_dir / "per_sample.csv")
+    torch.save({"masks": masks.cpu(), "config": asdict(cfg)}, output_dir / "operator_masks.pt")
+    print(json.dumps(report["summary"], indent=2))
+
+
+def run_fixed_operator_baseline(args, model_factory: Callable, report_fields: dict[str, object], title_prefix: str, solver: str) -> None:
+    device = resolve_device(args.device)
+    dtype, cdtype = get_dtypes(args.precision)
+    cfg = build_config(args, device, str(report_fields["baseline_id"]), "truncated_spectral", solver, "learned")
+    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
+    model = model_factory(args).to(device)
+    checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
+    loaded = maybe_load_checkpoint(model, str(checkpoint_path), device)
+    history = []
+    if not args.eval_only and (not loaded or args.retrain):
+        history = train_fixed_operator_model(args, model, operator, cfg, dtype, cdtype, device)
+        save_checkpoint(model, checkpoint_path, {"history": history, "config": asdict(cfg)})
+    evaluate_fixed_operator_model(
+        args,
+        model,
+        operator,
+        masks,
+        cfg,
+        title_prefix,
+        report_fields,
+        dtype,
+        cdtype,
+        device,
+        training_history=history,
+    )
+
+
+def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str) -> None:
+    device = resolve_device(args.device)
+    dtype, cdtype = get_dtypes(args.precision)
+    cfg = build_config(args, device, str(report_fields["baseline_id"]), "learned_adjoint", "unrolled_mask_pr", "learned")
+    model = SingleSnapshotMaskNet(
+        image_size=args.image_size,
+        dtype=dtype,
+        cdtype=cdtype,
+        device=device,
+        num_masks=args.num_masks,
+        num_layers=args.num_layers,
+        seed=args.seed,
+        init_step=args.init_step_size,
+        channels=args.hidden_channels,
+    ).to(device)
+    checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
+    loaded = maybe_load_checkpoint(model, str(checkpoint_path), device)
+    history = []
+    if not args.eval_only and (not loaded or args.retrain):
+        history = train_mask_model(args, model, cfg, cdtype, device)
+        save_checkpoint(model, checkpoint_path, {"history": history, "config": asdict(cfg)})
+    evaluate_mask_model(args, model, cfg, title_prefix, report_fields, cdtype, device, training_history=history)
