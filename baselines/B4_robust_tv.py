@@ -62,7 +62,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--robust-loss", type=str, default="lad", choices=["lad", "huber"])
     parser.add_argument("--robust-delta", type=float, default=0.05)
     parser.add_argument("--init-power-iters", type=int, default=100)
-    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=3.0)
+    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
+    parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
+    parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
@@ -83,6 +85,8 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         admm_rho=args.admm_rho,
         init_power_iters=args.init_power_iters,
         init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
+        init_truncated_kernel_size=args.init_truncated_kernel_size,
+        init_truncated_sigma=args.init_truncated_sigma,
         init_project=args.init_project,
         robust_loss=args.robust_loss,
         robust_delta=args.robust_delta,

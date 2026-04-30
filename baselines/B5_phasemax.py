@@ -41,7 +41,7 @@ from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "B7-observation convex sanity baseline for coded diffraction phase retrieval: "
+            "B5-observation convex sanity baseline for coded diffraction phase retrieval: "
             "spectral anchor, PhaseMax, and amplitude projection."
         )
     )
@@ -60,7 +60,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--step-size", type=float, default=1.0)
     parser.add_argument("--phasemax-step", type=float, default=0.1)
     parser.add_argument("--init-power-iters", type=int, default=100)
-    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=3.0)
+    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
+    parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
+    parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
@@ -81,6 +83,8 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         phasemax_step=args.phasemax_step,
         init_power_iters=args.init_power_iters,
         init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
+        init_truncated_kernel_size=args.init_truncated_kernel_size,
+        init_truncated_sigma=args.init_truncated_sigma,
         init_project=args.init_project,
         eps=args.eps,
         snr_db=args.snr_db,

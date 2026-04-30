@@ -19,13 +19,13 @@ if __name__ == "__main__":
     if not _has_option(argv, "--init"):
         sys.argv.extend(["--init", "truncated_spectral"])
     if not _has_option(argv, "--max-iters"):
-        sys.argv.extend(["--max-iters", "10"])
+        sys.argv.extend(["--max-iters", "1000"])
     if not _has_option(argv, "--init-truncated-spectral-alpha"):
         sys.argv.extend(["--init-truncated-spectral-alpha", "1.0"])
     if not _has_option(argv, "--init-truncated-kernel-size"):
-        sys.argv.extend(["--init-truncated-kernel-size", "3"])
+        sys.argv.extend(["--init-truncated-kernel-size", "5"])
     if not _has_option(argv, "--init-truncated-sigma"):
-        sys.argv.extend(["--init-truncated-sigma", "1.0"])
+        sys.argv.extend(["--init-truncated-sigma", "1.25"])
     if not _has_option(argv, "--save-dir"):
         sys.argv.extend(["--save-dir", "./runs/baselines/B1B_spectral_ap"])
     main()
