@@ -31,10 +31,19 @@ METHODS = [
     ("B6", "DiffFPR", "baselines/B6_difffpr.py"),
     ("B7", "Online RED", "baselines/B7_on_red.py"),
     ("B8", "Unrolled RAF", "baselines/B8_unrolled_raf.py"),
-    ("B9", "Unrolled learned mask PR", "baselines/B9_unrolled_mask_pr.py"),
-    ("B10", "HIONet-style AP", "baselines/B10_hionet_ap.py"),
-    ("B11", "Agentic selector", "baselines/B11_agentic_selector.py"),
+    #("B9", "Unrolled learned mask PR", "baselines/B9_unrolled_mask_pr.py"),
+    #("B10", "HIONet-style AP", "baselines/B10_hionet_ap.py"),
+    #("B11", "Agentic selector", "baselines/B11_agentic_selector.py"),
+    #("B12", "TFPnP proximal", "baselines/B12_tfpnp.py"),
 ]
+
+
+LEARNED_BASELINE_CHECKPOINTS = {
+    "B8": ("unrolled", "checkpoint.pt"),
+    "B9": ("unrolled", "checkpoint.pt"),
+    "B10": ("unrolled", "checkpoint.pt"),
+    "B11": ("agent", "controller.pt"),
+}
 
 
 PARAMETER_KEYS = [
@@ -60,6 +69,10 @@ PARAMETER_KEYS = [
     "init_bregman_tail",
     "init_bregman_keep_frac",
     "batch_size",
+    "policy_variant",
+    "max_episode_steps",
+    "action_pack",
+    "denoiser",
 ]
 
 
@@ -86,7 +99,68 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--continue-on-error", action="store_true")
     parser.add_argument("--auto-download-pretrained", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument(
+        "--use-cached-learned-checkpoints",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="For B8-B11, load existing trained checkpoints and run eval-only when available.",
+    )
+    parser.add_argument(
+        "--learned-checkpoint-root",
+        type=str,
+        default="runs/unrolled_cnn",
+        help="Root containing B8/B9/B10 checkpoint folders, e.g. runs/unrolled_cnn/B8/checkpoint.pt.",
+    )
+    parser.add_argument(
+        "--agent-checkpoint",
+        type=str,
+        default="runs/baselines/B11_agentic_selector/controller.pt",
+        help="Optional B11 controller checkpoint used when cached learned checkpoints are enabled.",
+    )
     return parser
+
+
+def resolve_repo_path(path: str | Path) -> Path:
+    resolved = Path(path).expanduser()
+    if not resolved.is_absolute():
+        resolved = ROOT_DIR / resolved
+    return resolved
+
+
+def cached_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | None:
+    if not args.use_cached_learned_checkpoints:
+        return None
+    entry = LEARNED_BASELINE_CHECKPOINTS.get(method_id)
+    if entry is None:
+        return None
+
+    family, filename = entry
+    if family == "agent":
+        checkpoint = resolve_repo_path(args.agent_checkpoint)
+    else:
+        checkpoint = resolve_repo_path(args.learned_checkpoint_root) / method_id / filename
+    return checkpoint if checkpoint.exists() else None
+
+
+def raise_if_failed(result: subprocess.CompletedProcess[str], command: list[str]) -> None:
+    if result.returncode == 0:
+        return
+    raise subprocess.CalledProcessError(
+        result.returncode,
+        command,
+        output=result.stdout,
+        stderr=result.stderr,
+    )
+
+
+def print_failed_method_output(method_id: str, exc: subprocess.CalledProcessError) -> None:
+    print(f"{method_id} failed with exit code {exc.returncode}.", flush=True)
+    stdout = (exc.output or "").strip()
+    stderr = (exc.stderr or "").strip()
+    if stdout:
+        print(f"\n{method_id} stdout:\n{stdout}", flush=True)
+    if stderr:
+        print(f"\n{method_id} stderr:\n{stderr}", flush=True)
 
 
 def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Namespace) -> Path:
@@ -120,8 +194,13 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
     if script.endswith("B6_difffpr.py") and not args.auto_download_pretrained:
         command.append("--no-auto-download-pretrained")
 
-    print(f"\nRunning {method_id}: {script}", flush=True)
-    subprocess.run(command, cwd=ROOT_DIR, check=True)
+    checkpoint = cached_checkpoint_for(method_id, args)
+    if checkpoint is not None:
+        command.extend(["--checkpoint", str(checkpoint), "--eval-only"])
+
+    print(f"Running {method_id}: {script}", flush=True)
+    result = subprocess.run(command, cwd=ROOT_DIR, check=False, capture_output=True, text=True)
+    raise_if_failed(result, command)
     return method_dir / "report.json"
 
 
@@ -267,9 +346,10 @@ def main() -> None:
             report_path = run_method(method_id, script, output_dir, args)
             report = load_report(report_path)
         except subprocess.CalledProcessError as exc:
+            print_failed_method_output(method_id, exc)
             if not args.continue_on_error:
                 raise
-            print(f"{method_id} failed with exit code {exc.returncode}; continuing.")
+            print("Continuing.", flush=True)
             continue
         method_reports.append((method_id, method_name, method_dir, report))
         table_rows.append(method_row(method_id, method_name, report))
@@ -280,9 +360,7 @@ def main() -> None:
         json.dump(table_rows, handle, indent=2)
 
     plot_sample = int(args.start_index) + int(args.plot_sample_offset)
-    image_path = save_comparison_image(method_reports, output_dir, args.image_size, plot_sample)
-    print(f"\nSaved table: {output_dir / 'comparison_table.csv'}")
-    print(f"Saved comparison image: {image_path}")
+    save_comparison_image(method_reports, output_dir, args.image_size, plot_sample)
 
 
 if __name__ == "__main__":
