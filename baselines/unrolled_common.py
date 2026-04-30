@@ -267,6 +267,7 @@ def _print_train_progress(
     batch: int,
     total_batches: int,
     loss: float,
+    psnr: float | None,
     started_at: float,
     final: bool = False,
 ) -> None:
@@ -278,10 +279,11 @@ def _print_train_progress(
     bar = "#" * filled + "-" * (width - filled)
     elapsed = time.perf_counter() - started_at
     eta = 0.0 if batch == 0 else elapsed * (total_batches - batch) / max(1, batch)
+    psnr_text = "" if psnr is None else f" psnr={psnr:.2f}dB"
     message = (
         f"\r[train] epoch {epoch:03d}/{total_epochs:03d} "
         f"[{bar}] {batch:>5d}/{total_batches:<5d} "
-        f"loss={loss:.6f} elapsed={_format_duration(elapsed)} eta={_format_duration(eta)}"
+        f"loss={loss:.6f}{psnr_text} elapsed={_format_duration(elapsed)} eta={_format_duration(eta)}"
     )
     print(message, end="\n" if final else "", flush=True)
 
@@ -324,6 +326,8 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
         order = torch.randperm(len(train_paths), generator=generator).tolist()
         losses = []
         running_loss = 0.0
+        running_psnr = 0.0
+        samples_seen = 0
         total_batches = max(1, math.ceil(len(order) / batch_size))
         refresh_every = max(1, total_batches // 100)
         epoch_started = time.perf_counter()
@@ -346,6 +350,10 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
             loss_value = float(loss.detach().cpu())
             losses.append(loss_value)
             running_loss += loss_value
+            batch_count = int(x_true.shape[0])
+            batch_psnr = compute_global_phase_psnr(x_hat.detach(), x_true)
+            running_psnr += batch_psnr * batch_count
+            samples_seen += batch_count
             if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
                 _print_train_progress(
                     epoch=epoch,
@@ -353,9 +361,14 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
                     batch=batch_number,
                     total_batches=total_batches,
                     loss=running_loss / batch_number,
+                    psnr=running_psnr / max(1, samples_seen),
                     started_at=epoch_started,
                 )
-        row = {"epoch": float(epoch), "loss": float(mean(losses))}
+        row = {
+            "epoch": float(epoch),
+            "loss": float(mean(losses)),
+            "phase_psnr_db": float(running_psnr / max(1, samples_seen)),
+        }
         history.append(row)
         _print_train_progress(
             epoch=epoch,
@@ -363,6 +376,7 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
             batch=total_batches,
             total_batches=total_batches,
             loss=row["loss"],
+            psnr=row["phase_psnr_db"],
             started_at=epoch_started,
             final=True,
         )
@@ -386,6 +400,8 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
         order = torch.randperm(len(train_paths), generator=generator).tolist()
         losses = []
         running_loss = 0.0
+        running_psnr = 0.0
+        samples_seen = 0
         total_batches = max(1, math.ceil(len(order) / batch_size))
         refresh_every = max(1, total_batches // 100)
         epoch_started = time.perf_counter()
@@ -412,6 +428,10 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
             loss_value = float(loss.detach().cpu())
             losses.append(loss_value)
             running_loss += loss_value
+            batch_count = int(x_true.shape[0])
+            batch_psnr = compute_global_phase_psnr(x_hat.detach(), x_true)
+            running_psnr += batch_psnr * batch_count
+            samples_seen += batch_count
             if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
                 _print_train_progress(
                     epoch=epoch,
@@ -419,9 +439,14 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
                     batch=batch_number,
                     total_batches=total_batches,
                     loss=running_loss / batch_number,
+                    psnr=running_psnr / max(1, samples_seen),
                     started_at=epoch_started,
                 )
-        row = {"epoch": float(epoch), "loss": float(mean(losses))}
+        row = {
+            "epoch": float(epoch),
+            "loss": float(mean(losses)),
+            "phase_psnr_db": float(running_psnr / max(1, samples_seen)),
+        }
         history.append(row)
         _print_train_progress(
             epoch=epoch,
@@ -429,6 +454,7 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
             batch=total_batches,
             total_batches=total_batches,
             loss=row["loss"],
+            psnr=row["phase_psnr_db"],
             started_at=epoch_started,
             final=True,
         )
@@ -488,6 +514,7 @@ def evaluate_fixed_operator_model(
     dtype,
     cdtype,
     device,
+    training_history: list[dict[str, float]] | None = None,
 ) -> None:
     output_dir = Path(args.save_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -565,6 +592,7 @@ def evaluate_fixed_operator_model(
             "train_batch_size": int(args.train_batch_size),
             "train_lr": float(args.train_lr),
             "checkpoint": str(args.checkpoint),
+            "history": training_history or [],
         },
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
         "mask_shape": list(masks.shape),
@@ -585,6 +613,7 @@ def evaluate_mask_model(
     report_fields: dict[str, object],
     cdtype,
     device,
+    training_history: list[dict[str, float]] | None = None,
 ) -> None:
     output_dir = Path(args.save_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -668,6 +697,7 @@ def evaluate_mask_model(
             "train_lr": float(args.train_lr),
             "checkpoint": str(args.checkpoint),
             "learned_mask": True,
+            "history": training_history or [],
         },
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
         "mask_shape": list(masks.shape),
@@ -692,7 +722,19 @@ def run_fixed_operator_baseline(args, model_factory: Callable, report_fields: di
     if not args.eval_only and (not loaded or args.retrain):
         history = train_fixed_operator_model(args, model, operator, cfg, dtype, cdtype, device)
         save_checkpoint(model, checkpoint_path, {"history": history, "config": asdict(cfg)})
-    evaluate_fixed_operator_model(args, model, operator, masks, cfg, title_prefix, report_fields, dtype, cdtype, device)
+    evaluate_fixed_operator_model(
+        args,
+        model,
+        operator,
+        masks,
+        cfg,
+        title_prefix,
+        report_fields,
+        dtype,
+        cdtype,
+        device,
+        training_history=history,
+    )
 
 
 def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str) -> None:
@@ -716,4 +758,4 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
     if not args.eval_only and (not loaded or args.retrain):
         history = train_mask_model(args, model, cfg, cdtype, device)
         save_checkpoint(model, checkpoint_path, {"history": history, "config": asdict(cfg)})
-    evaluate_mask_model(args, model, cfg, title_prefix, report_fields, cdtype, device)
+    evaluate_mask_model(args, model, cfg, title_prefix, report_fields, cdtype, device, training_history=history)
