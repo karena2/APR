@@ -23,45 +23,44 @@ METHODS = [
     ("B0", "Truncated spectral", "baselines/B0_truncated_spectral.py"),
     ("B1A", "Null init + PAP", "baselines/B1A_null_ap.py"),
     ("B1B", "Bregman init + PAP", "baselines/B1B_bregman_ap.py"),
-    ("B2", "Spectral init + TWF", "baselines/B2_twf.py"),
+    ("B2A", "Spectral init + TWF", "baselines/B2_twf.py"),
     ("B2B", "Bregman init + TWF", "baselines/B2B_bregman_twf.py"),
-    ("B3A", "Bregman init + RAF", "baselines/B3A_bregman_raf.py"),
-    ("B3B", "Spectral init + RAF", "baselines/B3B_spectral_raf.py"),
-    ("B4", "Robust ADMM", "baselines/B4_robust_tv.py"),
+    ("B3A", "Spectral init + RAF", "baselines/B3A_spectral_raf.py"),
+    ("B3B", "Bregman init + RAF", "baselines/B3B_bregman_raf.py"),
+    ("B4A", "Robust ADMM", "baselines/B4_robust_tv.py"),
     ("B4B", "Bregman init + robust ADMM", "baselines/B4B_bregman_robust_tv.py"),
-    ("B5", "PhaseMax", "baselines/B5_phasemax.py"),
+    ("B5A", "PhaseMax", "baselines/B5_phasemax.py"),
     ("B5B", "Bregman init + PhaseMax", "baselines/B5B_bregman_phasemax.py"),
     ("B6", "DiffFPR", "baselines/B6_difffpr.py"),
-    ("B7", "Online RED", "baselines/B7_on_red.py"),
+    ("B7A", "Online RED", "baselines/B7_on_red.py"),
     ("B7B", "Bregman init + Online RED", "baselines/B7B_bregman_on_red.py"),
-    ("B8", "Unrolled RAF", "baselines/B8_unrolled_raf.py"),
+    ("B8A", "Unrolled RAF", "baselines/B8_unrolled_raf.py"),
     ("B8B", "Bregman init + unrolled RAF", "baselines/B8B_bregman_unrolled_raf.py"),
-    ("B9", "Unrolled fixed-mask PR", "baselines/B9_unrolled_mask_pr.py"),
+    ("B9A", "Unrolled fixed-mask PR", "baselines/B9_unrolled_mask_pr.py"),
     ("B9B", "Bregman init + unrolled fixed-mask PR", "baselines/B9B_bregman_unrolled_mask_pr.py"),
-    ("B10", "HIONet-style AP", "baselines/B10_hionet_ap.py"),
+    ("B10A", "HIONet-style AP", "baselines/B10_hionet_ap.py"),
     ("B10B", "Bregman init + HIONet-style AP", "baselines/B10B_bregman_hionet_ap.py"),
+    ("B12A", "TFPnP proximal", "baselines/B12_tfpnp.py"),
+    ("B12B", "Bregman init + TFPnP proximal", "baselines/B12B_bregman_tfpnp.py"),
     ("B11", "Agentic selector", "baselines/B11_agentic_selector.py"),
-    ("B12", "TFPnP proximal", "baselines/B12_tfpnp.py"),
 ]
 
-
-EXTRA_METHODS = [
-
-]
 
 
 LEARNED_BASELINE_CHECKPOINTS = {
-    "B8": ("B8_unrolled_raf", "checkpoint.pt"),
+    "B8A": ("B8_unrolled_raf", "checkpoint.pt"),
     "B8B": ("B8B_bregman_unrolled_raf", "checkpoint.pt"),
-    "B9": ("B9_fixed_mask_unrolled_pr", "checkpoint.pt"),
+    "B9A": ("B9_fixed_mask_unrolled_pr", "checkpoint.pt"),
     "B9B": ("B9B_bregman_fixed_mask_unrolled_pr", "checkpoint.pt"),
-    "B10": ("B10_hionet_ap", "checkpoint.pt"),
+    "B10A": ("B10_hionet_ap", "checkpoint.pt"),
     "B10B": ("B10B_bregman_hionet_ap", "checkpoint.pt"),
+    "B12A": ("B12_tfpnp", "checkpoint.pt"),
+    "B12B": ("B12B_bregman_tfpnp", "checkpoint.pt"),
     "B11": ("B11_agentic_selector", "controller.pt"),
 }
 
 
-LEGACY_UNROLLED_CHECKPOINT_METHODS = {"B8", "B10"}
+LEGACY_UNROLLED_CHECKPOINT_DIRS = {"B8A": "B8", "B10A": "B10"}
 
 
 PARAMETER_KEYS = [
@@ -121,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--use-cached-learned-checkpoints",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="For B8-B11, load existing trained checkpoints and run eval-only when available.",
+        help="For checkpointed methods B8-B12 and B11, load existing checkpoints and run eval-only when available.",
     )
     parser.add_argument(
         "--learned-checkpoint-root",
@@ -157,8 +156,9 @@ def cached_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | No
     if method_id == "B11":
         candidates.append(resolve_repo_path(args.agent_checkpoint))
     candidates.append(resolve_repo_path(args.learned_checkpoint_root) / directory / filename)
-    if method_id in LEGACY_UNROLLED_CHECKPOINT_METHODS:
-        candidates.append(resolve_repo_path("runs/unrolled_cnn") / method_id / filename)
+    legacy_dir = LEGACY_UNROLLED_CHECKPOINT_DIRS.get(method_id)
+    if legacy_dir is not None:
+        candidates.append(resolve_repo_path("runs/unrolled_cnn") / legacy_dir / filename)
 
     for checkpoint in candidates:
         if checkpoint.exists():
@@ -240,8 +240,8 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
     elif args.use_cached_learned_checkpoints and method_id in LEARNED_BASELINE_CHECKPOINTS:
         expected = required_checkpoint_for(method_id, args)
         raise FileNotFoundError(
-            f"{method_id} is a learned baseline and no checkpoint was found. "
-            f"Expected checkpoint: {expected}. Train it separately once, or pass --no-use-cached-learned-checkpoints."
+            f"{method_id} is a checkpointed baseline and no checkpoint was found. "
+            f"Expected checkpoint: {expected}. Create it separately once, or pass --no-use-cached-learned-checkpoints."
         )
 
     print(f"Running {method_id}: {script}", flush=True)
@@ -391,7 +391,7 @@ def main() -> None:
     requested = None
     if args.methods.lower() != "all":
         requested = {item.strip().upper() for item in args.methods.split(",") if item.strip()}
-    available_methods = METHODS + EXTRA_METHODS
+    available_methods = METHODS
     methods = METHODS if requested is None else [method for method in available_methods if method[0].upper() in requested]
     if not methods:
         raise ValueError(f"No matching methods selected from --methods={args.methods!r}.")

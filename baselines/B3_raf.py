@@ -152,16 +152,16 @@ def summarize(rows: list[dict[str, object]]) -> dict[str, object]:
 def baseline_metadata(init_name: str) -> tuple[str, str, str, str]:
     if init_name == "truncated_spectral":
         return (
-            "B3.B",
+            "B3.A",
             "spectral_raf",
             "Truncated spectral initialization followed by reweighted amplitude flow on noisy coded-diffraction observations.",
-            "B3 spectral init + RAF",
+            "B3A spectral init + RAF",
         )
     return (
-        "B3.A",
+        "B3.B",
         "bregman_raf",
         "Bregman spectral initialization followed by reweighted amplitude flow on noisy coded-diffraction observations.",
-        "B3 Bregman init + RAF",
+        "B3B Bregman init + RAF",
     )
 
 

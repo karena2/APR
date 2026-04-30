@@ -28,6 +28,7 @@ from baselines.common import (  # noqa: E402
     resolve_device,
     save_sample_figure,
 )
+from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401,E402
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401,E402
 from blocks.init.base import INITIALIZER_REGISTRY  # noqa: E402
 from blocks.likelihoods import amplitude as _amplitude  # noqa: F401,E402
@@ -73,11 +74,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--denoise-mix-max", type=float, default=0.12)
     parser.add_argument("--policy-residual-scale", type=float, default=0.2)
     parser.add_argument("--denoiser", type=str, default="gaussian_phase", choices=["gaussian_phase", "identity"])
+    parser.add_argument("--init", type=str, default="truncated_spectral", choices=["truncated_spectral", "bregman_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
+    parser.add_argument("--init-bregman-divergence", type=str, default="l2", choices=["kl", "poisson", "itakura_saito", "l2"])
+    parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
+    parser.add_argument("--init-bregman-keep-frac", type=float, default=0.5)
+    parser.add_argument("--init-bregman-clip-quantile", type=float, default=1.0)
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--checkpoint", type=str, default="")
+    parser.add_argument("--eval-only", action="store_true")
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--save-reconstructions", action="store_true")
@@ -86,7 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
-        init="truncated_spectral",
+        init=args.init,
         solver="tfpnp_admm",
         likelihood="amplitude",
         prior=str(args.denoiser),
@@ -95,6 +103,10 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         max_iters=int(args.max_episode_steps) * int(args.action_pack),
         admm_rho=args.mu_min,
         init_power_iters=args.init_power_iters,
+        init_bregman_divergence=args.init_bregman_divergence,
+        init_bregman_tail=args.init_bregman_tail,
+        init_bregman_keep_frac=args.init_bregman_keep_frac,
+        init_bregman_clip_quantile=args.init_bregman_clip_quantile,
         init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
@@ -110,6 +122,79 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         batch_size=1,
         data_dir=args.data_dir,
         save_dir=args.save_dir,
+    )
+
+
+POLICY_ARG_NAMES = [
+    "max_episode_steps",
+    "action_pack",
+    "min_iters",
+    "stop_patience",
+    "stop_delta",
+    "residual_tol",
+    "mu_min",
+    "mu_max",
+    "sigma_min",
+    "sigma_max",
+    "sigma_power",
+    "denoise_mix_min",
+    "denoise_mix_max",
+    "policy_residual_scale",
+    "denoiser",
+]
+
+
+def baseline_metadata(init_name: str) -> tuple[str, str, str, str]:
+    if init_name == "bregman_spectral":
+        return (
+            "B12.B",
+            "bregman_tfpnp_pr",
+            "Bregman-initialized tuning-free plug-and-play proximal baseline for noisy coded-diffraction phase retrieval.",
+            "B12B Bregman TFPnP",
+        )
+    return (
+        "B12.A",
+        "tfpnp_pr",
+        "Tuning-free plug-and-play proximal baseline for noisy coded-diffraction phase retrieval.",
+        "B12A TFPnP",
+    )
+
+
+def collect_policy_args(args: argparse.Namespace) -> dict[str, object]:
+    return {name: getattr(args, name) for name in POLICY_ARG_NAMES}
+
+
+def checkpoint_path_for(args: argparse.Namespace) -> Path:
+    return Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
+
+
+def load_policy_checkpoint(args: argparse.Namespace) -> None:
+    if not args.checkpoint:
+        return
+    checkpoint_path = checkpoint_path_for(args).expanduser()
+    if not checkpoint_path.exists():
+        raise FileNotFoundError(f"Missing B12 checkpoint: {checkpoint_path}")
+    payload = torch.load(checkpoint_path, map_location="cpu")
+    policy_args = payload.get("policy_args", {})
+    for name in POLICY_ARG_NAMES:
+        if name in policy_args:
+            setattr(args, name, policy_args[name])
+
+
+def save_policy_checkpoint(args: argparse.Namespace, cfg: CDPConfig, report: dict[str, object]) -> None:
+    checkpoint_path = checkpoint_path_for(args).expanduser()
+    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(
+        {
+            "policy_args": collect_policy_args(args),
+            "config": asdict(cfg),
+            "metadata": {
+                "baseline_id": report["baseline_id"],
+                "baseline_name": report["baseline_name"],
+                "description": report["description"],
+            },
+        },
+        checkpoint_path,
     )
 
 
@@ -348,9 +433,11 @@ def report_config(args: argparse.Namespace, cfg: CDPConfig) -> dict[str, object]
 
 def main() -> None:
     args = build_parser().parse_args()
+    load_policy_checkpoint(args)
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     cfg = build_config(args, device)
+    baseline_id, baseline_name, description, title_prefix = baseline_metadata(cfg.init)
 
     output_dir = Path(args.save_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -361,7 +448,7 @@ def main() -> None:
         raise ValueError("No samples selected.")
 
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
     likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
 
     rows: list[dict[str, object]] = []
@@ -417,7 +504,7 @@ def main() -> None:
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix="B12 TFPnP",
+                title_prefix=title_prefix,
             )
         rows.append(row)
         if args.save_reconstructions:
@@ -426,17 +513,17 @@ def main() -> None:
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
         print(
-            f"[B12] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB "
+            f"[{baseline_id}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB "
             f"iters={row['iterations']} sigma={row['final_sigma']:.3f} mu={row['final_mu']:.3f}"
         )
 
     report = {
-        "baseline_id": "B12",
-        "baseline_name": "tfpnp_pr",
-        "description": "Tuning-free plug-and-play proximal baseline for noisy coded-diffraction phase retrieval.",
+        "baseline_id": baseline_id,
+        "baseline_name": baseline_name,
+        "description": description,
         "noise_model": f"snr_db={args.snr_db}",
         "pipeline": {
-            "init": "truncated_spectral",
+            "init": cfg.init,
             "solver": "pnp_admm",
             "likelihood": "amplitude",
             "prior": str(args.denoiser),
@@ -464,6 +551,8 @@ def main() -> None:
     write_json(report, output_dir / "report.json")
     write_rows_csv(rows, output_dir / "per_sample.csv")
     torch.save({"masks": masks.cpu(), "config": report["config"]}, output_dir / "operator_masks.pt")
+    if not args.eval_only or not args.checkpoint:
+        save_policy_checkpoint(args, cfg, report)
     print(json.dumps(report["summary"], indent=2))
 
 

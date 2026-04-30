@@ -74,10 +74,10 @@ def main() -> None:
         description = "Bregman-initialized fixed-mask unrolled non-convex CDP phase-retrieval baseline."
         title_prefix = "B9B Bregman fixed-mask unrolling"
     else:
-        baseline_id = "B9"
+        baseline_id = "B9.A"
         baseline_name = "fixed_mask_unrolled_pr"
         description = "Fixed-mask unrolled non-convex CDP phase-retrieval baseline."
-        title_prefix = "B9 fixed-mask unrolling"
+        title_prefix = "B9A fixed-mask unrolling"
 
     if args.unrolled_denoiser == "small":
         prior_label = "learned_small_proximal"

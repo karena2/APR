@@ -119,13 +119,13 @@ def baseline_metadata(init_name: str) -> tuple[str, str, str, str]:
             "B4.B",
             "bregman_robust_tv",
             "Bregman spectral initialization followed by LAD-ADMM on noisy coded-diffraction observations.",
-            "B4 Bregman robust TV",
+            "B4B Bregman robust TV",
         )
     return (
-        "B4",
+        "B4.A",
         "robust_tv",
         "Truncated spectral initialization followed by LAD-ADMM on noisy coded-diffraction observations.",
-        "B4 robust TV",
+        "B4A robust TV",
     )
 
 

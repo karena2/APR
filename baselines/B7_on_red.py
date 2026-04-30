@@ -121,8 +121,8 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
 
 def baseline_metadata(init_name: str) -> tuple[str, str, str]:
     if init_name == "bregman_spectral":
-        return ("B7.B", "bregman_on_red", "B7 Bregman RED")
-    return ("B7", "on_red", "B7 RED")
+        return ("B7.B", "bregman_on_red", "B7B Bregman RED")
+    return ("B7.A", "on_red", "B7A RED")
 
 
 def write_rows_csv(rows: list[dict[str, object]], path: Path) -> None:

@@ -73,10 +73,10 @@ def main() -> None:
         description = "Bregman-initialized UPR-style unfolded reweighted amplitude-flow baseline for noisy CDP phase retrieval."
         title_prefix = "B8B Bregman unrolled RAF"
     else:
-        baseline_id = "B8"
+        baseline_id = "B8.A"
         baseline_name = "unrolled_raf"
         description = "UPR-style unfolded reweighted amplitude-flow baseline for noisy CDP phase retrieval."
-        title_prefix = "B8 unrolled RAF"
+        title_prefix = "B8A unrolled RAF"
 
     if args.unrolled_denoiser == "small":
         prior_label = "learned_small_proximal"

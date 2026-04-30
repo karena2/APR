@@ -116,14 +116,14 @@ def baseline_metadata(init_name: str) -> tuple[str, str, str, str, str]:
             "bregman_twf",
             "Bregman spectral initialization followed by truncated Wirtinger flow on noisy coded-diffraction intensity observations.",
             "bregman_spectral",
-            "B2 Bregman init + TWF",
+            "B2B Bregman init + TWF",
         )
     return (
-        "B2",
+        "B2.A",
         "twf",
         "Truncated spectral initialization followed by truncated Wirtinger flow on noisy coded-diffraction intensity observations.",
         "truncated_spectral",
-        "B2 TWF",
+        "B2A TWF",
     )
 
 
