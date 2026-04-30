@@ -15,7 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "B8 learned unrolling baseline: UPR-style unfolded reweighted amplitude flow "
-            "with trainable per-layer step sizes, reweighting, and a small learned proximal block."
+            "with trainable per-layer step sizes, reweighting, and a learned proximal block."
         )
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
@@ -26,17 +26,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
-    parser.add_argument("--max-train-samples", type=int, default=10000, help="Use all train images when set to 0.")
+    parser.add_argument("--max-train-samples", type=int, default=64, help="Use all train images when set to 0.")
     parser.add_argument("--train-start-index", type=int, default=0)
-    parser.add_argument("--train-batch-size", type=int, default=48)
-    parser.add_argument("--train-epochs", type=int, default=20)
-    parser.add_argument("--train-lr", type=float, default=2e-3)
+    parser.add_argument("--train-batch-size", type=int, default=4)
+    parser.add_argument("--train-epochs", type=int, default=10)
+    parser.add_argument("--train-lr", type=float, default=1e-3)
     parser.add_argument("--train-weight-decay", type=float, default=1e-5)
     parser.add_argument("--train-data-weight", type=float, default=0.02)
     parser.add_argument("--grad-clip", type=float, default=1.0)
     parser.add_argument("--num-layers", type=int, default=12)
     parser.add_argument("--hidden-channels", type=int, default=32)
-    parser.add_argument("--unrolled-denoiser", type=str, default="drunet", choices=["drunet", "small", "none"])
+    parser.add_argument("--unrolled-denoiser", type=str, default="small", choices=["drunet", "small", "none"])
     parser.add_argument("--drunet-pretrained", type=str, default="download")
     parser.add_argument("--drunet-sigma", type=float, default=0.02)
     parser.add_argument("--drunet-domain", type=str, default="phase", choices=["phase", "cossin"])
@@ -61,6 +61,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+
+    if args.unrolled_denoiser == "small":
+        prior_label = "learned_small_proximal"
+    elif args.unrolled_denoiser == "drunet":
+        prior_label = "frozen_pretrained_drunet"
+    else:
+        prior_label = "none"
 
     def model_factory(parsed_args):
         return UnrolledAmplitudeFlowNet(
@@ -87,10 +94,10 @@ def main() -> None:
             "pipeline": {
                 "init": "truncated_spectral",
                 "solver": "unrolled_reweighted_amplitude_flow",
-                "prior": "frozen_pretrained_drunet",
+                "prior": prior_label,
                 "paper_alignment": (
                     "Follows the UPR/deep-unfolding idea: a fixed number of amplitude-flow iterations "
-                    "with trainable per-layer step sizes, reweighting parameters, and frozen pretrained DRUNet proximal corrections."
+                    "with trainable per-layer step sizes, reweighting parameters, and proximal corrections."
                 ),
             },
         },

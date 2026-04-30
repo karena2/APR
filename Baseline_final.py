@@ -33,6 +33,7 @@ METHODS = [
     ("B8", "Unrolled RAF", "baselines/B8_unrolled_raf.py"),
     ("B9", "Unrolled learned mask PR", "baselines/B9_unrolled_mask_pr.py"),
     ("B10", "HIONet-style AP", "baselines/B10_hionet_ap.py"),
+    ("B11", "Agentic selector", "baselines/B11_agentic_selector.py"),
 ]
 
 
