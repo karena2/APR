@@ -26,7 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
-    parser.add_argument("--max-train-samples", type=int, default=32)
+    parser.add_argument("--max-train-samples", type=int, default=0, help="Use all train images when set to 0.")
     parser.add_argument("--train-start-index", type=int, default=0)
     parser.add_argument("--train-batch-size", type=int, default=2)
     parser.add_argument("--train-epochs", type=int, default=5)

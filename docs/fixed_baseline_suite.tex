@@ -34,7 +34,7 @@
 \centering
 \scriptsize
 \renewcommand{\arraystretch}{0.96}
-\caption{Current fixed-pipeline baselines for coded diffraction phase retrieval. The suite matches the active codebase in \texttt{baselines/}: B0--B7.}
+\caption{Current fixed-pipeline baselines for coded diffraction phase retrieval. The suite matches the active codebase in \texttt{baselines/}: B0--B10.}
 \label{tab:fixed_baseline_suite}
 \begin{tabularx}{\linewidth}{L{1.0cm} L{2.6cm} L{2.7cm} L{2.8cm} L{3.0cm} L{2.6cm} Y}
 \toprule
@@ -48,13 +48,16 @@ B4 & Robust ADMM baseline & Truncated spectral & ADMM & Robust amplitude loss & 
 B5 & Convex PhaseMax baseline & Truncated spectral anchor & PhaseMax convex solver & PhaseMax constraints & None & Convex reference baseline~\cite{goldstein2018phasemax}. \\
 B6 & DiffFPR prior baseline & Bregman spectral & RAAR & Amplitude consistency & DiffFPR prior & Closest block-level CDP adaptation of DiffFPR available in the repo~\cite{li2024difffpr}. \\
 B7 & Online RED baseline & Truncated spectral & On-RED & Amplitude consistency & DRUNet denoiser & Online RED with random measurement subsets and denoising~\cite{wu2019onred}. \\
+B8 & Unrolled RAF baseline & Truncated spectral & Unrolled reweighted amplitude flow & Amplitude consistency plus supervised phase loss & Small learned complex CNN & UPR-style unfolded amplitude-flow baseline with trainable layerwise steps, reweighting, and proximal corrections~\cite{naimipour2024upr}. \\
+B9 & Learned-mask unrolled PR baseline & Truncated spectral on learned masks & Unrolled nonconvex amplitude flow & Amplitude consistency plus supervised phase loss & Small learned complex CNN & Learned phase-mask and unrolled reconstruction baseline inspired by deep unrolled CDP mask design~\cite{jerez2024deepunrolled}. \\
+B10 & HIONet-style AP baseline & Truncated spectral & Unrolled alternating projections & Amplitude consistency plus supervised phase loss & Small learned complex CNN & HIO/AP-style unfolded projection baseline with learned object-domain prior projection~\cite{yang2023hionet}. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 \end{landscape}
 
 \paragraph{Recommended reporting protocol.}
-The fixed suite should include B0--B7 exactly as implemented in \texttt{baselines/}. B0 is initialization-only, so its metrics should be interpreted as warm-start quality rather than final reconstruction quality. Historical papers and removed baselines should be reported separately from the active suite. All methods should be evaluated under the same measurement operator, sample set, noise level, iteration or wall-clock budget, and phase-aligned metrics.
+The fixed suite should include B0--B10 exactly as implemented in \texttt{baselines/}. B0 is initialization-only, so its metrics should be interpreted as warm-start quality rather than final reconstruction quality. B8--B10 are learned unrolled baselines and should report both their training protocol and evaluation protocol. Historical papers and removed baselines should be reported separately from the active suite. All methods should be evaluated under the same measurement operator, sample set, noise level, iteration or wall-clock budget, and phase-aligned metrics.
 
 \paragraph{CDP benchmark policy.}
 All baselines are evaluated through the same coded-diffraction forward model
@@ -81,7 +84,7 @@ resized or center-cropped to $256\times256$ before generating CDP measurements.
 Use one table per regime, for example high-SNR CDP, low photon count, outliers, or hard ambiguous cases. Report mean $\pm$ std over test instances and random seeds, and include failed runs rather than dropping them silently.
 
 \paragraph{Implementation mapping.}
-The current codebase covers B0--B7 through truncated spectral initialization, AP, Wirtinger Flow, amplitude flow, ADMM, PhaseMax, RAAR with DiffFPR, and On-RED. The paper mapping in \texttt{papers/manifest.csv} is keyed to these active files.
+The current codebase covers B0--B10 through truncated spectral initialization, AP, Wirtinger Flow, amplitude flow, ADMM, PhaseMax, RAAR with DiffFPR, On-RED, UPR-style unrolled RAF, learned-mask unrolled CDP recovery, and HIONet-style unfolded AP. The learned unrolling baselines follow the general unfolding-aided optical phase-retrieval motivation surveyed in~\cite{pinilla2023unfolding}. The paper mapping in \texttt{papers/manifest.csv} is keyed to these active files.
 
 \begin{thebibliography}{99}
 \bibitem{jerez2024deepunrolled}
@@ -123,6 +126,21 @@ J. Li and C. Wang,
 Z. Wu, Y. Sun, J. Liu, and U. S. Kamilov,
 ``Online regularization by denoising with applications to phase retrieval,''
 \emph{IEEE/CVF International Conference on Computer Vision Workshop}, 2019.
+
+\bibitem{naimipour2024upr}
+N. Naimipour, S. Khobahi, M. Soltanalian, H. Safavi, and H. C. Shaw,
+``Unfolded algorithms for deep phase retrieval,''
+\emph{Algorithms}, vol. 17, no. 12, article 587, 2024.
+
+\bibitem{yang2023hionet}
+Y. Yang, Q. Lian, X. Zhang, D. Zhang, and H. Zhang,
+``HIONet: Deep priors based deep unfolded network for phase retrieval,''
+\emph{Digital Signal Processing}, vol. 132, article 103797, 2023.
+
+\bibitem{pinilla2023unfolding}
+S. Pinilla, K. V. Mishra, I. Shevkunov, M. Soltanalian, V. Katkovnik, and K. Egiazarian,
+``Unfolding-aided bootstrapped phase retrieval in optical imaging: Explainable AI reveals new imaging frontiers,''
+\emph{IEEE Signal Processing Magazine}, vol. 40, no. 2, pp. 46--60, 2023.
 \end{thebibliography}
 
 \end{document}

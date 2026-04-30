@@ -142,7 +142,7 @@ class HIONetStyleAPNet(nn.Module):
 
 
 class SingleSnapshotMaskNet(nn.Module):
-    """Single-snapshot unrolled PR with a learned phase mask and learned proximal blocks."""
+    """Learned-mask unrolled PR with one or more learned phase masks."""
 
     def __init__(
         self,
@@ -150,6 +150,7 @@ class SingleSnapshotMaskNet(nn.Module):
         dtype: torch.dtype,
         cdtype: torch.dtype,
         device: torch.device,
+        num_masks: int,
         num_layers: int,
         seed: int,
         init_step: float = 0.25,
@@ -160,9 +161,10 @@ class SingleSnapshotMaskNet(nn.Module):
         self.dtype = dtype
         self.cdtype = cdtype
         self.device_ref = device
+        self.num_masks = int(num_masks)
         rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
         rng.manual_seed(int(seed))
-        mask = torch.empty((1, image_size, image_size), dtype=dtype, device=device).uniform_(
+        mask = torch.empty((self.num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
             -math.pi, math.pi, generator=rng
         )
         self.mask_phase = nn.Parameter(mask)
@@ -237,6 +239,53 @@ def load_batch(paths: list[Path], image_size: int, cdtype: torch.dtype, device: 
     return torch.cat(xs, dim=0), torch.cat(grays, dim=0)
 
 
+def select_train_paths(args) -> list[Path]:
+    train_paths = list_images(Path(args.data_dir).expanduser(), args.train_split)
+    start = max(0, int(args.train_start_index))
+    train_paths = train_paths[start:]
+    max_train = int(args.max_train_samples)
+    if max_train > 0:
+        train_paths = train_paths[:max_train]
+    return train_paths
+
+
+def _format_duration(seconds: float) -> str:
+    seconds_int = max(0, int(seconds))
+    hours, rem = divmod(seconds_int, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours:
+        return f"{hours:d}h{minutes:02d}m{secs:02d}s"
+    if minutes:
+        return f"{minutes:d}m{secs:02d}s"
+    return f"{secs:d}s"
+
+
+def _print_train_progress(
+    *,
+    epoch: int,
+    total_epochs: int,
+    batch: int,
+    total_batches: int,
+    loss: float,
+    started_at: float,
+    final: bool = False,
+) -> None:
+    total_batches = max(1, int(total_batches))
+    batch = min(max(0, int(batch)), total_batches)
+    fraction = batch / total_batches
+    width = 28
+    filled = int(round(width * fraction))
+    bar = "#" * filled + "-" * (width - filled)
+    elapsed = time.perf_counter() - started_at
+    eta = 0.0 if batch == 0 else elapsed * (total_batches - batch) / max(1, batch)
+    message = (
+        f"\r[train] epoch {epoch:03d}/{total_epochs:03d} "
+        f"[{bar}] {batch:>5d}/{total_batches:<5d} "
+        f"loss={loss:.6f} elapsed={_format_duration(elapsed)} eta={_format_duration(eta)}"
+    )
+    print(message, end="\n" if final else "", flush=True)
+
+
 def maybe_load_checkpoint(model: nn.Module, checkpoint: str, device: torch.device) -> bool:
     if not checkpoint:
         return False
@@ -259,21 +308,27 @@ def save_checkpoint(model: nn.Module, checkpoint: Path, metadata: dict[str, obje
 
 
 def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cfg: CDPConfig, dtype, cdtype, device) -> list[dict[str, float]]:
-    train_paths = list_images(Path(args.data_dir).expanduser(), args.train_split)
-    train_paths = train_paths[args.train_start_index : args.train_start_index + args.max_train_samples]
+    train_paths = select_train_paths(args)
     if not train_paths:
         raise ValueError("No training samples selected.")
+    print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
     initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
     optimizer = torch.optim.AdamW(model.parameters(), lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
     history: list[dict[str, float]] = []
     model.train()
-    for epoch in range(1, int(args.train_epochs) + 1):
+    total_epochs = int(args.train_epochs)
+    batch_size = max(1, int(args.train_batch_size))
+    for epoch in range(1, total_epochs + 1):
         generator = torch.Generator()
         generator.manual_seed(int(args.seed) + epoch)
         order = torch.randperm(len(train_paths), generator=generator).tolist()
         losses = []
-        for offset in range(0, len(order), int(args.train_batch_size)):
-            batch_paths = [train_paths[index] for index in order[offset : offset + int(args.train_batch_size)]]
+        running_loss = 0.0
+        total_batches = max(1, math.ceil(len(order) / batch_size))
+        refresh_every = max(1, total_batches // 100)
+        epoch_started = time.perf_counter()
+        for batch_number, offset in enumerate(range(0, len(order), batch_size), start=1):
+            batch_paths = [train_paths[index] for index in order[offset : offset + batch_size]]
             x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
             rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
             rng.manual_seed(int(args.seed) + epoch * 1000 + offset)
@@ -288,30 +343,65 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), float(args.grad_clip))
             optimizer.step()
-            losses.append(float(loss.detach().cpu()))
+            loss_value = float(loss.detach().cpu())
+            losses.append(loss_value)
+            running_loss += loss_value
+            if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
+                _print_train_progress(
+                    epoch=epoch,
+                    total_epochs=total_epochs,
+                    batch=batch_number,
+                    total_batches=total_batches,
+                    loss=running_loss / batch_number,
+                    started_at=epoch_started,
+                )
         row = {"epoch": float(epoch), "loss": float(mean(losses))}
         history.append(row)
-        print(f"[train] epoch={epoch:03d} loss={row['loss']:.6f}", flush=True)
+        _print_train_progress(
+            epoch=epoch,
+            total_epochs=total_epochs,
+            batch=total_batches,
+            total_batches=total_batches,
+            loss=row["loss"],
+            started_at=epoch_started,
+            final=True,
+        )
     return history
 
 
-def train_mask_model(args, model: SingleSnapshotMaskNet, cdtype, device) -> list[dict[str, float]]:
-    train_paths = list_images(Path(args.data_dir).expanduser(), args.train_split)
-    train_paths = train_paths[args.train_start_index : args.train_start_index + args.max_train_samples]
+def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype, device) -> list[dict[str, float]]:
+    train_paths = select_train_paths(args)
     if not train_paths:
         raise ValueError("No training samples selected.")
+    print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
+    initializer = INITIALIZER_REGISTRY.build("truncated_spectral") if int(args.init_power_iters) > 0 else None
     history: list[dict[str, float]] = []
     model.train()
-    for epoch in range(1, int(args.train_epochs) + 1):
+    total_epochs = int(args.train_epochs)
+    batch_size = max(1, int(args.train_batch_size))
+    for epoch in range(1, total_epochs + 1):
         generator = torch.Generator()
         generator.manual_seed(int(args.seed) + epoch)
         order = torch.randperm(len(train_paths), generator=generator).tolist()
         losses = []
-        for offset in range(0, len(order), int(args.train_batch_size)):
-            batch_paths = [train_paths[index] for index in order[offset : offset + int(args.train_batch_size)]]
+        running_loss = 0.0
+        total_batches = max(1, math.ceil(len(order) / batch_size))
+        refresh_every = max(1, total_batches // 100)
+        epoch_started = time.perf_counter()
+        for batch_number, offset in enumerate(range(0, len(order), batch_size), start=1):
+            batch_paths = [train_paths[index] for index in order[offset : offset + batch_size]]
             x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
-            x_hat, y, operator = model(x_true, snr_db=args.train_snr_db, seed=int(args.seed) + epoch * 1000 + offset, eps=float(args.eps))
+            operator = model.operator()
+            rng = torch.Generator(device=x_true.device) if x_true.is_cuda else torch.Generator()
+            rng.manual_seed(int(args.seed) + epoch * 1000 + offset)
+            y = operator.measure(x_true, snr_db=args.train_snr_db, rng=rng)
+            with torch.no_grad():
+                if initializer is None:
+                    x0 = model.initial_estimate(y, operator, float(args.eps))
+                else:
+                    x0 = initializer.build(y, operator, cfg)
+            x_hat = model.reconstructor(y, operator, x0, float(args.eps))
             loss = phase_correlation_loss(x_hat, x_true, float(args.eps))
             if args.train_data_weight > 0.0:
                 loss = loss + float(args.train_data_weight) * amplitude_data_loss(x_hat, y, operator)
@@ -319,10 +409,29 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cdtype, device) -> list
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), float(args.grad_clip))
             optimizer.step()
-            losses.append(float(loss.detach().cpu()))
+            loss_value = float(loss.detach().cpu())
+            losses.append(loss_value)
+            running_loss += loss_value
+            if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
+                _print_train_progress(
+                    epoch=epoch,
+                    total_epochs=total_epochs,
+                    batch=batch_number,
+                    total_batches=total_batches,
+                    loss=running_loss / batch_number,
+                    started_at=epoch_started,
+                )
         row = {"epoch": float(epoch), "loss": float(mean(losses))}
         history.append(row)
-        print(f"[train] epoch={epoch:03d} loss={row['loss']:.6f}", flush=True)
+        _print_train_progress(
+            epoch=epoch,
+            total_epochs=total_epochs,
+            batch=total_batches,
+            total_batches=total_batches,
+            loss=row["loss"],
+            started_at=epoch_started,
+            final=True,
+        )
     return history
 
 
@@ -452,6 +561,7 @@ def evaluate_fixed_operator_model(
         "learning": {
             "train_epochs": int(args.train_epochs),
             "max_train_samples": int(args.max_train_samples),
+            "effective_train_samples": len(select_train_paths(args)),
             "train_batch_size": int(args.train_batch_size),
             "train_lr": float(args.train_lr),
             "checkpoint": str(args.checkpoint),
@@ -489,6 +599,7 @@ def evaluate_mask_model(
         recon_dir.mkdir(parents=True, exist_ok=True)
     if args.save_figures:
         figure_dir.mkdir(parents=True, exist_ok=True)
+    initializer = INITIALIZER_REGISTRY.build("truncated_spectral") if int(args.init_power_iters) > 0 else None
     model.eval()
     for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
@@ -496,7 +607,11 @@ def evaluate_mask_model(
         y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
         tic = time.perf_counter()
         with torch.no_grad():
-            x_eval, x0, operator = model.reconstruct(y, float(args.eps))
+            if initializer is None:
+                x0 = model.initial_estimate(y, operator, float(args.eps))
+            else:
+                x0 = initializer.build(y, operator, cfg)
+            x_eval = model.reconstructor(y, operator, x0, float(args.eps))
         runtime_sec = time.perf_counter() - tic
         x_hat_aligned = align_to_ground_truth(x_eval, x_true)
         x0_aligned = align_to_ground_truth(x0, x_true)
@@ -548,6 +663,7 @@ def evaluate_mask_model(
         "learning": {
             "train_epochs": int(args.train_epochs),
             "max_train_samples": int(args.max_train_samples),
+            "effective_train_samples": len(select_train_paths(args)),
             "train_batch_size": int(args.train_batch_size),
             "train_lr": float(args.train_lr),
             "checkpoint": str(args.checkpoint),
@@ -588,6 +704,7 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
         dtype=dtype,
         cdtype=cdtype,
         device=device,
+        num_masks=args.num_masks,
         num_layers=args.num_layers,
         seed=args.seed,
         init_step=args.init_step_size,
@@ -597,6 +714,6 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
     loaded = maybe_load_checkpoint(model, str(checkpoint_path), device)
     history = []
     if not args.eval_only and (not loaded or args.retrain):
-        history = train_mask_model(args, model, cdtype, device)
+        history = train_mask_model(args, model, cfg, cdtype, device)
         save_checkpoint(model, checkpoint_path, {"history": history, "config": asdict(cfg)})
     evaluate_mask_model(args, model, cfg, title_prefix, report_fields, cdtype, device)
