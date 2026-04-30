@@ -26,6 +26,7 @@ from baselines.common import (
     resolve_device,
     save_sample_figure,
 )
+from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.likelihoods import gaussian as _gaussian  # noqa: F401
@@ -42,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "B2 noisy-observation baseline for coded diffraction phase retrieval: "
-            "truncated spectral initialization + truncated Wirtinger flow + intensity least-squares."
+            "configurable spectral initialization + truncated Wirtinger flow + intensity least-squares."
         )
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
@@ -59,8 +60,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-iters", type=int, default=0)
     parser.add_argument("--step-size", type=float, default=0.002)
     parser.add_argument("--amplitude-flow-gamma", type=float, default=0.01)
+    parser.add_argument("--init", type=str, default="truncated_spectral", choices=["truncated_spectral", "bregman_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--init-bregman-divergence", type=str, default="l2", choices=["kl", "poisson", "itakura_saito", "l2"])
+    parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
+    parser.add_argument("--init-bregman-keep-frac", type=float, default=0.5)
+    parser.add_argument("--init-bregman-clip-quantile", type=float, default=1.0)
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
@@ -72,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
-        init="truncated_spectral",
+        init=args.init,
         solver="wirtinger_flow",
         likelihood="gaussian",
         prior="none",
@@ -83,6 +89,10 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         amplitude_flow_gamma=args.amplitude_flow_gamma,
         init_power_iters=args.init_power_iters,
         init_project=args.init_project,
+        init_bregman_divergence=args.init_bregman_divergence,
+        init_bregman_tail=args.init_bregman_tail,
+        init_bregman_keep_frac=args.init_bregman_keep_frac,
+        init_bregman_clip_quantile=args.init_bregman_clip_quantile,
         init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
@@ -96,6 +106,24 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         batch_size=1,
         data_dir=args.data_dir,
         save_dir=args.save_dir,
+    )
+
+
+def baseline_metadata(init_name: str) -> tuple[str, str, str, str, str]:
+    if init_name == "bregman_spectral":
+        return (
+            "B2.B",
+            "bregman_twf",
+            "Bregman spectral initialization followed by truncated Wirtinger flow on noisy coded-diffraction intensity observations.",
+            "bregman_spectral",
+            "B2 Bregman init + TWF",
+        )
+    return (
+        "B2",
+        "twf",
+        "Truncated spectral initialization followed by truncated Wirtinger flow on noisy coded-diffraction intensity observations.",
+        "truncated_spectral",
+        "B2 TWF",
     )
 
 
@@ -146,6 +174,7 @@ def main() -> None:
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     cfg = build_config(args, device)
+    baseline_id, baseline_name, description, init_label, title_prefix = baseline_metadata(cfg.init)
 
     output_dir = Path(args.save_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -156,7 +185,7 @@ def main() -> None:
         raise ValueError("No samples selected.")
 
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
     solver = SOLVER_REGISTRY.build("wirtinger_flow")
     likelihood = LIKELIHOOD_REGISTRY.build("gaussian")
 
@@ -208,7 +237,7 @@ def main() -> None:
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix="B2 TWF",
+                title_prefix=title_prefix,
             )
         rows.append(row)
         if args.save_reconstructions:
@@ -219,15 +248,15 @@ def main() -> None:
         print(f"[B2] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
 
     report = {
-        "baseline_id": "B2",
-        "baseline_name": "twf",
-        "description": "Truncated spectral initialization followed by truncated Wirtinger flow on noisy coded-diffraction intensity observations.",
+        "baseline_id": baseline_id,
+        "baseline_name": baseline_name,
+        "description": description,
         "noise_model": f"snr_db={args.snr_db}",
         "pipeline": {
-            "init": "truncated_spectral",
+            "init": cfg.init,
             "solver": "wirtinger_flow",
             "likelihood": "gaussian",
-            "paper_alignment": "Truncated spectral init plus truncated intensity-residual Wirtinger flow, adapted to the shared noisy CDP benchmark.",
+            "paper_alignment": f"{init_label} init plus truncated intensity-residual Wirtinger flow, adapted to the shared noisy CDP benchmark.",
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},

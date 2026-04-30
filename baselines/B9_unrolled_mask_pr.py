@@ -14,14 +14,14 @@ from baselines.unrolled_common import run_mask_baseline  # noqa: E402
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "B9 learned-mask unrolling baseline: multi-snapshot CDP with trainable phase masks "
+            "B9 fixed-mask unrolling baseline: multi-snapshot CDP with fixed random phase masks "
             "and unfolded non-convex amplitude-flow reconstruction."
         )
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--train-split", type=str, default="train", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B9_unrolled_mask_pr")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B9_fixed_mask_unrolled_pr")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
@@ -47,7 +47,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
+    parser.add_argument("--init", type=str, default="truncated_spectral", choices=["truncated_spectral", "bregman_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
+    parser.add_argument("--init-bregman-divergence", type=str, default="l2", choices=["kl", "poisson", "itakura_saito", "l2"])
+    parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
+    parser.add_argument("--init-bregman-keep-frac", type=float, default=0.5)
+    parser.add_argument("--init-bregman-clip-quantile", type=float, default=1.0)
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
@@ -63,6 +68,17 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
 
+    if args.init == "bregman_spectral":
+        baseline_id = "B9.B"
+        baseline_name = "bregman_fixed_mask_unrolled_pr"
+        description = "Bregman-initialized fixed-mask unrolled non-convex CDP phase-retrieval baseline."
+        title_prefix = "B9B Bregman fixed-mask unrolling"
+    else:
+        baseline_id = "B9"
+        baseline_name = "fixed_mask_unrolled_pr"
+        description = "Fixed-mask unrolled non-convex CDP phase-retrieval baseline."
+        title_prefix = "B9 fixed-mask unrolling"
+
     if args.unrolled_denoiser == "small":
         prior_label = "learned_small_proximal"
     elif args.unrolled_denoiser == "drunet":
@@ -73,22 +89,23 @@ def main() -> None:
     run_mask_baseline(
         args,
         report_fields={
-            "baseline_id": "B9",
-            "baseline_name": "unrolled_mask_pr",
-            "description": "Learned-mask unrolled non-convex CDP phase-retrieval baseline.",
+            "baseline_id": baseline_id,
+            "baseline_name": baseline_name,
+            "description": description,
             "pipeline": {
-                "init": "truncated_spectral_on_learned_masks",
+                "init": f"{args.init}_on_fixed_masks",
                 "solver": "unrolled_nonconvex_amplitude_flow",
                 "prior": prior_label,
-                "mask_design": "learned_phase_masks",
+                "mask_design": "fixed_random_phase_masks",
+                "coded_apertures_trainable": False,
                 "paper_alignment": (
-                    "Implements the core state-of-the-art idea from deep unrolled mask-design PR: "
-                    "jointly train phase masks, a fixed-depth non-convex reconstruction network, "
-                    "and a selectable proximal correction."
+                    "Uses the unrolled non-convex reconstruction network idea, but freezes the "
+                    "coded apertures for fair comparison with the other baselines; only the "
+                    "reconstruction/proximal parameters are trained."
                 ),
             },
         },
-        title_prefix="B9 learned mask unrolling",
+        title_prefix=title_prefix,
     )
 
 

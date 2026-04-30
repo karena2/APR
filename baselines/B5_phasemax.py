@@ -26,6 +26,7 @@ from baselines.common import (
     resolve_device,
     save_sample_figure,
 )
+from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.likelihoods import phasemax as _phasemax_likelihood  # noqa: F401
@@ -42,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "B5-observation convex sanity baseline for coded diffraction phase retrieval: "
-            "spectral anchor, PhaseMax, and amplitude projection."
+            "configurable spectral anchor, PhaseMax, and amplitude projection."
         )
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
@@ -59,7 +60,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-iters", type=int, default=7)
     parser.add_argument("--step-size", type=float, default=0.1)
     parser.add_argument("--phasemax-step", type=float, default=0.1)
+    parser.add_argument("--init", type=str, default="truncated_spectral", choices=["truncated_spectral", "bregman_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
+    parser.add_argument("--init-bregman-divergence", type=str, default="l2", choices=["kl", "poisson", "itakura_saito", "l2"])
+    parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
+    parser.add_argument("--init-bregman-keep-frac", type=float, default=0.5)
+    parser.add_argument("--init-bregman-clip-quantile", type=float, default=1.0)
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
@@ -72,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
-        init="truncated_spectral",
+        init=args.init,
         solver="phasemax_convex",
         likelihood="phasemax",
         prior="none",
@@ -82,6 +88,10 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         step_size=args.step_size,
         phasemax_step=args.phasemax_step,
         init_power_iters=args.init_power_iters,
+        init_bregman_divergence=args.init_bregman_divergence,
+        init_bregman_tail=args.init_bregman_tail,
+        init_bregman_keep_frac=args.init_bregman_keep_frac,
+        init_bregman_clip_quantile=args.init_bregman_clip_quantile,
         init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
@@ -97,6 +107,12 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         data_dir=args.data_dir,
         save_dir=args.save_dir,
     )
+
+
+def baseline_metadata(init_name: str) -> tuple[str, str, str]:
+    if init_name == "bregman_spectral":
+        return ("B5.B", "bregman_phasemax", "B5 Bregman PhaseMax")
+    return ("B5", "phasemax", "B5 PhaseMax")
 
 
 def write_rows_csv(rows: list[dict[str, object]], path: Path) -> None:
@@ -146,6 +162,7 @@ def main() -> None:
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     cfg = build_config(args, device)
+    baseline_id, baseline_name, title_prefix = baseline_metadata(cfg.init)
 
     output_dir = Path(args.save_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -156,7 +173,7 @@ def main() -> None:
         raise ValueError("No samples selected.")
 
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
     solver = SOLVER_REGISTRY.build("phasemax_convex")
     likelihood = LIKELIHOOD_REGISTRY.build("phasemax")
 
@@ -201,7 +218,7 @@ def main() -> None:
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix="B5 PhaseMax",
+                title_prefix=title_prefix,
             )
         rows.append(row)
         if args.save_reconstructions:
@@ -212,10 +229,10 @@ def main() -> None:
         print(f"[B5] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
 
     report = {
-        "baseline_id": "B5",
-        "baseline_name": "phasemax",
+        "baseline_id": baseline_id,
+        "baseline_name": baseline_name,
         "pipeline": {
-            "init": "truncated_spectral",
+            "init": cfg.init,
             "solver": "phasemax_convex",
             "likelihood": "phasemax",
             "prior": "none",

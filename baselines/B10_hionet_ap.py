@@ -46,7 +46,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
+    parser.add_argument("--init", type=str, default="truncated_spectral", choices=["truncated_spectral", "bregman_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
+    parser.add_argument("--init-bregman-divergence", type=str, default="l2", choices=["kl", "poisson", "itakura_saito", "l2"])
+    parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
+    parser.add_argument("--init-bregman-keep-frac", type=float, default=0.5)
+    parser.add_argument("--init-bregman-clip-quantile", type=float, default=1.0)
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
@@ -61,6 +66,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+
+    if args.init == "bregman_spectral":
+        baseline_id = "B10.B"
+        baseline_name = "bregman_hionet_ap"
+        description = "Bregman-initialized HIONet-style unfolded alternating-projection baseline for noisy CDP phase retrieval."
+        title_prefix = "B10B Bregman HIONet-style AP"
+    else:
+        baseline_id = "B10"
+        baseline_name = "hionet_ap"
+        description = "HIONet-style unfolded alternating-projection baseline for noisy CDP phase retrieval."
+        title_prefix = "B10 HIONet-style AP"
 
     if args.unrolled_denoiser == "small":
         prior_label = "learned_small_proximal"
@@ -86,11 +102,11 @@ def main() -> None:
         args,
         model_factory=model_factory,
         report_fields={
-            "baseline_id": "B10",
-            "baseline_name": "hionet_ap",
-            "description": "HIONet-style unfolded alternating-projection baseline for noisy CDP phase retrieval.",
+            "baseline_id": baseline_id,
+            "baseline_name": baseline_name,
+            "description": description,
             "pipeline": {
-                "init": "truncated_spectral",
+                "init": args.init,
                 "solver": "unrolled_alternating_projection",
                 "prior": prior_label,
                 "paper_alignment": (
@@ -99,7 +115,7 @@ def main() -> None:
                 ),
             },
         },
-        title_prefix="B10 HIONet-style AP",
+        title_prefix=title_prefix,
         solver="hionet_ap",
     )
 

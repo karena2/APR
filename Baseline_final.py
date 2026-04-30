@@ -22,28 +22,46 @@ from utils.metrics import align_to_ground_truth  # noqa: E402
 METHODS = [
     ("B0", "Truncated spectral", "baselines/B0_truncated_spectral.py"),
     ("B1A", "Null init + PAP", "baselines/B1A_null_ap.py"),
-    ("B1B", "Spectral init + PAP", "baselines/B1B_spectral_ap.py"),
+    ("B1B", "Bregman init + PAP", "baselines/B1B_bregman_ap.py"),
     ("B2", "Spectral init + TWF", "baselines/B2_twf.py"),
+    ("B2B", "Bregman init + TWF", "baselines/B2B_bregman_twf.py"),
     ("B3A", "Bregman init + RAF", "baselines/B3A_bregman_raf.py"),
     ("B3B", "Spectral init + RAF", "baselines/B3B_spectral_raf.py"),
     ("B4", "Robust ADMM", "baselines/B4_robust_tv.py"),
+    ("B4B", "Bregman init + robust ADMM", "baselines/B4B_bregman_robust_tv.py"),
     ("B5", "PhaseMax", "baselines/B5_phasemax.py"),
+    ("B5B", "Bregman init + PhaseMax", "baselines/B5B_bregman_phasemax.py"),
     ("B6", "DiffFPR", "baselines/B6_difffpr.py"),
     ("B7", "Online RED", "baselines/B7_on_red.py"),
+    ("B7B", "Bregman init + Online RED", "baselines/B7B_bregman_on_red.py"),
     ("B8", "Unrolled RAF", "baselines/B8_unrolled_raf.py"),
-    #("B9", "Unrolled learned mask PR", "baselines/B9_unrolled_mask_pr.py"),
-    #("B10", "HIONet-style AP", "baselines/B10_hionet_ap.py"),
-    #("B11", "Agentic selector", "baselines/B11_agentic_selector.py"),
-    #("B12", "TFPnP proximal", "baselines/B12_tfpnp.py"),
+    ("B8B", "Bregman init + unrolled RAF", "baselines/B8B_bregman_unrolled_raf.py"),
+    ("B9", "Unrolled fixed-mask PR", "baselines/B9_unrolled_mask_pr.py"),
+    ("B9B", "Bregman init + unrolled fixed-mask PR", "baselines/B9B_bregman_unrolled_mask_pr.py"),
+    ("B10", "HIONet-style AP", "baselines/B10_hionet_ap.py"),
+    ("B10B", "Bregman init + HIONet-style AP", "baselines/B10B_bregman_hionet_ap.py"),
+    ("B11", "Agentic selector", "baselines/B11_agentic_selector.py"),
+    ("B12", "TFPnP proximal", "baselines/B12_tfpnp.py"),
+]
+
+
+EXTRA_METHODS = [
+
 ]
 
 
 LEARNED_BASELINE_CHECKPOINTS = {
-    "B8": ("unrolled", "checkpoint.pt"),
-    "B9": ("unrolled", "checkpoint.pt"),
-    "B10": ("unrolled", "checkpoint.pt"),
-    "B11": ("agent", "controller.pt"),
+    "B8": ("B8_unrolled_raf", "checkpoint.pt"),
+    "B8B": ("B8B_bregman_unrolled_raf", "checkpoint.pt"),
+    "B9": ("B9_fixed_mask_unrolled_pr", "checkpoint.pt"),
+    "B9B": ("B9B_bregman_fixed_mask_unrolled_pr", "checkpoint.pt"),
+    "B10": ("B10_hionet_ap", "checkpoint.pt"),
+    "B10B": ("B10B_bregman_hionet_ap", "checkpoint.pt"),
+    "B11": ("B11_agentic_selector", "controller.pt"),
 }
+
+
+LEGACY_UNROLLED_CHECKPOINT_METHODS = {"B8", "B10"}
 
 
 PARAMETER_KEYS = [
@@ -108,8 +126,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--learned-checkpoint-root",
         type=str,
-        default="runs/unrolled_cnn",
-        help="Root containing B8/B9/B10 checkpoint folders, e.g. runs/unrolled_cnn/B8/checkpoint.pt.",
+        default="runs/baselines",
+        help="Root containing learned baseline checkpoint folders, e.g. runs/baselines/B8_unrolled_raf/checkpoint.pt.",
     )
     parser.add_argument(
         "--agent-checkpoint",
@@ -134,12 +152,28 @@ def cached_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | No
     if entry is None:
         return None
 
-    family, filename = entry
-    if family == "agent":
-        checkpoint = resolve_repo_path(args.agent_checkpoint)
-    else:
-        checkpoint = resolve_repo_path(args.learned_checkpoint_root) / method_id / filename
-    return checkpoint if checkpoint.exists() else None
+    directory, filename = entry
+    candidates = []
+    if method_id == "B11":
+        candidates.append(resolve_repo_path(args.agent_checkpoint))
+    candidates.append(resolve_repo_path(args.learned_checkpoint_root) / directory / filename)
+    if method_id in LEGACY_UNROLLED_CHECKPOINT_METHODS:
+        candidates.append(resolve_repo_path("runs/unrolled_cnn") / method_id / filename)
+
+    for checkpoint in candidates:
+        if checkpoint.exists():
+            return checkpoint
+    return None
+
+
+def required_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | None:
+    entry = LEARNED_BASELINE_CHECKPOINTS.get(method_id)
+    if entry is None:
+        return None
+    directory, filename = entry
+    if method_id == "B11":
+        return resolve_repo_path(args.agent_checkpoint)
+    return resolve_repo_path(args.learned_checkpoint_root) / directory / filename
 
 
 def raise_if_failed(result: subprocess.CompletedProcess[str], command: list[str]) -> None:
@@ -161,6 +195,12 @@ def print_failed_method_output(method_id: str, exc: subprocess.CalledProcessErro
         print(f"\n{method_id} stdout:\n{stdout}", flush=True)
     if stderr:
         print(f"\n{method_id} stderr:\n{stderr}", flush=True)
+
+
+def read_log(path: Path) -> str:
+    if not path.exists():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Namespace) -> Path:
@@ -197,10 +237,27 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
     checkpoint = cached_checkpoint_for(method_id, args)
     if checkpoint is not None:
         command.extend(["--checkpoint", str(checkpoint), "--eval-only"])
+    elif args.use_cached_learned_checkpoints and method_id in LEARNED_BASELINE_CHECKPOINTS:
+        expected = required_checkpoint_for(method_id, args)
+        raise FileNotFoundError(
+            f"{method_id} is a learned baseline and no checkpoint was found. "
+            f"Expected checkpoint: {expected}. Train it separately once, or pass --no-use-cached-learned-checkpoints."
+        )
 
     print(f"Running {method_id}: {script}", flush=True)
-    result = subprocess.run(command, cwd=ROOT_DIR, check=False, capture_output=True, text=True)
-    raise_if_failed(result, command)
+    log_dir = output_dir / "_logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    stdout_path = log_dir / f"{method_id}_stdout.log"
+    stderr_path = log_dir / f"{method_id}_stderr.log"
+    with stdout_path.open("w", encoding="utf-8") as stdout_handle, stderr_path.open("w", encoding="utf-8") as stderr_handle:
+        result = subprocess.run(command, cwd=ROOT_DIR, check=False, stdout=stdout_handle, stderr=stderr_handle, text=True)
+    if result.returncode != 0:
+        raise subprocess.CalledProcessError(
+            result.returncode,
+            command,
+            output=read_log(stdout_path),
+            stderr=read_log(stderr_path),
+        )
     return method_dir / "report.json"
 
 
@@ -334,9 +391,14 @@ def main() -> None:
     requested = None
     if args.methods.lower() != "all":
         requested = {item.strip().upper() for item in args.methods.split(",") if item.strip()}
-    methods = [method for method in METHODS if requested is None or method[0].upper() in requested]
+    available_methods = METHODS + EXTRA_METHODS
+    methods = METHODS if requested is None else [method for method in available_methods if method[0].upper() in requested]
     if not methods:
         raise ValueError(f"No matching methods selected from --methods={args.methods!r}.")
+    if requested is not None:
+        missing = requested - {method[0].upper() for method in methods}
+        if missing:
+            raise ValueError(f"Unknown method ids in --methods: {', '.join(sorted(missing))}")
 
     method_reports: list[tuple[str, str, Path, dict[str, Any]]] = []
     table_rows: list[dict[str, Any]] = []
@@ -349,6 +411,12 @@ def main() -> None:
             print_failed_method_output(method_id, exc)
             if not args.continue_on_error:
                 raise
+            print("Continuing.", flush=True)
+            continue
+        except FileNotFoundError as exc:
+            print(str(exc), flush=True)
+            if not args.continue_on_error:
+                raise SystemExit(1) from exc
             print("Continuing.", flush=True)
             continue
         method_reports.append((method_id, method_name, method_dir, report))

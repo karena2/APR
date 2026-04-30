@@ -27,6 +27,7 @@ from baselines.common import (
     save_sample_figure,
 )
 from blocks.init import null as _null  # noqa: F401
+from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.likelihoods import amplitude as _amplitude  # noqa: F401
@@ -59,10 +60,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--max-iters", type=int, default=1000)
-    parser.add_argument("--init", type=str, default="null_init", choices=["null_init", "truncated_spectral"])
+    parser.add_argument("--init", type=str, default="null_init", choices=["null_init", "truncated_spectral", "bregman_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-null-frac", type=float, default=0.75)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--init-bregman-divergence", type=str, default="l2", choices=["kl", "poisson", "itakura_saito", "l2"])
+    parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
+    parser.add_argument("--init-bregman-keep-frac", type=float, default=0.5)
+    parser.add_argument("--init-bregman-clip-quantile", type=float, default=1.0)
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
@@ -86,6 +91,10 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         init_power_iters=args.init_power_iters,
         init_null_frac=args.init_null_frac,
         init_project=args.init_project,
+        init_bregman_divergence=args.init_bregman_divergence,
+        init_bregman_tail=args.init_bregman_tail,
+        init_bregman_keep_frac=args.init_bregman_keep_frac,
+        init_bregman_clip_quantile=args.init_bregman_clip_quantile,
         init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
@@ -156,9 +165,16 @@ def summarize(rows: list[dict[str, object]]) -> dict[str, object]:
 
 
 def baseline_metadata(init_name: str) -> tuple[str, str, str, str]:
-    if init_name == "truncated_spectral":
+    if init_name == "bregman_spectral":
         return (
             "B1.B",
+            "bregman_ap",
+            "Bregman spectral initialization followed by paper-aligned parallel AP.",
+            "B1 Bregman init + PAP",
+        )
+    if init_name == "truncated_spectral":
+        return (
+            "B1.S",
             "spectral_ap",
             "Truncated spectral initialization followed by paper-aligned parallel AP.",
             "B1 spectral init + PAP",

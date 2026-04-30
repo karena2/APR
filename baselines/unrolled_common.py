@@ -24,6 +24,7 @@ from baselines.common import (
     resolve_device,
     save_sample_figure,
 )
+from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.solvers.common import project_unit_modulus
@@ -288,7 +289,7 @@ class HIONetStyleAPNet(nn.Module):
 
 
 class SingleSnapshotMaskNet(nn.Module):
-    """Learned-mask unrolled PR with one or more learned phase masks."""
+    """Fixed-mask unrolled PR with one or more random phase masks."""
 
     def __init__(
         self,
@@ -318,7 +319,7 @@ class SingleSnapshotMaskNet(nn.Module):
         mask = torch.empty((self.num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
             -math.pi, math.pi, generator=rng
         )
-        self.mask_phase = nn.Parameter(mask)
+        self.register_buffer("fixed_mask_phase", mask)
         self.reconstructor = UnrolledAmplitudeFlowNet(
             image_size=image_size,
             num_layers=num_layers,
@@ -334,9 +335,15 @@ class SingleSnapshotMaskNet(nn.Module):
             detach_projection_grad=True,
         )
 
+    @property
+    def mask_phase(self) -> torch.Tensor:
+        return self.fixed_mask_phase
+
+    def phase_masks(self) -> torch.Tensor:
+        return torch.remainder(self.fixed_mask_phase + math.pi, 2.0 * math.pi) - math.pi
+
     def operator(self) -> CDPOperator:
-        mask = torch.remainder(self.mask_phase + math.pi, 2.0 * math.pi) - math.pi
-        return CDPOperator(mask, dtype=self.dtype, cdtype=self.cdtype, device=self.device_ref, normalize=True)
+        return CDPOperator(self.phase_masks(), dtype=self.dtype, cdtype=self.cdtype, device=self.device_ref, normalize=True)
 
     def initial_estimate(self, y: torch.Tensor, operator: CDPOperator, eps: float) -> torch.Tensor:
         amp = torch.sqrt(y.clamp_min(0.0))
@@ -369,6 +376,10 @@ def build_config(args, device: torch.device, baseline_id: str, init: str, solver
         step_size=args.init_step_size,
         init_power_iters=args.init_power_iters,
         init_project=True,
+        init_bregman_divergence=getattr(args, "init_bregman_divergence", "l2"),
+        init_bregman_tail=getattr(args, "init_bregman_tail", "upper"),
+        init_bregman_keep_frac=getattr(args, "init_bregman_keep_frac", 0.5),
+        init_bregman_clip_quantile=getattr(args, "init_bregman_clip_quantile", 1.0),
         init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
@@ -603,7 +614,7 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
     if not train_paths:
         raise ValueError("No training samples selected.")
     print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
     trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
     optimizer = torch.optim.AdamW(trainable_parameters, lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
     monitor_paths = train_paths[: max(1, min(len(train_paths), max(1, int(args.train_batch_size))))]
@@ -727,7 +738,7 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
     print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
     trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
     optimizer = torch.optim.AdamW(trainable_parameters, lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral") if int(args.init_power_iters) > 0 else None
+    initializer = INITIALIZER_REGISTRY.build(cfg.init) if int(args.init_power_iters) > 0 else None
     monitor_paths = train_paths[: max(1, min(len(train_paths), max(1, int(args.train_batch_size))))]
     best_epoch = 0
     best_monitor_psnr = -float("inf")
@@ -907,7 +918,7 @@ def evaluate_fixed_operator_model(
     selected_paths = image_paths[args.start_index : args.start_index + args.max_samples]
     if not selected_paths:
         raise ValueError("No samples selected.")
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
     rows: list[dict[str, object]] = []
     recon_dir = output_dir / "reconstructions"
     figure_dir = output_dir / "figures"
@@ -1018,7 +1029,7 @@ def evaluate_mask_model(
         recon_dir.mkdir(parents=True, exist_ok=True)
     if args.save_figures:
         figure_dir.mkdir(parents=True, exist_ok=True)
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral") if int(args.init_power_iters) > 0 else None
+    initializer = INITIALIZER_REGISTRY.build(cfg.init) if int(args.init_power_iters) > 0 else None
     model.eval()
     for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
@@ -1074,7 +1085,7 @@ def evaluate_mask_model(
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
         print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
-    masks = torch.remainder(model.mask_phase.detach() + math.pi, 2.0 * math.pi) - math.pi
+    masks = model.phase_masks().detach()
     report = {
         **report_fields,
         "noise_model": f"snr_db={args.snr_db}",
@@ -1086,7 +1097,9 @@ def evaluate_mask_model(
             "train_batch_size": int(args.train_batch_size),
             "train_lr": float(args.train_lr),
             "checkpoint": str(args.checkpoint),
-            "learned_mask": True,
+            "learned_mask": False,
+            "train_coded_apertures": False,
+            "mask_design": "fixed_random_phase_masks",
             "history": training_history or [],
             "unrolled_denoiser": str(getattr(args, "unrolled_denoiser", "drunet")),
             "drunet_pretrained": str(getattr(args, "drunet_pretrained", "")),
@@ -1109,7 +1122,8 @@ def run_fixed_operator_baseline(args, model_factory: Callable, report_fields: di
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     prior_name = "frozen_pretrained_drunet" if str(args.unrolled_denoiser) == "drunet" else str(args.unrolled_denoiser)
-    cfg = build_config(args, device, str(report_fields["baseline_id"]), "truncated_spectral", solver, prior_name)
+    init_name = str(getattr(args, "init", "truncated_spectral"))
+    cfg = build_config(args, device, str(report_fields["baseline_id"]), init_name, solver, prior_name)
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
     model = model_factory(args).to(device)
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
@@ -1137,7 +1151,8 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     prior_name = "frozen_pretrained_drunet" if str(args.unrolled_denoiser) == "drunet" else str(args.unrolled_denoiser)
-    cfg = build_config(args, device, str(report_fields["baseline_id"]), "learned_adjoint", "unrolled_mask_pr", prior_name)
+    init_name = str(getattr(args, "init", "truncated_spectral"))
+    cfg = build_config(args, device, str(report_fields["baseline_id"]), init_name, "unrolled_mask_pr", prior_name)
     model = SingleSnapshotMaskNet(
         image_size=args.image_size,
         dtype=dtype,
