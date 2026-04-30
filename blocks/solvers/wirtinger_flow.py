@@ -31,7 +31,7 @@ class WirtingerFlowSolver(Solver):
 
         step = max(float(cfg.step_size), eps)
         step = min(step * 2.0, 0.5)
-        x_next = project_unit_modulus(state.x - step * grad, eps)
+        x_next = project_unit_modulus(state.x + step * grad, eps)
         if not torch.isfinite(likelihood.loss(x_next, state.y, operator, cfg)):
             x_next = state.x
 

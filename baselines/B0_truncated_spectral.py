@@ -41,17 +41,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B0_truncated_spectral")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=4)
-    parser.add_argument("--max-samples", type=int, default=4)
+    parser.add_argument("--num-masks", type=int, default= 4)
+    parser.add_argument("--max-samples", type=int, default= 4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=3.0)
-    parser.add_argument("--init-truncated-kernel-size", type=int, default=3)
-    parser.add_argument("--init-truncated-sigma", type=float, default=1.0)
+    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
+    parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
+    parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
     parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
@@ -442,8 +442,8 @@ def main() -> None:
     report = {
         "baseline_id": "B0",
         "baseline_name": "truncated_spectral_clean",
-        "description": "Truncated spectral initializer only on clean coded-diffraction observations.",
-        "noise_model": "none",
+        "description": "Truncated spectral initializer only on noisy coded-diffraction observations.",
+        "noise_model": "none" if args.snr_db is None or args.snr_db <= 0 else f"gaussian_like_measurement_noise_at_snr_db={args.snr_db}",
         "operator": "coded_diffraction",
         "object_model": {
             "source": "faces256 image",

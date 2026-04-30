@@ -1,0 +1,284 @@
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import torch
+
+ROOT_DIR = Path(__file__).resolve().parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from baselines.common import branch_aligned_phase_display  # noqa: E402
+from utils.metrics import align_to_ground_truth  # noqa: E402
+
+
+METHODS = [
+    ("B0", "Truncated spectral", "baselines/B0_truncated_spectral.py"),
+    ("B1A", "Null init + PAP", "baselines/B1A_null_ap.py"),
+    ("B1B", "Spectral init + PAP", "baselines/B1B_spectral_ap.py"),
+    ("B2", "Spectral init + TWF", "baselines/B2_twf.py"),
+    ("B3A", "Bregman init + RAF", "baselines/B3A_bregman_raf.py"),
+    ("B3B", "Spectral init + RAF", "baselines/B3B_spectral_raf.py"),
+    ("B4", "Robust ADMM", "baselines/B4_robust_tv.py"),
+    ("B5", "PhaseMax", "baselines/B5_phasemax.py"),
+    ("B6", "DiffFPR", "baselines/B6_difffpr.py"),
+    ("B7", "Online RED", "baselines/B7_on_red.py"),
+]
+
+
+PARAMETER_KEYS = [
+    "num_masks",
+    "snr_db",
+    "max_iters",
+    "step_size",
+    "amplitude_flow_gamma",
+    "raar_beta",
+    "admm_rho",
+    "phasemax_step",
+    "prior_strength",
+    "prior_every",
+    "online_batch_frac",
+    "init",
+    "init_power_iters",
+    "init_project",
+    "init_null_frac",
+    "init_truncated_spectral_alpha",
+    "init_truncated_kernel_size",
+    "init_truncated_sigma",
+    "init_bregman_divergence",
+    "init_bregman_tail",
+    "init_bregman_keep_frac",
+]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Run all tuned B baselines through B7 and create a final comparison table/image."
+    )
+    parser.add_argument("--data-dir", type=str, default="data/ffhq256")
+    parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/Baseline_final")
+    parser.add_argument("--image-size", type=int, default=256)
+    parser.add_argument("--max-samples", type=int, default=4)
+    parser.add_argument("--start-index", type=int, default=0)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
+    parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
+    parser.add_argument("--snr-db", type=float, default=30.0)
+    parser.add_argument("--plot-sample-offset", type=int, default=0)
+    parser.add_argument(
+        "--methods",
+        type=str,
+        default="all",
+        help="Comma-separated method ids to run, for example B0,B1A,B2. Default: all.",
+    )
+    parser.add_argument("--continue-on-error", action="store_true")
+    parser.add_argument("--auto-download-pretrained", action=argparse.BooleanOptionalAction, default=True)
+    return parser
+
+
+def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Namespace) -> Path:
+    method_dir = output_dir / method_id
+    command = [
+        sys.executable,
+        str(ROOT_DIR / script),
+        "--data-dir",
+        args.data_dir,
+        "--split",
+        args.split,
+        "--save-dir",
+        str(method_dir),
+        "--image-size",
+        str(args.image_size),
+        "--max-samples",
+        str(args.max_samples),
+        "--start-index",
+        str(args.start_index),
+        "--seed",
+        str(args.seed),
+        "--precision",
+        str(args.precision),
+        "--device",
+        args.device,
+        "--snr-db",
+        str(args.snr_db),
+        "--save-reconstructions",
+        "--no-save-figures",
+    ]
+    if script.endswith("B6_difffpr.py") and not args.auto_download_pretrained:
+        command.append("--no-auto-download-pretrained")
+
+    print(f"\nRunning {method_id}: {script}", flush=True)
+    subprocess.run(command, cwd=ROOT_DIR, check=True)
+    return method_dir / "report.json"
+
+
+def load_report(path: Path) -> dict[str, Any]:
+    with path.open("r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def format_parameters(config: dict[str, Any]) -> str:
+    parts = []
+    for key in PARAMETER_KEYS:
+        value = config.get(key)
+        if value is None:
+            continue
+        parts.append(f"{key}={value}")
+    return ", ".join(parts)
+
+
+def method_row(method_id: str, method_name: str, report: dict[str, Any]) -> dict[str, Any]:
+    rows = report.get("rows", [])
+    psnrs = [float(row["phase_psnr_db"]) for row in rows]
+    iterations = [int(row.get("iterations", 0)) for row in rows]
+    return {
+        "method": method_id,
+        "name": method_name,
+        "parameters": format_parameters(report.get("config", {})),
+        "iterations": max(iterations) if iterations else int(report.get("config", {}).get("max_iters", 0)),
+        "max_psnr": max(psnrs) if psnrs else float("nan"),
+        "mean_psnr": float(report.get("summary", {}).get("phase_psnr_db_mean", float("nan"))),
+    }
+
+
+def print_table(rows: list[dict[str, Any]]) -> None:
+    headers = ["method", "name", "parameters", "iterations", "max_psnr", "mean_psnr"]
+    widths = {
+        "method": max(len("method"), *(len(str(row["method"])) for row in rows)),
+        "name": max(len("name"), *(len(str(row["name"])) for row in rows)),
+        "parameters": min(92, max(len("parameters"), *(len(str(row["parameters"])) for row in rows))),
+        "iterations": len("iterations"),
+        "max_psnr": len("max_psnr"),
+        "mean_psnr": len("mean_psnr"),
+    }
+    print("\nFinal baseline comparison")
+    print(
+        f"{'method':<{widths['method']}}  {'name':<{widths['name']}}  "
+        f"{'parameters':<{widths['parameters']}}  {'iterations':>10}  {'max_psnr':>8}  {'mean_psnr':>9}"
+    )
+    print("-" * (sum(widths.values()) + 36))
+    for row in rows:
+        params = str(row["parameters"])
+        if len(params) > widths["parameters"]:
+            params = params[: widths["parameters"] - 3] + "..."
+        print(
+            f"{row['method']:<{widths['method']}}  {row['name']:<{widths['name']}}  "
+            f"{params:<{widths['parameters']}}  {int(row['iterations']):>10}  "
+            f"{float(row['max_psnr']):>8.2f}  {float(row['mean_psnr']):>9.2f}"
+        )
+
+
+def write_table_csv(rows: list[dict[str, Any]], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["method", "name", "parameters", "iterations", "max_psnr", "mean_psnr"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def save_comparison_image(
+    method_reports: list[tuple[str, str, Path, dict[str, Any]]],
+    output_dir: Path,
+    image_size: int,
+    sample_index: int,
+) -> Path:
+    os.environ.setdefault("MPLCONFIGDIR", str(output_dir / ".matplotlib"))
+    import matplotlib.pyplot as plt
+
+    panels = []
+    gt_gray = None
+    x_true = None
+
+    for method_id, method_name, method_dir, report in method_reports:
+        recon_path = method_dir / "reconstructions" / f"sample_{sample_index:06d}.pt"
+        if not recon_path.exists():
+            continue
+        payload = torch.load(recon_path, map_location="cpu")
+        if x_true is None:
+            x_true = payload["x_true"]
+            gt_gray = (torch.angle(x_true).reshape(image_size, image_size) + torch.pi) / (2.0 * torch.pi)
+        x_hat = payload["x_hat"]
+        x_aligned = align_to_ground_truth(x_hat, x_true)
+        row = next(
+            item for item in report["rows"] if int(item["sample_index"]) == sample_index
+        )
+        image = branch_aligned_phase_display(x_aligned, x_true, gt_gray.reshape(1, -1), image_size)
+        panels.append((method_id, method_name, float(row["phase_psnr_db"]), image))
+
+    if x_true is None or gt_gray is None:
+        raise FileNotFoundError(f"No reconstructions found for sample {sample_index:06d}.")
+
+    panel_count = len(panels) + 1
+    cols = min(4, panel_count)
+    rows = (panel_count + cols - 1) // cols
+    fig, axes = plt.subplots(rows, cols, figsize=(4.0 * cols, 4.2 * rows))
+    axes_list = list(axes.reshape(-1)) if hasattr(axes, "reshape") else [axes]
+
+    axes_list[0].imshow(gt_gray.reshape(image_size, image_size), cmap="gray", vmin=0.0, vmax=1.0)
+    axes_list[0].set_title("GT")
+    axes_list[0].axis("off")
+
+    for axis, (method_id, method_name, psnr, image) in zip(axes_list[1:], panels):
+        axis.imshow(image, cmap="gray", vmin=0.0, vmax=1.0)
+        axis.set_title(f"{method_id}: {method_name}\nPSNR={psnr:.2f} dB")
+        axis.axis("off")
+
+    for axis in axes_list[panel_count:]:
+        axis.axis("off")
+
+    fig.suptitle(f"Baseline final comparison - sample {sample_index:06d}", fontsize=14)
+    fig.tight_layout()
+    output_path = output_dir / f"comparison_sample_{sample_index:06d}.png"
+    fig.savefig(output_path, dpi=170, bbox_inches="tight")
+    plt.close(fig)
+    return output_path
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    output_dir = Path(args.save_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    requested = None
+    if args.methods.lower() != "all":
+        requested = {item.strip().upper() for item in args.methods.split(",") if item.strip()}
+    methods = [method for method in METHODS if requested is None or method[0].upper() in requested]
+    if not methods:
+        raise ValueError(f"No matching methods selected from --methods={args.methods!r}.")
+
+    method_reports: list[tuple[str, str, Path, dict[str, Any]]] = []
+    table_rows: list[dict[str, Any]] = []
+    for method_id, method_name, script in methods:
+        method_dir = output_dir / method_id
+        try:
+            report_path = run_method(method_id, script, output_dir, args)
+            report = load_report(report_path)
+        except subprocess.CalledProcessError as exc:
+            if not args.continue_on_error:
+                raise
+            print(f"{method_id} failed with exit code {exc.returncode}; continuing.")
+            continue
+        method_reports.append((method_id, method_name, method_dir, report))
+        table_rows.append(method_row(method_id, method_name, report))
+
+    print_table(table_rows)
+    write_table_csv(table_rows, output_dir / "comparison_table.csv")
+    with (output_dir / "comparison_table.json").open("w", encoding="utf-8") as handle:
+        json.dump(table_rows, handle, indent=2)
+
+    plot_sample = int(args.start_index) + int(args.plot_sample_offset)
+    image_path = save_comparison_image(method_reports, output_dir, args.image_size, plot_sample)
+    print(f"\nSaved table: {output_dir / 'comparison_table.csv'}")
+    print(f"Saved comparison image: {image_path}")
+
+
+if __name__ == "__main__":
+    main()

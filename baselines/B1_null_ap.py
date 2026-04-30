@@ -27,6 +27,7 @@ from baselines.common import (
     save_sample_figure,
 )
 from blocks.init import null as _null  # noqa: F401
+from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.likelihoods import amplitude as _amplitude  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
@@ -43,24 +44,28 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "B1-observation baseline for coded diffraction phase retrieval: "
             "faces256/ffhq256 grayscale phase-only objects, null initialization, "
-            "paper-aligned parallel AP projection solver, amplitude projection, no measurement noise."
+            "paper-aligned parallel AP projection solver, amplitude projection, 30 dB measurement noise."
         )
     )
-    parser.add_argument("--data-dir", type=str, default="/home/enmartz/Datasets/ffhq256")
+    parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B1_null_ap")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=2)
+    parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
-    parser.add_argument("--snr-db", type=float, default=0.0)
-    parser.add_argument("--max-iters", type=int, default=500)
+    parser.add_argument("--snr-db", type=float, default=30.0)
+    parser.add_argument("--max-iters", type=int, default=1000)
+    parser.add_argument("--init", type=str, default="null_init", choices=["null_init", "truncated_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
-    parser.add_argument("--init-null-frac", type=float, default=0.5)
-    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=False)
+    parser.add_argument("--init-null-frac", type=float, default=0.75)
+    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
+    parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
+    parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--log-every", type=int, default=25)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
@@ -70,7 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
-        init="null_init",
+        init=args.init,
         solver="pap",
         likelihood="amplitude",
         prior="none",
@@ -81,6 +86,9 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         init_power_iters=args.init_power_iters,
         init_null_frac=args.init_null_frac,
         init_project=args.init_project,
+        init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
+        init_truncated_kernel_size=args.init_truncated_kernel_size,
+        init_truncated_sigma=args.init_truncated_sigma,
         eps=args.eps,
         snr_db=args.snr_db,
         seed=args.seed,
@@ -147,11 +155,28 @@ def summarize(rows: list[dict[str, object]]) -> dict[str, object]:
     return summary
 
 
+def baseline_metadata(init_name: str) -> tuple[str, str, str, str]:
+    if init_name == "truncated_spectral":
+        return (
+            "B1.B",
+            "spectral_ap",
+            "Truncated spectral initialization followed by paper-aligned parallel AP.",
+            "B1 spectral init + PAP",
+        )
+    return (
+        "B1.A",
+        "null_ap",
+        "Null initialization followed by paper-aligned parallel AP.",
+        "B1 null init + PAP",
+    )
+
+
 def main() -> None:
     args = build_parser().parse_args()
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     cfg = build_config(args, device)
+    baseline_id, baseline_name, description, title_prefix = baseline_metadata(cfg.init)
 
     output_dir = Path(args.save_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -172,7 +197,7 @@ def main() -> None:
         cdtype=cdtype,
         device=device,
     )
-    initializer = INITIALIZER_REGISTRY.build("null_init")
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
     solver = SOLVER_REGISTRY.build("pap")
     likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
 
@@ -236,7 +261,7 @@ def main() -> None:
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix="B1 null init + PAP",
+                title_prefix=title_prefix,
             )
         rows.append(row)
         sample_logs.append({"sample_index": int(sample_index), "image_path": image_path.as_posix(), "logs": logs})
@@ -267,9 +292,9 @@ def main() -> None:
         )
 
     report = {
-        "baseline_id": "B1",
-        "baseline_name": "null_ap",
-        "description": "Null initialization followed by paper-aligned parallel AP.",
+        "baseline_id": baseline_id,
+        "baseline_name": baseline_name,
+        "description": description,
         "noise_model": "none" if args.snr_db <= 0 else f"gaussian_like_measurement_noise_at_snr_db={args.snr_db}",
         "operator": "coded_diffraction",
         "object_model": {
@@ -279,13 +304,13 @@ def main() -> None:
             "mapping": "x = exp(1j * (2*pi*I_gray - pi)), I_gray in [0, 1]",
         },
         "pipeline": {
-            "init": "null_init",
+            "init": cfg.init,
             "solver": "pap",
             "likelihood": "exact_amplitude_projection",
             "prior": "none",
             "amplitude_projection_policy": "PAP map: x <- A(sqrt(y) * A*x / |A*x|)",
-            "reference_measurement_count": "Chen-Fannjiang-Liu use one or two coded diffraction patterns; default num_masks=2 follows the complex-valued PAP setting.",
-            "paper_alignment": "init_null_frac=0.5, init_project=False, num_masks=2, snr_db=0, and solver=pap match the paper's two-pattern X=C^n PAP mode.",
+            "reference_measurement_count": "Chen-Fannjiang-Liu use one or two coded diffraction patterns; this benchmark default uses num_masks=4.",
+            "paper_alignment": "solver=pap follows the paper's X=C^n PAP mode; init_null_frac, init_project, num_masks, and snr_db are set by the shared benchmark/tuning.",
             "code_availability": "No official method repository was found during the baseline check.",
         },
         "config": asdict(cfg),
