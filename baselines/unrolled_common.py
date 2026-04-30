@@ -32,6 +32,7 @@ from core.operator_cdp import CDPOperator
 from utils.common import get_dtypes
 from utils.io import write_json
 from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
+from utils.prior_backbones import import_deepinv_symbol
 
 
 def softplus_param(value: float) -> torch.Tensor:
@@ -73,6 +74,96 @@ class SmallComplexDenoiser(nn.Module):
         return project_unit_modulus(out, eps)
 
 
+class FrozenDRUNetDenoiser(nn.Module):
+    """Frozen pretrained DRUNet proximal block for phase-domain unrolling."""
+
+    def __init__(
+        self,
+        image_size: int,
+        pretrained: str | None = "download",
+        sigma: float = 0.02,
+        max_batch: int = 4,
+        domain: str = "phase",
+    ):
+        super().__init__()
+        self.image_size = int(image_size)
+        self.sigma = float(sigma)
+        self.max_batch = max(1, int(max_batch))
+        self.domain = str(domain)
+        if self.domain not in {"phase", "cossin"}:
+            raise ValueError("DRUNet unrolled denoiser domain must be 'phase' or 'cossin'.")
+
+        pretrained_arg = None if pretrained is None or str(pretrained).strip().lower() in {"", "none", "null"} else pretrained
+        channels = 1 if self.domain == "phase" else 3
+        DRUNet = import_deepinv_symbol("deepinv.models.drunet", "DRUNet")
+        self.model = DRUNet(in_channels=channels, out_channels=channels, pretrained=pretrained_arg)
+        for parameter in self.model.parameters():
+            parameter.requires_grad_(False)
+        self.model.eval()
+
+    def train(self, mode: bool = True):
+        super().train(mode)
+        self.model.eval()
+        return self
+
+    def _phase_representation(self, x: torch.Tensor) -> torch.Tensor:
+        bsz = x.shape[0]
+        phase = torch.angle(x.reshape(bsz, self.image_size, self.image_size))
+        if self.domain == "phase":
+            return ((phase + math.pi) / (2.0 * math.pi)).unsqueeze(1).clamp(0.0, 1.0)
+        cos = (torch.cos(phase) + 1.0) * 0.5
+        sin = (torch.sin(phase) + 1.0) * 0.5
+        zeros = torch.zeros_like(cos)
+        return torch.stack((cos, sin, zeros), dim=1).clamp(0.0, 1.0)
+
+    def _representation_to_complex(self, rep: torch.Tensor, dtype: torch.dtype) -> torch.Tensor:
+        if self.domain == "phase":
+            phase = rep[:, 0].clamp(0.0, 1.0) * (2.0 * math.pi) - math.pi
+        else:
+            cos = rep[:, 0].clamp(0.0, 1.0) * 2.0 - 1.0
+            sin = rep[:, 1].clamp(0.0, 1.0) * 2.0 - 1.0
+            phase = torch.atan2(sin, cos)
+        out = torch.polar(torch.ones_like(phase), phase).reshape(rep.shape[0], -1)
+        return out.to(dtype=dtype)
+
+    def forward(self, x: torch.Tensor, eps: float) -> torch.Tensor:
+        del eps
+        rep = self._phase_representation(x)
+        param = next(self.model.parameters())
+        rep = rep.to(device=param.device, dtype=param.dtype)
+        chunks = []
+        with torch.no_grad():
+            for chunk in rep.split(self.max_batch, dim=0):
+                chunks.append(self.model(chunk, sigma=self.sigma).clamp(0.0, 1.0))
+        rep_out = torch.cat(chunks, dim=0).to(device=x.device, dtype=x.real.dtype)
+        return self._representation_to_complex(rep_out, x.dtype)
+
+
+def build_unrolled_denoiser(
+    kind: str,
+    image_size: int,
+    channels: int,
+    drunet_pretrained: str | None,
+    drunet_sigma: float,
+    drunet_max_batch: int,
+    drunet_domain: str,
+) -> nn.Module | None:
+    kind = str(kind).strip().lower()
+    if kind in {"none", "off", "identity"}:
+        return None
+    if kind in {"small", "small_cnn", "learned"}:
+        return SmallComplexDenoiser(image_size, channels=channels)
+    if kind in {"drunet", "frozen_drunet", "pretrained_drunet"}:
+        return FrozenDRUNetDenoiser(
+            image_size=image_size,
+            pretrained=drunet_pretrained,
+            sigma=drunet_sigma,
+            max_batch=drunet_max_batch,
+            domain=drunet_domain,
+        )
+    raise ValueError(f"Unknown unrolled denoiser: {kind}")
+
+
 class UnrolledAmplitudeFlowNet(nn.Module):
     """UPR-style unfolded amplitude-flow network with learned per-layer weights."""
 
@@ -84,6 +175,11 @@ class UnrolledAmplitudeFlowNet(nn.Module):
         init_tau: float = 0.2,
         use_prior: bool = True,
         channels: int = 32,
+        denoiser_kind: str = "drunet",
+        drunet_pretrained: str | None = "download",
+        drunet_sigma: float = 0.02,
+        drunet_max_batch: int = 4,
+        drunet_domain: str = "phase",
     ):
         super().__init__()
         self.image_size = int(image_size)
@@ -91,7 +187,19 @@ class UnrolledAmplitudeFlowNet(nn.Module):
         self.raw_steps = nn.Parameter(torch.stack([softplus_param(init_step) for _ in range(self.num_layers)]))
         self.raw_taus = nn.Parameter(torch.stack([softplus_param(init_tau) for _ in range(self.num_layers)]))
         self.raw_prior = nn.Parameter(torch.full((self.num_layers,), -3.0))
-        self.denoiser = SmallComplexDenoiser(image_size, channels=channels) if use_prior else None
+        self.denoiser = (
+            build_unrolled_denoiser(
+                denoiser_kind,
+                image_size,
+                channels,
+                drunet_pretrained,
+                drunet_sigma,
+                drunet_max_batch,
+                drunet_domain,
+            )
+            if use_prior
+            else None
+        )
 
     def forward(self, y: torch.Tensor, operator: CDPOperator, x0: torch.Tensor, eps: float) -> torch.Tensor:
         x = project_unit_modulus(x0, eps)
@@ -117,14 +225,33 @@ class UnrolledAmplitudeFlowNet(nn.Module):
 class HIONetStyleAPNet(nn.Module):
     """HIONet-style unfolded alternating projection network with learned object prior."""
 
-    def __init__(self, image_size: int, num_layers: int, init_beta: float = 0.8, channels: int = 32):
+    def __init__(
+        self,
+        image_size: int,
+        num_layers: int,
+        init_beta: float = 0.8,
+        channels: int = 32,
+        denoiser_kind: str = "drunet",
+        drunet_pretrained: str | None = "download",
+        drunet_sigma: float = 0.02,
+        drunet_max_batch: int = 4,
+        drunet_domain: str = "phase",
+    ):
         super().__init__()
         self.image_size = int(image_size)
         self.num_layers = int(num_layers)
         beta_logit = math.log(float(init_beta) / (1.0 - float(init_beta)))
         self.raw_beta = nn.Parameter(torch.full((self.num_layers,), beta_logit))
         self.raw_prior = nn.Parameter(torch.full((self.num_layers,), -2.5))
-        self.denoiser = SmallComplexDenoiser(image_size, channels=channels)
+        self.denoiser = build_unrolled_denoiser(
+            denoiser_kind,
+            image_size,
+            channels,
+            drunet_pretrained,
+            drunet_sigma,
+            drunet_max_batch,
+            drunet_domain,
+        )
 
     def forward(self, y: torch.Tensor, operator: CDPOperator, x0: torch.Tensor, eps: float) -> torch.Tensor:
         x = project_unit_modulus(x0, eps)
@@ -133,9 +260,12 @@ class HIONetStyleAPNet(nn.Module):
             field = operator.field(x)
             direction = field / field.abs().clamp_min(eps)
             x_data = project_unit_modulus(operator.field_adjoint(sqrt_y.to(operator.cdtype) * direction), eps)
-            x_prior = self.denoiser(x_data, eps)
-            prior_weight = 0.35 * torch.sigmoid(self.raw_prior[layer]).to(x.real.dtype)
-            x_proj = project_unit_modulus((1.0 - prior_weight) * x_data + prior_weight * x_prior, eps)
+            if self.denoiser is None:
+                x_proj = x_data
+            else:
+                x_prior = self.denoiser(x_data, eps)
+                prior_weight = 0.35 * torch.sigmoid(self.raw_prior[layer]).to(x.real.dtype)
+                x_proj = project_unit_modulus((1.0 - prior_weight) * x_data + prior_weight * x_prior, eps)
             beta = torch.sigmoid(self.raw_beta[layer]).to(x.real.dtype)
             x = project_unit_modulus(beta * x_proj + (1.0 - beta) * x, eps)
         return x
@@ -155,6 +285,11 @@ class SingleSnapshotMaskNet(nn.Module):
         seed: int,
         init_step: float = 0.25,
         channels: int = 32,
+        denoiser_kind: str = "drunet",
+        drunet_pretrained: str | None = "download",
+        drunet_sigma: float = 0.02,
+        drunet_max_batch: int = 4,
+        drunet_domain: str = "phase",
     ):
         super().__init__()
         self.image_size = int(image_size)
@@ -175,6 +310,11 @@ class SingleSnapshotMaskNet(nn.Module):
             init_tau=0.25,
             use_prior=True,
             channels=channels,
+            denoiser_kind=denoiser_kind,
+            drunet_pretrained=drunet_pretrained,
+            drunet_sigma=drunet_sigma,
+            drunet_max_batch=drunet_max_batch,
+            drunet_domain=drunet_domain,
         )
 
     def operator(self) -> CDPOperator:
@@ -315,7 +455,8 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
         raise ValueError("No training samples selected.")
     print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
     initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
-    optimizer = torch.optim.AdamW(model.parameters(), lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
+    trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    optimizer = torch.optim.AdamW(trainable_parameters, lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
     history: list[dict[str, float]] = []
     model.train()
     total_epochs = int(args.train_epochs)
@@ -388,7 +529,8 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
     if not train_paths:
         raise ValueError("No training samples selected.")
     print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
+    trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    optimizer = torch.optim.AdamW(trainable_parameters, lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
     initializer = INITIALIZER_REGISTRY.build("truncated_spectral") if int(args.init_power_iters) > 0 else None
     history: list[dict[str, float]] = []
     model.train()
@@ -593,6 +735,11 @@ def evaluate_fixed_operator_model(
             "train_lr": float(args.train_lr),
             "checkpoint": str(args.checkpoint),
             "history": training_history or [],
+            "unrolled_denoiser": str(getattr(args, "unrolled_denoiser", "drunet")),
+            "drunet_pretrained": str(getattr(args, "drunet_pretrained", "")),
+            "drunet_sigma": float(getattr(args, "drunet_sigma", 0.0)),
+            "drunet_domain": str(getattr(args, "drunet_domain", "")),
+            "drunet_max_batch": int(getattr(args, "drunet_max_batch", 0)),
         },
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
         "mask_shape": list(masks.shape),
@@ -698,6 +845,11 @@ def evaluate_mask_model(
             "checkpoint": str(args.checkpoint),
             "learned_mask": True,
             "history": training_history or [],
+            "unrolled_denoiser": str(getattr(args, "unrolled_denoiser", "drunet")),
+            "drunet_pretrained": str(getattr(args, "drunet_pretrained", "")),
+            "drunet_sigma": float(getattr(args, "drunet_sigma", 0.0)),
+            "drunet_domain": str(getattr(args, "drunet_domain", "")),
+            "drunet_max_batch": int(getattr(args, "drunet_max_batch", 0)),
         },
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
         "mask_shape": list(masks.shape),
@@ -713,7 +865,8 @@ def evaluate_mask_model(
 def run_fixed_operator_baseline(args, model_factory: Callable, report_fields: dict[str, object], title_prefix: str, solver: str) -> None:
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
-    cfg = build_config(args, device, str(report_fields["baseline_id"]), "truncated_spectral", solver, "learned")
+    prior_name = "frozen_pretrained_drunet" if str(args.unrolled_denoiser) == "drunet" else str(args.unrolled_denoiser)
+    cfg = build_config(args, device, str(report_fields["baseline_id"]), "truncated_spectral", solver, prior_name)
     operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
     model = model_factory(args).to(device)
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
@@ -740,7 +893,8 @@ def run_fixed_operator_baseline(args, model_factory: Callable, report_fields: di
 def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str) -> None:
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
-    cfg = build_config(args, device, str(report_fields["baseline_id"]), "learned_adjoint", "unrolled_mask_pr", "learned")
+    prior_name = "frozen_pretrained_drunet" if str(args.unrolled_denoiser) == "drunet" else str(args.unrolled_denoiser)
+    cfg = build_config(args, device, str(report_fields["baseline_id"]), "learned_adjoint", "unrolled_mask_pr", prior_name)
     model = SingleSnapshotMaskNet(
         image_size=args.image_size,
         dtype=dtype,
@@ -751,6 +905,11 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
         seed=args.seed,
         init_step=args.init_step_size,
         channels=args.hidden_channels,
+        denoiser_kind=args.unrolled_denoiser,
+        drunet_pretrained=args.drunet_pretrained,
+        drunet_sigma=args.drunet_sigma,
+        drunet_max_batch=args.drunet_max_batch,
+        drunet_domain=args.drunet_domain,
     ).to(device)
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
     loaded = maybe_load_checkpoint(model, str(checkpoint_path), device)
