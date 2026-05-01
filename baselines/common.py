@@ -11,6 +11,7 @@ from core.operator_cdp import CDPOperator
 from utils.common import gen_random_gaussian_masks
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
+MASK_DESIGNS = ("gaussian", "uniform_phase")
 
 
 def resolve_device(device_name: str) -> torch.device:
@@ -45,10 +46,18 @@ def make_operator(
     dtype: torch.dtype,
     cdtype: torch.dtype,
     device: torch.device,
+    mask_design: str = "gaussian",
 ) -> tuple[CDPOperator, torch.Tensor]:
     rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
     rng.manual_seed(int(seed))
-    masks = gen_random_gaussian_masks(rng=rng, n=image_size, snapshots=num_masks, dtype=dtype, device=device)
+    if mask_design == "gaussian":
+        masks = gen_random_gaussian_masks(rng=rng, n=image_size, snapshots=num_masks, dtype=dtype, device=device)
+    elif mask_design == "uniform_phase":
+        masks = torch.empty((num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
+            -math.pi, math.pi, generator=rng
+        )
+    else:
+        raise ValueError(f"Unknown mask_design={mask_design!r}. Expected one of {MASK_DESIGNS}.")
     operator = CDPOperator(masks=masks, dtype=dtype, cdtype=cdtype, device=device, normalize=True)
     return operator, masks
 

@@ -60,11 +60,23 @@ LEARNED_BASELINE_CHECKPOINTS = {
 }
 
 
+RETRAINABLE_LEARNED_BASELINES = {
+    "B8A",
+    "B8B",
+    "B9A",
+    "B9B",
+    "B10A",
+    "B10B",
+    "B12",
+}
+
+
 LEGACY_UNROLLED_CHECKPOINT_DIRS = {"B8A": "B8", "B10A": "B10"}
 
 
 PARAMETER_KEYS = [
     "num_masks",
+    "mask_type",
     "snr_db",
     "max_iters",
     "step_size",
@@ -95,12 +107,14 @@ PARAMETER_KEYS = [
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run all tuned B baselines through B7 and create a final comparison table/image."
+        description="Run the organized B baselines and create a final comparison table/image."
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/Baseline_final")
     parser.add_argument("--image-size", type=int, default=256)
+    parser.add_argument("--num-masks", type=int, default=4)
+    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
@@ -112,15 +126,29 @@ def build_parser() -> argparse.ArgumentParser:
         "--methods",
         type=str,
         default="all",
-        help="Comma-separated method ids to run, for example B0,B1A,B2. Default: all.",
+        help="Comma-separated method ids to run, for example B0,B1A,B2A. Default: all.",
     )
     parser.add_argument("--continue-on-error", action="store_true")
     parser.add_argument("--auto-download-pretrained", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument(
+        "--train-unrolling",
+        "--train_unrolling",
+        dest="train_unrolling",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "Retrain checkpointed learned/unrolled methods with the current total-run parameters "
+            "instead of loading saved checkpoints. Use this after changing --num-masks or --mask-design."
+        ),
+    )
+    parser.add_argument(
         "--use-cached-learned-checkpoints",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="For checkpointed methods B8-B11 and B12, load existing checkpoints and run eval-only when available.",
+        help=(
+            "When --no-train-unrolling is active, load existing checkpoints and run checkpointed "
+            "methods eval-only when available."
+        ),
     )
     parser.add_argument(
         "--learned-checkpoint-root",
@@ -145,6 +173,8 @@ def resolve_repo_path(path: str | Path) -> Path:
 
 
 def cached_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | None:
+    if args.train_unrolling:
+        return None
     if not args.use_cached_learned_checkpoints:
         return None
     entry = LEARNED_BASELINE_CHECKPOINTS.get(method_id)
@@ -216,6 +246,10 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
         str(method_dir),
         "--image-size",
         str(args.image_size),
+        "--num-masks",
+        str(args.num_masks),
+        "--mask-design",
+        args.mask_design,
         "--max-samples",
         str(args.max_samples),
         "--start-index",
@@ -234,15 +268,20 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
     if script.endswith("B6_difffpr.py") and not args.auto_download_pretrained:
         command.append("--no-auto-download-pretrained")
 
-    checkpoint = cached_checkpoint_for(method_id, args)
-    if checkpoint is not None:
-        command.extend(["--checkpoint", str(checkpoint), "--eval-only"])
-    elif args.use_cached_learned_checkpoints and method_id in LEARNED_BASELINE_CHECKPOINTS:
-        expected = required_checkpoint_for(method_id, args)
-        raise FileNotFoundError(
-            f"{method_id} is a checkpointed baseline and no checkpoint was found. "
-            f"Expected checkpoint: {expected}. Create it separately once, or pass --no-use-cached-learned-checkpoints."
-        )
+    if method_id in LEARNED_BASELINE_CHECKPOINTS and args.train_unrolling:
+        if method_id in RETRAINABLE_LEARNED_BASELINES:
+            command.append("--retrain")
+    else:
+        checkpoint = cached_checkpoint_for(method_id, args)
+        if checkpoint is not None:
+            command.extend(["--checkpoint", str(checkpoint), "--eval-only"])
+        elif args.use_cached_learned_checkpoints and method_id in LEARNED_BASELINE_CHECKPOINTS:
+            expected = required_checkpoint_for(method_id, args)
+            raise FileNotFoundError(
+                f"{method_id} is a checkpointed baseline and no checkpoint was found. "
+                f"Expected checkpoint: {expected}. Create it separately once, use --train-unrolling to retrain it, "
+                "or pass --no-use-cached-learned-checkpoints."
+            )
 
     print(f"Running {method_id}: {script}", flush=True)
     log_dir = output_dir / "_logs"

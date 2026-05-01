@@ -54,6 +54,7 @@ def build_b1_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B1A_null_ap")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
+    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
@@ -87,6 +88,7 @@ def build_b1_config(args: argparse.Namespace, device: torch.device) -> CDPConfig
         prior="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
+        mask_type=args.mask_design,
         max_iters=args.max_iters,
         admm_rho=0.0,
         init_power_iters=args.init_power_iters,
@@ -213,6 +215,7 @@ def main_b1_ap() -> None:
         dtype=dtype,
         cdtype=cdtype,
         device=device,
+        mask_design=args.mask_design,
     )
     initializer = INITIALIZER_REGISTRY.build(cfg.init)
     solver = SOLVER_REGISTRY.build("pap")
@@ -364,6 +367,7 @@ def build_b3_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B3A_spectral_raf")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
+    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
@@ -396,6 +400,7 @@ def build_b3_config(args: argparse.Namespace, device: torch.device) -> CDPConfig
         prior="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
+        mask_type=args.mask_design,
         max_iters=args.max_iters,
         step_size=args.step_size,
         init_power_iters=args.init_power_iters,
@@ -493,7 +498,7 @@ def main_b3_raf() -> None:
     if not selected_paths:
         raise ValueError("No samples selected.")
 
-    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
+    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device, args.mask_design)
     initializer = INITIALIZER_REGISTRY.build(cfg.init)
     solver = SOLVER_REGISTRY.build("amplitude_flow")
     likelihood = LIKELIHOOD_REGISTRY.build("amplitude")

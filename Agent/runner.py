@@ -45,6 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B12_agentic_selector")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
+    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--max-train-samples", type=int, default=10000, help="Use all train images when set to 0.")
@@ -122,6 +123,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         prior="agentic_selector",
         image_size=args.image_size,
         num_masks=args.num_masks,
+        mask_type=args.mask_design,
         max_iters=args.max_iters,
         step_size=args.step_size,
         admm_rho=args.admm_rho,
@@ -516,7 +518,7 @@ def main() -> None:
     dtype, cdtype = get_dtypes(args.precision)
     cfg = build_config(args, device)
     agent_cfg = build_agent_config(args)
-    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
+    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device, args.mask_design)
 
     controller = AgentController(
         solver_names=list(args.solver_portfolio),

@@ -24,6 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B9A_fixed_mask_unrolled_pr")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
+    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--max-train-samples", type=int, default=10000, help="Use all train images when set to 0.")
@@ -96,7 +97,7 @@ def main() -> None:
                 "init": f"{args.init}_on_fixed_masks",
                 "solver": "unrolled_nonconvex_amplitude_flow",
                 "prior": prior_label,
-                "mask_design": "fixed_random_phase_masks",
+                "mask_design": args.mask_design,
                 "coded_apertures_trainable": False,
                 "paper_alignment": (
                     "Uses the unrolled non-convex reconstruction network idea, but freezes the "

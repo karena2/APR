@@ -307,6 +307,7 @@ class SingleSnapshotMaskNet(nn.Module):
         drunet_sigma: float = 0.02,
         drunet_max_batch: int = 4,
         drunet_domain: str = "phase",
+        masks: torch.Tensor | None = None,
     ):
         super().__init__()
         self.image_size = int(image_size)
@@ -314,11 +315,18 @@ class SingleSnapshotMaskNet(nn.Module):
         self.cdtype = cdtype
         self.device_ref = device
         self.num_masks = int(num_masks)
-        rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
-        rng.manual_seed(int(seed))
-        mask = torch.empty((self.num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
-            -math.pi, math.pi, generator=rng
-        )
+        if masks is None:
+            rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
+            rng.manual_seed(int(seed))
+            mask = torch.empty((self.num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
+                -math.pi, math.pi, generator=rng
+            )
+        else:
+            mask = masks.to(device=device, dtype=dtype)
+            if tuple(mask.shape) != (self.num_masks, image_size, image_size):
+                raise ValueError(
+                    f"Expected masks with shape {(self.num_masks, image_size, image_size)}, got {tuple(mask.shape)}."
+                )
         self.register_buffer("fixed_mask_phase", mask)
         self.reconstructor = UnrolledAmplitudeFlowNet(
             image_size=image_size,
@@ -372,6 +380,7 @@ def build_config(args, device: torch.device, baseline_id: str, init: str, solver
         prior=prior,
         image_size=args.image_size,
         num_masks=args.num_masks,
+        mask_type=getattr(args, "mask_design", "gaussian"),
         max_iters=args.num_layers,
         step_size=args.init_step_size,
         init_power_iters=args.init_power_iters,
@@ -475,6 +484,22 @@ def maybe_load_checkpoint(model: nn.Module, checkpoint: str, device: torch.devic
         return False
     payload = torch.load(path, map_location=device)
     state_dict = payload.get("model", payload)
+    if hasattr(model, "fixed_mask_phase") and "fixed_mask_phase" in state_dict:
+        expected_mask = model.fixed_mask_phase.detach().to(device=device)
+        checkpoint_mask = state_dict["fixed_mask_phase"].detach().to(device=device, dtype=expected_mask.dtype)
+        masks_match = tuple(checkpoint_mask.shape) == tuple(expected_mask.shape) and torch.allclose(
+            checkpoint_mask,
+            expected_mask,
+            rtol=0.0,
+            atol=1e-7,
+        )
+        if not masks_match:
+            print(
+                f"[checkpoint] skipped incompatible checkpoint {path}: fixed masks do not match "
+                "--mask-design/--seed/--num-masks.",
+                flush=True,
+            )
+            return False
     try:
         model.load_state_dict(state_dict)
     except RuntimeError as exc:
@@ -1104,7 +1129,7 @@ def evaluate_mask_model(
             "checkpoint": str(args.checkpoint),
             "learned_mask": False,
             "train_coded_apertures": False,
-            "mask_design": "fixed_random_phase_masks",
+            "mask_design": str(getattr(args, "mask_design", "gaussian")),
             "history": training_history or [],
             "unrolled_denoiser": str(getattr(args, "unrolled_denoiser", "drunet")),
             "drunet_pretrained": str(getattr(args, "drunet_pretrained", "")),
@@ -1129,10 +1154,23 @@ def run_fixed_operator_baseline(args, model_factory: Callable, report_fields: di
     prior_name = "frozen_pretrained_drunet" if str(args.unrolled_denoiser) == "drunet" else str(args.unrolled_denoiser)
     init_name = str(getattr(args, "init", "truncated_spectral"))
     cfg = build_config(args, device, str(report_fields["baseline_id"]), init_name, solver, prior_name)
-    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
+    operator, masks = make_operator(
+        args.image_size,
+        args.num_masks,
+        args.seed,
+        dtype,
+        cdtype,
+        device,
+        getattr(args, "mask_design", "gaussian"),
+    )
     model = model_factory(args).to(device)
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
     loaded = maybe_load_checkpoint(model, str(checkpoint_path), device)
+    if args.eval_only and checkpoint_path.exists() and not loaded:
+        raise RuntimeError(
+            f"Checkpoint exists but is incompatible with the selected mask/operator: {checkpoint_path}. "
+            "Use matching --mask-design/--seed/--num-masks, or retrain this baseline."
+        )
     history = []
     if not args.eval_only and (not loaded or args.retrain):
         history = train_fixed_operator_model(args, model, operator, cfg, dtype, cdtype, device)
@@ -1158,6 +1196,15 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
     prior_name = "frozen_pretrained_drunet" if str(args.unrolled_denoiser) == "drunet" else str(args.unrolled_denoiser)
     init_name = str(getattr(args, "init", "truncated_spectral"))
     cfg = build_config(args, device, str(report_fields["baseline_id"]), init_name, "unrolled_mask_pr", prior_name)
+    _, masks = make_operator(
+        args.image_size,
+        args.num_masks,
+        args.seed,
+        dtype,
+        cdtype,
+        device,
+        getattr(args, "mask_design", "gaussian"),
+    )
     model = SingleSnapshotMaskNet(
         image_size=args.image_size,
         dtype=dtype,
@@ -1173,6 +1220,7 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
         drunet_sigma=args.drunet_sigma,
         drunet_max_batch=args.drunet_max_batch,
         drunet_domain=args.drunet_domain,
+        masks=masks,
     ).to(device)
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
     loaded = maybe_load_checkpoint(model, str(checkpoint_path), device)

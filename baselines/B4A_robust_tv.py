@@ -51,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B4A_robust_tv")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
+    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
@@ -86,6 +87,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         prior="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
+        mask_type=args.mask_design,
         max_iters=args.max_iters,
         step_size=args.step_size,
         admm_rho=args.admm_rho,
@@ -186,7 +188,7 @@ def main() -> None:
     if not selected_paths:
         raise ValueError("No samples selected.")
 
-    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
+    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device, args.mask_design)
     initializer = INITIALIZER_REGISTRY.build(cfg.init)
     solver = SOLVER_REGISTRY.build("admm")
     likelihood = LIKELIHOOD_REGISTRY.build("robust")
