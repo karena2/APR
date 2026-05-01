@@ -736,7 +736,12 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
     if not train_paths:
         raise ValueError("No training samples selected.")
     print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
-    trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    trainable_named_parameters = [(name, parameter) for name, parameter in model.named_parameters() if parameter.requires_grad]
+    trainable_mask_names = [name for name, _ in trainable_named_parameters if "mask" in name.lower()]
+    if trainable_mask_names:
+        raise RuntimeError(f"B9 coded apertures must stay fixed, but these mask parameters are trainable: {trainable_mask_names}")
+    print("[train] coded apertures are fixed; training only the unrolled reconstructor.", flush=True)
+    trainable_parameters = [parameter for _, parameter in trainable_named_parameters]
     optimizer = torch.optim.AdamW(trainable_parameters, lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
     initializer = INITIALIZER_REGISTRY.build(cfg.init) if int(args.init_power_iters) > 0 else None
     monitor_paths = train_paths[: max(1, min(len(train_paths), max(1, int(args.train_batch_size))))]

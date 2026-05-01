@@ -1,4 +1,4 @@
-program: baselines/B1_null_ap.py
+program: baselines/B1A_null_ap.py
 method: grid
 name: b1_null_ap_sweep
 metric:

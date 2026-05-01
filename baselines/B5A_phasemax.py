@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B5_phasemax")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B5A_phasemax")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)

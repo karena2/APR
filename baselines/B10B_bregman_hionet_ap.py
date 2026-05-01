@@ -7,7 +7,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from baselines.B10_hionet_ap import main  # noqa: E402
+from baselines.B10A_hionet_ap import main  # noqa: E402
 
 
 def _has_option(argv: list[str], *names: str) -> bool:

@@ -7,7 +7,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from baselines.B9_unrolled_mask_pr import main  # noqa: E402
+from baselines.B9A_unrolled_mask_pr import main  # noqa: E402
 
 
 def _has_option(argv: list[str], *names: str) -> bool:

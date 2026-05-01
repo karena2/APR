@@ -19,30 +19,30 @@ run B0 baselines/B0_truncated_spectral.py \
   --save-dir runs/baselines/no_noise/B0_truncated_spectral \
   --snr-db 300
 
-run B1 baselines/B1_null_ap.py \
-  --save-dir runs/baselines/no_noise/B1_null_ap \
+run B1A baselines/B1A_null_ap.py \
+  --save-dir runs/baselines/no_noise/B1A_null_ap \
   --snr-db 300
 
-run B2 baselines/B2_twf.py \
-  --save-dir runs/baselines/no_noise/B2_twf \
+run B2A baselines/B2A_twf.py \
+  --save-dir runs/baselines/no_noise/B2A_twf \
   --snr-db 300
 
-run B3 baselines/B3_raf.py \
-  --save-dir runs/baselines/no_noise/B3_raf \
+run B3A baselines/B3A_spectral_raf.py \
+  --save-dir runs/baselines/no_noise/B3A_spectral_raf \
   --snr-db 300
 
-run B4 baselines/B4_robust_tv.py \
-  --save-dir runs/baselines/no_noise/B4_robust_tv \
+run B4A baselines/B4A_robust_tv.py \
+  --save-dir runs/baselines/no_noise/B4A_robust_tv \
   --snr-db 300
 
-run B5 baselines/B5_phasemax.py \
-  --save-dir runs/baselines/no_noise/B5_phasemax \
+run B5A baselines/B5A_phasemax.py \
+  --save-dir runs/baselines/no_noise/B5A_phasemax \
   --snr-db 300
 
 run B6 baselines/B6_difffpr.py \
   --save-dir runs/baselines/no_noise/B6_difffpr \
   --snr-db 300
 
-run B7 baselines/B7_on_red.py \
-  --save-dir runs/baselines/no_noise/B7_on_red \
+run B7A baselines/B7A_on_red.py \
+  --save-dir runs/baselines/no_noise/B7A_on_red \
   --snr-db 300

@@ -69,8 +69,8 @@ def trials() -> list[Trial]:
     for divergence in ["l2", "kl", "poisson", "itakura_saito"]:
         out.append(
             Trial(
-                "B3A",
-                "baselines/B3A_bregman_raf.py",
+                "B3B",
+                "baselines/B3B_bregman_raf.py",
                 f"init_{divergence}_iters0",
                 ("--max-iters", "0", "--init-bregman-divergence", divergence),
             )
@@ -78,8 +78,8 @@ def trials() -> list[Trial]:
     for keep_frac in ["0.25", "0.5", "0.75"]:
         out.append(
             Trial(
-                "B3A",
-                "baselines/B3A_bregman_raf.py",
+                "B3B",
+                "baselines/B3B_bregman_raf.py",
                 f"keep{keep_frac}_iters0",
                 ("--max-iters", "0", "--init-bregman-divergence", "l2", "--init-bregman-keep-frac", keep_frac),
             )
@@ -87,8 +87,8 @@ def trials() -> list[Trial]:
     for iters in ["10", "50", "100", "250"]:
         out.append(
             Trial(
-                "B3A",
-                "baselines/B3A_bregman_raf.py",
+                "B3B",
+                "baselines/B3B_bregman_raf.py",
                 f"l2_step025_iters{iters}",
                 ("--max-iters", iters, "--step-size", "0.25", "--init-bregman-divergence", "l2"),
             )
@@ -96,8 +96,8 @@ def trials() -> list[Trial]:
     for step in ["0.01", "0.05", "0.1", "0.5"]:
         out.append(
             Trial(
-                "B3A",
-                "baselines/B3A_bregman_raf.py",
+                "B3B",
+                "baselines/B3B_bregman_raf.py",
                 f"l2_step{step}_iters50",
                 ("--max-iters", "50", "--step-size", step, "--init-bregman-divergence", "l2"),
             )
@@ -106,8 +106,8 @@ def trials() -> list[Trial]:
     for iters in ["0", "1", "5", "10", "25", "50", "100"]:
         out.append(
             Trial(
-                "B3B",
-                "baselines/B3B_spectral_raf.py",
+                "B3A",
+                "baselines/B3A_spectral_raf.py",
                 f"step025_iters{iters}",
                 ("--max-iters", iters, "--step-size", "0.25"),
             )
@@ -115,8 +115,8 @@ def trials() -> list[Trial]:
     for step in ["0.005", "0.01", "0.05", "0.1"]:
         out.append(
             Trial(
-                "B3B",
-                "baselines/B3B_spectral_raf.py",
+                "B3A",
+                "baselines/B3A_spectral_raf.py",
                 f"step{step}_iters25",
                 ("--max-iters", "25", "--step-size", step),
             )
@@ -126,7 +126,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B4",
-                "baselines/B4_robust_tv.py",
+                "baselines/B4A_robust_tv.py",
                 f"lad_rho1_iters{iters}",
                 ("--max-iters", iters, "--admm-rho", "1.0", "--robust-loss", "lad"),
             )
@@ -135,7 +135,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B4",
-                "baselines/B4_robust_tv.py",
+                "baselines/B4A_robust_tv.py",
                 f"lad_rho{rho}_iters10",
                 ("--max-iters", "10", "--admm-rho", rho, "--robust-loss", "lad"),
             )
@@ -144,7 +144,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B4",
-                "baselines/B4_robust_tv.py",
+                "baselines/B4A_robust_tv.py",
                 f"huber_delta{delta}_iters10",
                 ("--max-iters", "10", "--admm-rho", "1.0", "--robust-loss", "huber", "--robust-delta", delta),
             )
@@ -154,7 +154,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B5",
-                "baselines/B5_phasemax.py",
+                "baselines/B5A_phasemax.py",
                 f"step01_iters{iters}",
                 ("--max-iters", iters, "--step-size", "0.1", "--phasemax-step", "0.1"),
             )
@@ -163,7 +163,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B5",
-                "baselines/B5_phasemax.py",
+                "baselines/B5A_phasemax.py",
                 f"step{step}_iters10",
                 ("--max-iters", "10", "--step-size", step, "--phasemax-step", step),
             )
@@ -201,7 +201,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B7",
-                "baselines/B7_on_red.py",
+                "baselines/B7A_on_red.py",
                 f"noprior_step02_iters{iters}",
                 ("--max-iters", iters, "--prior-strength", "0.0", "--deep-prior-pretrained", "none", "--step-size", "0.2"),
             )
@@ -210,7 +210,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B7",
-                "baselines/B7_on_red.py",
+                "baselines/B7A_on_red.py",
                 f"noprior_step{step}_iters5",
                 ("--max-iters", "5", "--prior-strength", "0.0", "--deep-prior-pretrained", "none", "--step-size", step),
             )
@@ -219,7 +219,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B7",
-                "baselines/B7_on_red.py",
+                "baselines/B7A_on_red.py",
                 f"noprior_frac{frac}_iters5",
                 ("--max-iters", "5", "--prior-strength", "0.0", "--deep-prior-pretrained", "none", "--online-batch-frac", frac),
             )

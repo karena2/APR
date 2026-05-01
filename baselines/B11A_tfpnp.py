@@ -44,13 +44,13 @@ from utils.metrics import align_to_ground_truth, compute_global_phase_psnr  # no
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "B12 tuning-free plug-and-play proximal baseline for coded diffraction phase retrieval. "
+            "B11 tuning-free plug-and-play proximal baseline for coded diffraction phase retrieval. "
             "Uses PnP-ADMM with automatic denoising strength, penalty, and stopping decisions."
         )
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B12_tfpnp")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B11A_tfpnp")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
@@ -59,19 +59,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
-    parser.add_argument("--max-episode-steps", type=int, default=6)
+    parser.add_argument("--max-episode-steps", type=int, default=2)
     parser.add_argument("--action-pack", type=int, default=5)
     parser.add_argument("--min-iters", type=int, default=5)
     parser.add_argument("--stop-patience", type=int, default=2)
     parser.add_argument("--stop-delta", type=float, default=1e-4)
     parser.add_argument("--residual-tol", type=float, default=1e-3)
-    parser.add_argument("--mu-min", type=float, default=0.03)
-    parser.add_argument("--mu-max", type=float, default=1.0)
+    parser.add_argument("--mu-min", type=float, default=0.08)
+    parser.add_argument("--mu-max", type=float, default=2.0)
     parser.add_argument("--sigma-min", type=float, default=0.0)
-    parser.add_argument("--sigma-max", type=float, default=0.6)
+    parser.add_argument("--sigma-max", type=float, default=0.25)
     parser.add_argument("--sigma-power", type=float, default=0.75)
-    parser.add_argument("--denoise-mix-min", type=float, default=0.02)
-    parser.add_argument("--denoise-mix-max", type=float, default=0.12)
+    parser.add_argument("--denoise-mix-min", type=float, default=0.0)
+    parser.add_argument("--denoise-mix-max", type=float, default=0.04)
     parser.add_argument("--policy-residual-scale", type=float, default=0.2)
     parser.add_argument("--denoiser", type=str, default="gaussian_phase", choices=["gaussian_phase", "identity"])
     parser.add_argument("--init", type=str, default="truncated_spectral", choices=["truncated_spectral", "bregman_spectral"])
@@ -147,16 +147,16 @@ POLICY_ARG_NAMES = [
 def baseline_metadata(init_name: str) -> tuple[str, str, str, str]:
     if init_name == "bregman_spectral":
         return (
-            "B12.B",
+            "B11.B",
             "bregman_tfpnp_pr",
             "Bregman-initialized tuning-free plug-and-play proximal baseline for noisy coded-diffraction phase retrieval.",
-            "B12B Bregman TFPnP",
+            "B11B Bregman TFPnP",
         )
     return (
-        "B12.A",
+        "B11.A",
         "tfpnp_pr",
         "Tuning-free plug-and-play proximal baseline for noisy coded-diffraction phase retrieval.",
-        "B12A TFPnP",
+        "B11A TFPnP",
     )
 
 
@@ -173,7 +173,7 @@ def load_policy_checkpoint(args: argparse.Namespace) -> None:
         return
     checkpoint_path = checkpoint_path_for(args).expanduser()
     if not checkpoint_path.exists():
-        raise FileNotFoundError(f"Missing B12 checkpoint: {checkpoint_path}")
+        raise FileNotFoundError(f"Missing B11 checkpoint: {checkpoint_path}")
     payload = torch.load(checkpoint_path, map_location="cpu")
     policy_args = payload.get("policy_args", {})
     for name in POLICY_ARG_NAMES:

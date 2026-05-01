@@ -37,20 +37,20 @@ from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="B11 agentic CDP selector: PPO over solvers, likelihoods, priors, and key hyperparameters."
+        description="B12 agentic CDP selector: PPO over solvers, likelihoods, priors, and key hyperparameters."
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--train-split", type=str, default="train", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B11_agentic_selector")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B12_agentic_selector")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
-    parser.add_argument("--max-train-samples", type=int, default=128, help="Use all train images when set to 0.")
+    parser.add_argument("--max-train-samples", type=int, default=10000, help="Use all train images when set to 0.")
     parser.add_argument("--train-start-index", type=int, default=0)
     parser.add_argument("--train-batch-size", type=int, default=4)
-    parser.add_argument("--train-epochs", type=int, default=5)
+    parser.add_argument("--train-epochs", type=int, default=20)
     parser.add_argument("--train-lr", type=float, default=1e-5)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
@@ -454,7 +454,7 @@ def evaluate(
                 row=row,
                 image_size=args.image_size,
                 output_dir=figure_dir,
-                title_prefix="B11 agentic selector",
+                title_prefix="B12 agentic selector",
             )
         rows.append(row)
         if args.save_reconstructions:
@@ -470,12 +470,12 @@ def evaluate(
                 },
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
-        print(f"[B11] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
+        print(f"[B12] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
 
     action_trace_path = output_dir / "action_trace.csv"
     write_action_trace_csv(action_rows, action_trace_path)
     report = {
-        "baseline_id": "B11",
+        "baseline_id": "B12",
         "baseline_name": "agentic_selector",
         "description": "PPO agent selecting CDP solvers, likelihoods, priors, and key hyperparameters per iteration.",
         "noise_model": f"snr_db={args.snr_db}",

@@ -23,40 +23,40 @@ METHODS = [
     ("B0", "Truncated spectral", "baselines/B0_truncated_spectral.py"),
     ("B1A", "Null init + PAP", "baselines/B1A_null_ap.py"),
     ("B1B", "Bregman init + PAP", "baselines/B1B_bregman_ap.py"),
-    ("B2A", "Spectral init + TWF", "baselines/B2_twf.py"),
+    ("B2A", "Spectral init + TWF", "baselines/B2A_twf.py"),
     ("B2B", "Bregman init + TWF", "baselines/B2B_bregman_twf.py"),
     ("B3A", "Spectral init + RAF", "baselines/B3A_spectral_raf.py"),
     ("B3B", "Bregman init + RAF", "baselines/B3B_bregman_raf.py"),
-    ("B4A", "Robust ADMM", "baselines/B4_robust_tv.py"),
+    ("B4A", "Robust ADMM", "baselines/B4A_robust_tv.py"),
     ("B4B", "Bregman init + robust ADMM", "baselines/B4B_bregman_robust_tv.py"),
-    ("B5A", "PhaseMax", "baselines/B5_phasemax.py"),
+    ("B5A", "PhaseMax", "baselines/B5A_phasemax.py"),
     ("B5B", "Bregman init + PhaseMax", "baselines/B5B_bregman_phasemax.py"),
     ("B6", "DiffFPR", "baselines/B6_difffpr.py"),
-    ("B7A", "Online RED", "baselines/B7_on_red.py"),
+    ("B7A", "Online RED", "baselines/B7A_on_red.py"),
     ("B7B", "Bregman init + Online RED", "baselines/B7B_bregman_on_red.py"),
-    ("B8A", "Unrolled RAF", "baselines/B8_unrolled_raf.py"),
+    ("B8A", "Unrolled RAF", "baselines/B8A_unrolled_raf.py"),
     ("B8B", "Bregman init + unrolled RAF", "baselines/B8B_bregman_unrolled_raf.py"),
-    ("B9A", "Unrolled fixed-mask PR", "baselines/B9_unrolled_mask_pr.py"),
+    ("B9A", "Unrolled fixed-mask PR", "baselines/B9A_unrolled_mask_pr.py"),
     ("B9B", "Bregman init + unrolled fixed-mask PR", "baselines/B9B_bregman_unrolled_mask_pr.py"),
-    ("B10A", "HIONet-style AP", "baselines/B10_hionet_ap.py"),
+    ("B10A", "HIONet-style AP", "baselines/B10A_hionet_ap.py"),
     ("B10B", "Bregman init + HIONet-style AP", "baselines/B10B_bregman_hionet_ap.py"),
-    ("B12A", "TFPnP proximal", "baselines/B12_tfpnp.py"),
-    ("B12B", "Bregman init + TFPnP proximal", "baselines/B12B_bregman_tfpnp.py"),
-    ("B11", "Agentic selector", "baselines/B11_agentic_selector.py"),
+    ("B11A", "TFPnP proximal", "baselines/B11A_tfpnp.py"),
+    ("B11B", "Bregman init + TFPnP proximal", "baselines/B11B_bregman_tfpnp.py"),
+    ("B12", "Agentic selector", "baselines/B12_agentic_selector.py"),
 ]
 
 
 
 LEARNED_BASELINE_CHECKPOINTS = {
-    "B8A": ("B8_unrolled_raf", "checkpoint.pt"),
+    "B8A": ("B8A_unrolled_raf", "checkpoint.pt"),
     "B8B": ("B8B_bregman_unrolled_raf", "checkpoint.pt"),
-    "B9A": ("B9_fixed_mask_unrolled_pr", "checkpoint.pt"),
+    "B9A": ("B9A_fixed_mask_unrolled_pr", "checkpoint.pt"),
     "B9B": ("B9B_bregman_fixed_mask_unrolled_pr", "checkpoint.pt"),
-    "B10A": ("B10_hionet_ap", "checkpoint.pt"),
+    "B10A": ("B10A_hionet_ap", "checkpoint.pt"),
     "B10B": ("B10B_bregman_hionet_ap", "checkpoint.pt"),
-    "B12A": ("B12_tfpnp", "checkpoint.pt"),
-    "B12B": ("B12B_bregman_tfpnp", "checkpoint.pt"),
-    "B11": ("B11_agentic_selector", "controller.pt"),
+    "B11A": ("B11A_tfpnp", "checkpoint.pt"),
+    "B11B": ("B11B_bregman_tfpnp", "checkpoint.pt"),
+    "B12": ("B12_agentic_selector", "controller.pt"),
 }
 
 
@@ -120,19 +120,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--use-cached-learned-checkpoints",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="For checkpointed methods B8-B12 and B11, load existing checkpoints and run eval-only when available.",
+        help="For checkpointed methods B8-B11 and B12, load existing checkpoints and run eval-only when available.",
     )
     parser.add_argument(
         "--learned-checkpoint-root",
         type=str,
         default="runs/baselines",
-        help="Root containing learned baseline checkpoint folders, e.g. runs/baselines/B8_unrolled_raf/checkpoint.pt.",
+        help="Root containing learned baseline checkpoint folders, e.g. runs/baselines/B8A_unrolled_raf/checkpoint.pt.",
     )
     parser.add_argument(
         "--agent-checkpoint",
         type=str,
-        default="runs/baselines/B11_agentic_selector/controller.pt",
-        help="Optional B11 controller checkpoint used when cached learned checkpoints are enabled.",
+        default="runs/baselines/B12_agentic_selector/controller.pt",
+        help="Optional B12 controller checkpoint used when cached learned checkpoints are enabled.",
     )
     return parser
 
@@ -153,7 +153,7 @@ def cached_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | No
 
     directory, filename = entry
     candidates = []
-    if method_id == "B11":
+    if method_id == "B12":
         candidates.append(resolve_repo_path(args.agent_checkpoint))
     candidates.append(resolve_repo_path(args.learned_checkpoint_root) / directory / filename)
     legacy_dir = LEGACY_UNROLLED_CHECKPOINT_DIRS.get(method_id)
@@ -171,7 +171,7 @@ def required_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | 
     if entry is None:
         return None
     directory, filename = entry
-    if method_id == "B11":
+    if method_id == "B12":
         return resolve_repo_path(args.agent_checkpoint)
     return resolve_repo_path(args.learned_checkpoint_root) / directory / filename
 
