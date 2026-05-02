@@ -46,7 +46,7 @@ def make_operator(
     dtype: torch.dtype,
     cdtype: torch.dtype,
     device: torch.device,
-    mask_design: str = "gaussian",
+    mask_design: str = "uniform_phase",
 ) -> tuple[CDPOperator, torch.Tensor]:
     rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
     rng.manual_seed(int(seed))

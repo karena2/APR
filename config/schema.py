@@ -13,7 +13,7 @@ class CDPConfig:
 
     image_size: int = 96
     num_masks: int = 8
-    mask_type: str = "gaussian"
+    mask_type: str = "uniform_phase"
     normalize_operator: bool = True
 
     max_iters: int = 300
@@ -42,6 +42,14 @@ class CDPConfig:
     prior_domain: str = "phase"
     tv_iters: int = 50
     deep_prior_pretrained: str = "none"
+    learned_action_checkpoint: str = "runs/baselines/B8A_unrolled_raf/checkpoint.pt"
+    learned_action_layers: int = 12
+    learned_action_channels: int = 32
+    learned_action_denoiser: str = "small"
+    learned_action_drunet_pretrained: str = "download"
+    learned_action_drunet_sigma: float = 0.02
+    learned_action_drunet_domain: str = "phase"
+    learned_action_drunet_max_batch: int = 96
     robust_loss: str = "huber"
     robust_delta: float = 0.05
     gaussian_noise_var: float = 1.0

@@ -391,7 +391,7 @@ def build_config(args, device: torch.device, baseline_id: str, init: str, solver
         prior=prior,
         image_size=args.image_size,
         num_masks=args.num_masks,
-        mask_type=getattr(args, "mask_design", "gaussian"),
+        mask_type=getattr(args, "mask_design", "uniform_phase"),
         max_iters=args.num_layers,
         step_size=args.init_step_size,
         init_power_iters=args.init_power_iters,
@@ -1188,7 +1188,7 @@ def evaluate_mask_model(
             "checkpoint": str(args.checkpoint),
             "learned_mask": False,
             "train_coded_apertures": False,
-            "mask_design": str(getattr(args, "mask_design", "gaussian")),
+            "mask_design": str(getattr(args, "mask_design", "uniform_phase")),
             "history": training_history or [],
             "unrolled_denoiser": str(getattr(args, "unrolled_denoiser", "drunet")),
             "drunet_pretrained": str(getattr(args, "drunet_pretrained", "")),
@@ -1220,7 +1220,7 @@ def run_fixed_operator_baseline(args, model_factory: Callable, report_fields: di
         dtype,
         cdtype,
         device,
-        getattr(args, "mask_design", "gaussian"),
+        getattr(args, "mask_design", "uniform_phase"),
     )
     model = model_factory(args).to(device)
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
@@ -1262,7 +1262,7 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
         dtype,
         cdtype,
         device,
-        getattr(args, "mask_design", "gaussian"),
+        getattr(args, "mask_design", "uniform_phase"),
     )
     model = SingleSnapshotMaskNet(
         image_size=args.image_size,

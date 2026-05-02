@@ -40,8 +40,8 @@ METHODS = [
     ("B9B", "Bregman init + unrolled fixed-mask PR", "baselines/B9B_bregman_unrolled_mask_pr.py"),
     ("B10A", "HIONet-style AP", "baselines/B10A_hionet_ap.py"),
     ("B10B", "Bregman init + HIONet-style AP", "baselines/B10B_bregman_hionet_ap.py"),
-    ("B11A", "TFPnP proximal", "baselines/B11A_tfpnp.py"),
-    ("B11B", "Bregman init + TFPnP proximal", "baselines/B11B_bregman_tfpnp.py"),
+   # ("B11A", "TFPnP proximal", "baselines/B11A_tfpnp.py"),
+   # ("B11B", "Bregman init + TFPnP proximal", "baselines/B11B_bregman_tfpnp.py"),
     ("B12", "Agentic selector", "baselines/B12_agentic_selector.py"),
 ]
 
@@ -113,9 +113,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/Baseline_final")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=4)
-    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
-    parser.add_argument("--max-samples", type=int, default=4)
+    parser.add_argument("--num-masks", type=int, default=2)
+    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase"])
+    parser.add_argument("--max-samples", type=int, default=10)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])

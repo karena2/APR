@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B12_agentic_selector")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
-    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
+    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--max-train-samples", type=int, default=10000, help="Use all train images when set to 0.")
@@ -53,21 +53,31 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--train-batch-size", type=int, default=4)
     parser.add_argument("--train-epochs", type=int, default=20)
     parser.add_argument("--train-lr", type=float, default=1e-5)
+    parser.add_argument("--val-every", type=int, default=1, help="Run lightweight validation every N epochs. Use 0 to disable.")
+    parser.add_argument("--val-samples", type=int, default=4, help="Number of validation images used during training diagnostics.")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--init", type=str, default="truncated_spectral")
-    parser.add_argument("--max-iters", type=int, default=25)
-    parser.add_argument("--step-size", type=float, default=0.25)
-    parser.add_argument("--admm-rho", type=float, default=0.1)
-    parser.add_argument("--raar-beta", type=float, default=0.75)
+    parser.add_argument("--max-iters", type=int, default=24)
+    parser.add_argument("--step-size", type=float, default=0.01)
+    parser.add_argument("--admm-rho", type=float, default=3.5)
+    parser.add_argument("--raar-beta", type=float, default=0.55)
     parser.add_argument("--prior-strength", type=float, default=0.0)
     parser.add_argument("--prior-every", type=int, default=1)
     parser.add_argument("--prior-domain", type=str, default="phase", choices=["phase", "cossin"])
-    parser.add_argument("--deep-prior-pretrained", type=str, default="none")
+    parser.add_argument("--deep-prior-pretrained", type=str, default="download")
+    parser.add_argument("--learned-action-checkpoint", type=str, default="runs/baselines/B8A_unrolled_raf/checkpoint.pt")
+    parser.add_argument("--learned-action-layers", type=int, default=12)
+    parser.add_argument("--learned-action-channels", type=int, default=32)
+    parser.add_argument("--learned-action-denoiser", type=str, default="small", choices=["small", "drunet", "none"])
+    parser.add_argument("--learned-action-drunet-pretrained", type=str, default="download")
+    parser.add_argument("--learned-action-drunet-sigma", type=float, default=0.02)
+    parser.add_argument("--learned-action-drunet-domain", type=str, default="phase", choices=["phase", "cossin"])
+    parser.add_argument("--learned-action-drunet-max-batch", type=int, default=96)
     parser.add_argument("--robust-loss", type=str, default="huber", choices=["huber", "lad"])
-    parser.add_argument("--robust-delta", type=float, default=0.05)
+    parser.add_argument("--robust-delta", type=float, default=0.02)
     parser.add_argument("--gaussian-noise-var", type=float, default=1.0)
     parser.add_argument("--gaussian-prox-iters", type=int, default=8)
     parser.add_argument("--online-batch-frac", type=float, default=0.5)
@@ -87,16 +97,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--prior-portfolio", nargs="+", default=list(AgenticCDPSwitcher.DEFAULT_PRIORS))
     parser.add_argument("--step-size-min", type=float, default=1e-4)
     parser.add_argument("--step-size-max", type=float, default=1.0)
-    parser.add_argument("--rho-min", type=float, default=1e-3)
-    parser.add_argument("--rho-max", type=float, default=2.0)
-    parser.add_argument("--raar-beta-min", type=float, default=0.05)
-    parser.add_argument("--raar-beta-max", type=float, default=0.95)
+    parser.add_argument("--rho-min", type=float, default=2.0)
+    parser.add_argument("--rho-max", type=float, default=5.0)
+    parser.add_argument("--raar-beta-min", type=float, default=0.35)
+    parser.add_argument("--raar-beta-max", type=float, default=0.75)
     parser.add_argument("--prior-strength-min", type=float, default=0.0)
-    parser.add_argument("--prior-strength-max", type=float, default=0.25)
+    parser.add_argument("--prior-strength-max", type=float, default=0.02)
     parser.add_argument("--reward-type", type=str, default="psnr", choices=["psnr", "amplitude"])
     parser.add_argument("--rl-iter-cost", type=float, default=0.0)
     parser.add_argument("--rl-conv-coef", type=float, default=0.0)
-    parser.add_argument("--rl-terminal-weight", type=float, default=1.0)
+    parser.add_argument("--rl-terminal-weight", type=float, default=0.1)
     parser.add_argument("--rl-discount", type=float, default=0.95)
     parser.add_argument("--rl-entropy-beta", type=float, default=1e-3)
     parser.add_argument("--rl-value-coef", type=float, default=0.5)
@@ -132,6 +142,14 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         prior_every=args.prior_every,
         prior_domain=args.prior_domain,
         deep_prior_pretrained=args.deep_prior_pretrained,
+        learned_action_checkpoint=args.learned_action_checkpoint,
+        learned_action_layers=args.learned_action_layers,
+        learned_action_channels=args.learned_action_channels,
+        learned_action_denoiser=args.learned_action_denoiser,
+        learned_action_drunet_pretrained=args.learned_action_drunet_pretrained,
+        learned_action_drunet_sigma=args.learned_action_drunet_sigma,
+        learned_action_drunet_domain=args.learned_action_drunet_domain,
+        learned_action_drunet_max_batch=args.learned_action_drunet_max_batch,
         robust_loss=args.robust_loss,
         robust_delta=args.robust_delta,
         gaussian_noise_var=args.gaussian_noise_var,
@@ -205,10 +223,85 @@ def select_train_paths(args: argparse.Namespace) -> list[Path]:
     return train_paths
 
 
+def evaluate_controller_subset(
+    args: argparse.Namespace,
+    controller: AgentController,
+    switcher: AgenticCDPSwitcher,
+    operator,
+    cfg: CDPConfig,
+    cdtype: torch.dtype,
+    device: torch.device,
+    max_samples: int,
+) -> dict[str, float]:
+    image_paths = list_images(Path(args.data_dir).expanduser(), args.split)
+    selected_paths = image_paths[args.start_index : args.start_index + max(0, int(max_samples))]
+    if not selected_paths:
+        return {"val_phase_psnr_db": 0.0, "val_init_phase_psnr_db": 0.0, "val_psnr_gain_db": 0.0}
+
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
+    was_training = controller.training
+    controller.eval()
+    psnrs = []
+    init_psnrs = []
+    action_rows: list[dict[str, object]] = []
+    with torch.no_grad():
+        for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
+            x_true, _ = load_phase_object(image_path, args.image_size, cdtype, device)
+            y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
+            x0 = initializer.build(y, operator, cfg)
+            x_hat, _, actions = switcher.forward(
+                x0,
+                y,
+                operator,
+                mode="rl",
+                controller=controller,
+                rollout=None,
+                x_true=x_true,
+                deterministic=True,
+                store_history=False,
+                return_actions=True,
+            )
+            init_psnrs.append(float(compute_global_phase_psnr(x0, x_true)))
+            psnrs.append(float(compute_global_phase_psnr(x_hat, x_true)))
+            action_rows.extend(actions)
+
+    if was_training:
+        controller.train()
+    val_psnr = float(mean(psnrs)) if psnrs else 0.0
+    init_psnr = float(mean(init_psnrs)) if init_psnrs else 0.0
+    action_summary = summarize_actions(action_rows)
+    return {
+        "val_phase_psnr_db": val_psnr,
+        "val_init_phase_psnr_db": init_psnr,
+        "val_psnr_gain_db": val_psnr - init_psnr,
+        "val_solver_counts": action_summary.get("solver_counts", {}),
+        "val_likelihood_counts": action_summary.get("likelihood_counts", {}),
+        "val_raar_beta_mean": action_summary.get("raar_beta_mean"),
+        "val_rho_mean": action_summary.get("admm_rho_mean"),
+        "val_step_size_mean": action_summary.get("step_size_mean"),
+    }
+
+
 def maybe_load_checkpoint(controller: AgentController, optimizer: torch.optim.Optimizer, checkpoint: Path, device: torch.device) -> bool:
     if not checkpoint.exists():
         return False
     payload = torch.load(checkpoint, map_location=device)
+    metadata = payload.get("metadata", {}) if isinstance(payload, dict) else {}
+    if metadata:
+        expected = {
+            "solver_portfolio": controller.solver_names,
+            "likelihood_portfolio": controller.likelihood_names,
+            "prior_portfolio": controller.prior_names,
+        }
+        for key, value in expected.items():
+            saved = metadata.get(key)
+            if saved is not None and list(saved) != value:
+                print(
+                    f"[B12] ignoring incompatible checkpoint {checkpoint}: "
+                    f"{key}={saved} does not match {value}.",
+                    flush=True,
+                )
+                return False
     state_dict = payload.get("controller_state_dict", payload)
     controller.load_state_dict(state_dict)
     if "optimizer_state_dict" in payload:
@@ -297,10 +390,24 @@ def train_controller(
             "phase_psnr_db": float(mean(psnrs)) if psnrs else 0.0,
             "runtime_sec": float(time.perf_counter() - started),
         }
+        if int(args.val_every) > 0 and (epoch == 1 or epoch % int(args.val_every) == 0 or epoch == total_epochs):
+            row.update(
+                evaluate_controller_subset(
+                    args,
+                    controller,
+                    switcher,
+                    operator,
+                    cfg,
+                    cdtype,
+                    device,
+                    max_samples=int(args.val_samples),
+                )
+            )
         history.append(row)
         print(
             f"[agent train] epoch {epoch:03d} done "
             f"loss={row['loss']:.5f} psnr={row['phase_psnr_db']:.2f}dB "
+            f"val_psnr={row.get('val_phase_psnr_db', float('nan')):.2f}dB "
             f"t={row['runtime_sec']:.1f}s",
             flush=True,
         )
@@ -352,6 +459,21 @@ def write_action_trace_csv(rows: list[dict[str, object]], path: Path) -> None:
         writer.writeheader()
         for row in rows:
             writer.writerow({key: row.get(key) for key in fieldnames})
+
+
+def summarize_actions(rows: list[dict[str, object]]) -> dict[str, object]:
+    summary: dict[str, object] = {"num_actions": len(rows)}
+    for key in ["solver", "likelihood", "prior"]:
+        counts: dict[str, int] = {}
+        for row in rows:
+            value = str(row.get(key))
+            counts[value] = counts.get(value, 0) + 1
+        summary[f"{key}_counts"] = counts
+    for key in ["step_size", "admm_rho", "raar_beta", "prior_strength", "reward"]:
+        values = [float(row[key]) for row in rows if row.get(key) is not None]
+        summary[f"{key}_mean"] = float(mean(values)) if values else None
+        summary[f"{key}_std"] = float(pstdev(values)) if len(values) > 1 else 0.0
+    return summary
 
 
 def summarize(rows: list[dict[str, object]]) -> dict[str, object]:
@@ -503,6 +625,7 @@ def evaluate(
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
         "mask_shape": list(masks.shape),
         "summary": summarize(rows),
+        "action_summary": summarize_actions(action_rows),
         "rows": rows,
         "artifacts": {"action_trace_csv": action_trace_path.as_posix()},
     }
@@ -542,6 +665,8 @@ def main() -> None:
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "controller.pt"
     loaded = maybe_load_checkpoint(controller, optimizer, checkpoint_path, device)
     history = []
+    if args.eval_only and not loaded:
+        raise FileNotFoundError(f"--eval-only requested but no compatible checkpoint was loaded from {checkpoint_path}.")
     if not args.eval_only and (not loaded or args.retrain):
         history = train_controller(args, controller, switcher, optimizer, operator, cfg, cdtype, device)
         save_checkpoint(

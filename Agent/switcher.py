@@ -8,6 +8,7 @@ import torch
 from Agent.controller import AgentController, AgentRLConfig, AgentRollout
 from blocks.likelihoods import LIKELIHOOD_REGISTRY  # noqa: F401
 from blocks.priors import PRIOR_REGISTRY  # noqa: F401
+from blocks.solvers import unrolled_raf as _unrolled_raf  # noqa: F401
 from blocks.solvers import SOLVER_REGISTRY  # noqa: F401
 from blocks.solvers.common import project_unit_modulus
 from config.schema import CDPConfig
@@ -17,9 +18,9 @@ from utils.metrics import compute_global_phase_psnr
 
 
 class AgenticCDPSwitcher:
-    DEFAULT_SOLVERS: Tuple[str, ...] = ("pap", "amplitude_flow", "admm", "raar", "phasemax_convex")
-    DEFAULT_LIKELIHOODS: Tuple[str, ...] = ("amplitude", "robust", "gaussian", "phasemax")
-    DEFAULT_PRIORS: Tuple[str, ...] = ("none", "drunet_legacy")
+    DEFAULT_SOLVERS: Tuple[str, ...] = ("raar", "admm", "amplitude_flow", "unrolled_raf")
+    DEFAULT_LIKELIHOODS: Tuple[str, ...] = ("robust", "amplitude")
+    DEFAULT_PRIORS: Tuple[str, ...] = ("none", "drunet_legacy", "tv_legacy")
 
     def __init__(
         self,
@@ -112,12 +113,13 @@ class AgenticCDPSwitcher:
             if x_true is not None
             else torch.tensor(0.0, device=device, dtype=torch.float32)
         )
+        no_reference_quality = -self._log1p_scalar(meas_residual, device)
 
         obs_vec = torch.stack(
             [
                 self._log1p_scalar(active_loss, device),
                 self._log1p_scalar(canonical_loss, device),
-                psnr_val,
+                no_reference_quality,
                 self._log1p_scalar(grad_norm, device),
                 self._log1p_scalar(update_residual, device),
                 iter_ratio,

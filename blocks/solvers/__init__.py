@@ -7,6 +7,7 @@ DEFAULT_SOLVER_PORTFOLIO = [
     "admm",
     "phasemax_convex",
     "raar",
+    "unrolled_raf",
     "on_red",
 ]
 

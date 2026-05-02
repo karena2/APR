@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 
 import torch
 
@@ -32,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--likelihood", default=defaults.likelihood, choices=LIKELIHOOD_CHOICES)
     parser.add_argument("--image-size", type=int, default=defaults.image_size)
     parser.add_argument("--num-masks", type=int, default=defaults.num_masks)
-    parser.add_argument("--mask-type", type=str, default=defaults.mask_type, choices=["gaussian"])
+    parser.add_argument("--mask-type", type=str, default=defaults.mask_type, choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-iters", type=int, default=defaults.max_iters)
     parser.add_argument("--step-size", type=float, default=defaults.step_size)
     parser.add_argument("--raar-beta", type=float, default=defaults.raar_beta)
@@ -153,7 +154,14 @@ def main() -> None:
     dtype, cdtype = get_dtypes(cfg.precision)
     rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
     rng.manual_seed(int(cfg.seed))
-    masks = gen_random_gaussian_masks(rng=rng, n=cfg.image_size, snapshots=cfg.num_masks, dtype=dtype, device=device)
+    if cfg.mask_type == "gaussian":
+        masks = gen_random_gaussian_masks(rng=rng, n=cfg.image_size, snapshots=cfg.num_masks, dtype=dtype, device=device)
+    elif cfg.mask_type == "uniform_phase":
+        masks = torch.empty((cfg.num_masks, cfg.image_size, cfg.image_size), dtype=dtype, device=device).uniform_(
+            -math.pi, math.pi, generator=rng
+        )
+    else:
+        raise ValueError(f"Unknown mask_type={cfg.mask_type!r}.")
     operator = CDPOperator(masks=masks, dtype=dtype, cdtype=cdtype, device=device, normalize=cfg.normalize_operator)
     experiment = CDPExperiment(cfg)
 
