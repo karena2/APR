@@ -24,6 +24,7 @@ from baselines.common import (
     resolve_device,
     save_sample_figure,
 )
+from blocks.init import bregman_spectral as _bregman_spectral  # noqa: F401
 from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.solvers.common import project_unit_modulus
@@ -34,10 +35,21 @@ from utils.io import write_json
 from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 from utils.prior_backbones import import_deepinv_symbol
 
+try:
+    from tqdm.auto import tqdm
+except ImportError:  # pragma: no cover - tqdm is a display convenience only.
+    tqdm = None
+
 
 def softplus_param(value: float) -> torch.Tensor:
     value = max(float(value), 1e-8)
     return torch.log(torch.expm1(torch.as_tensor(value, dtype=torch.float32)))
+
+
+def progress_iter(iterable, **kwargs):
+    if tqdm is None:
+        return iterable
+    return tqdm(iterable, **kwargs)
 
 
 def phase_correlation_loss(x_hat: torch.Tensor, x_true: torch.Tensor, eps: float) -> torch.Tensor:
@@ -50,6 +62,20 @@ def phase_correlation_loss(x_hat: torch.Tensor, x_true: torch.Tensor, eps: float
 
 def amplitude_data_loss(x_hat: torch.Tensor, y: torch.Tensor, operator: CDPOperator) -> torch.Tensor:
     return (operator.field(x_hat).abs() - torch.sqrt(y.clamp_min(0.0))).square().mean()
+
+
+def stable_unit_projection(x: torch.Tensor, eps: float, detach_magnitude: bool = False) -> torch.Tensor:
+    magnitude = x.abs()
+    if detach_magnitude:
+        magnitude = magnitude.detach()
+    return x / magnitude.clamp_min(eps)
+
+
+def stable_complex_direction(field: torch.Tensor, eps: float, detach_magnitude: bool = False) -> torch.Tensor:
+    magnitude = field.abs()
+    if detach_magnitude:
+        magnitude = magnitude.detach()
+    return field / magnitude.clamp_min(eps)
 
 
 class SmallComplexDenoiser(nn.Module):
@@ -180,10 +206,12 @@ class UnrolledAmplitudeFlowNet(nn.Module):
         drunet_sigma: float = 0.02,
         drunet_max_batch: int = 4,
         drunet_domain: str = "phase",
+        detach_projection_grad: bool = False,
     ):
         super().__init__()
         self.image_size = int(image_size)
         self.num_layers = int(num_layers)
+        self.detach_projection_grad = bool(detach_projection_grad)
         self.raw_steps = nn.Parameter(torch.stack([softplus_param(init_step) for _ in range(self.num_layers)]))
         self.raw_taus = nn.Parameter(torch.stack([softplus_param(init_tau) for _ in range(self.num_layers)]))
         self.raw_prior = nn.Parameter(torch.full((self.num_layers,), -3.0))
@@ -202,23 +230,23 @@ class UnrolledAmplitudeFlowNet(nn.Module):
         )
 
     def forward(self, y: torch.Tensor, operator: CDPOperator, x0: torch.Tensor, eps: float) -> torch.Tensor:
-        x = project_unit_modulus(x0, eps)
+        x = stable_unit_projection(x0, eps, detach_magnitude=self.detach_projection_grad)
         sqrt_y = torch.sqrt(y.clamp_min(0.0))
         y_mean = y.reshape(y.shape[0], -1).mean(dim=1, keepdim=True).reshape(y.shape[0], 1, 1, 1).clamp_min(eps)
         for layer in range(self.num_layers):
             field = operator.field(x)
             amp = field.abs()
-            direction = field / amp.clamp_min(eps)
+            direction = stable_complex_direction(field, eps, detach_magnitude=self.detach_projection_grad)
             tau = F.softplus(self.raw_taus[layer]).to(y.dtype)
             weight = (y / (y + tau * y_mean + eps)).clamp(0.05, 1.0)
             grad = operator.field_adjoint((weight * (amp - sqrt_y)).to(operator.cdtype) * direction)
             grad_norm = torch.linalg.norm(grad, dim=1, keepdim=True).clamp_min(eps)
             step = F.softplus(self.raw_steps[layer]).to(grad.real.dtype)
-            x = project_unit_modulus(x - step * grad / grad_norm, eps)
+            x = stable_unit_projection(x - step * grad / grad_norm, eps, detach_magnitude=self.detach_projection_grad)
             if self.denoiser is not None:
                 lam = 0.25 * torch.sigmoid(self.raw_prior[layer]).to(grad.real.dtype)
                 x_prior = self.denoiser(x, eps)
-                x = project_unit_modulus((1.0 - lam) * x + lam * x_prior, eps)
+                x = stable_unit_projection((1.0 - lam) * x + lam * x_prior, eps, detach_magnitude=self.detach_projection_grad)
         return x
 
 
@@ -272,7 +300,7 @@ class HIONetStyleAPNet(nn.Module):
 
 
 class SingleSnapshotMaskNet(nn.Module):
-    """Learned-mask unrolled PR with one or more learned phase masks."""
+    """Fixed-mask unrolled PR with one or more random phase masks."""
 
     def __init__(
         self,
@@ -290,6 +318,7 @@ class SingleSnapshotMaskNet(nn.Module):
         drunet_sigma: float = 0.02,
         drunet_max_batch: int = 4,
         drunet_domain: str = "phase",
+        masks: torch.Tensor | None = None,
     ):
         super().__init__()
         self.image_size = int(image_size)
@@ -297,12 +326,19 @@ class SingleSnapshotMaskNet(nn.Module):
         self.cdtype = cdtype
         self.device_ref = device
         self.num_masks = int(num_masks)
-        rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
-        rng.manual_seed(int(seed))
-        mask = torch.empty((self.num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
-            -math.pi, math.pi, generator=rng
-        )
-        self.mask_phase = nn.Parameter(mask)
+        if masks is None:
+            rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
+            rng.manual_seed(int(seed))
+            mask = torch.empty((self.num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
+                -math.pi, math.pi, generator=rng
+            )
+        else:
+            mask = masks.to(device=device, dtype=dtype)
+            if tuple(mask.shape) != (self.num_masks, image_size, image_size):
+                raise ValueError(
+                    f"Expected masks with shape {(self.num_masks, image_size, image_size)}, got {tuple(mask.shape)}."
+                )
+        self.register_buffer("fixed_mask_phase", mask)
         self.reconstructor = UnrolledAmplitudeFlowNet(
             image_size=image_size,
             num_layers=num_layers,
@@ -315,16 +351,23 @@ class SingleSnapshotMaskNet(nn.Module):
             drunet_sigma=drunet_sigma,
             drunet_max_batch=drunet_max_batch,
             drunet_domain=drunet_domain,
+            detach_projection_grad=True,
         )
 
+    @property
+    def mask_phase(self) -> torch.Tensor:
+        return self.fixed_mask_phase
+
+    def phase_masks(self) -> torch.Tensor:
+        return torch.remainder(self.fixed_mask_phase + math.pi, 2.0 * math.pi) - math.pi
+
     def operator(self) -> CDPOperator:
-        mask = torch.remainder(self.mask_phase + math.pi, 2.0 * math.pi) - math.pi
-        return CDPOperator(mask, dtype=self.dtype, cdtype=self.cdtype, device=self.device_ref, normalize=True)
+        return CDPOperator(self.phase_masks(), dtype=self.dtype, cdtype=self.cdtype, device=self.device_ref, normalize=True)
 
     def initial_estimate(self, y: torch.Tensor, operator: CDPOperator, eps: float) -> torch.Tensor:
         amp = torch.sqrt(y.clamp_min(0.0))
         x0 = operator.field_adjoint(amp.to(operator.cdtype))
-        return project_unit_modulus(x0, eps)
+        return stable_unit_projection(x0, eps, detach_magnitude=True)
 
     def forward(self, x_true: torch.Tensor, snr_db: float | None, seed: int, eps: float) -> tuple[torch.Tensor, torch.Tensor, CDPOperator]:
         operator = self.operator()
@@ -348,10 +391,15 @@ def build_config(args, device: torch.device, baseline_id: str, init: str, solver
         prior=prior,
         image_size=args.image_size,
         num_masks=args.num_masks,
+        mask_type=getattr(args, "mask_design", "gaussian"),
         max_iters=args.num_layers,
         step_size=args.init_step_size,
         init_power_iters=args.init_power_iters,
         init_project=True,
+        init_bregman_divergence=getattr(args, "init_bregman_divergence", "l2"),
+        init_bregman_tail=getattr(args, "init_bregman_tail", "upper"),
+        init_bregman_keep_frac=getattr(args, "init_bregman_keep_frac", 0.5),
+        init_bregman_clip_quantile=getattr(args, "init_bregman_clip_quantile", 1.0),
         init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
@@ -409,23 +457,34 @@ def _print_train_progress(
     loss: float,
     psnr: float | None,
     started_at: float,
+    batch_psnr: float | None = None,
+    init_psnr: float | None = None,
     final: bool = False,
 ) -> None:
     total_batches = max(1, int(total_batches))
     batch = min(max(0, int(batch)), total_batches)
-    fraction = batch / total_batches
-    width = 28
-    filled = int(round(width * fraction))
-    bar = "#" * filled + "-" * (width - filled)
     elapsed = time.perf_counter() - started_at
     eta = 0.0 if batch == 0 else elapsed * (total_batches - batch) / max(1, batch)
-    psnr_text = "" if psnr is None else f" psnr={psnr:.2f}dB"
-    message = (
-        f"\r[train] epoch {epoch:03d}/{total_epochs:03d} "
-        f"[{bar}] {batch:>5d}/{total_batches:<5d} "
-        f"loss={loss:.6f}{psnr_text} elapsed={_format_duration(elapsed)} eta={_format_duration(eta)}"
-    )
-    print(message, end="\n" if final else "", flush=True)
+    psnr_text = "" if psnr is None else f" avg_psnr={psnr:.2f}dB"
+    if batch_psnr is not None:
+        psnr_text += f" batch_psnr={batch_psnr:.2f}dB"
+    if init_psnr is not None:
+        psnr_text += f" init={init_psnr:.2f}dB"
+        compare_psnr = batch_psnr if batch_psnr is not None else psnr
+        if compare_psnr is not None:
+            psnr_text += f" delta={compare_psnr - init_psnr:+.2f}dB"
+    if final:
+        message = (
+            f"[train] epoch {epoch:03d}/{total_epochs:03d} done "
+            f"loss={loss:.6f}{psnr_text} elapsed={_format_duration(elapsed)}"
+        )
+    else:
+        message = (
+            f"[train] epoch {epoch:03d}/{total_epochs:03d} "
+            f"{batch:>4d}/{total_batches:<4d} "
+            f"loss={loss:.6f}{psnr_text} eta={_format_duration(eta)}"
+        )
+    print(message, flush=True)
 
 
 def maybe_load_checkpoint(model: nn.Module, checkpoint: str, device: torch.device) -> bool:
@@ -436,6 +495,22 @@ def maybe_load_checkpoint(model: nn.Module, checkpoint: str, device: torch.devic
         return False
     payload = torch.load(path, map_location=device)
     state_dict = payload.get("model", payload)
+    if hasattr(model, "fixed_mask_phase") and "fixed_mask_phase" in state_dict:
+        expected_mask = model.fixed_mask_phase.detach().to(device=device)
+        checkpoint_mask = state_dict["fixed_mask_phase"].detach().to(device=device, dtype=expected_mask.dtype)
+        masks_match = tuple(checkpoint_mask.shape) == tuple(expected_mask.shape) and torch.allclose(
+            checkpoint_mask,
+            expected_mask,
+            rtol=0.0,
+            atol=1e-7,
+        )
+        if not masks_match:
+            print(
+                f"[checkpoint] skipped incompatible checkpoint {path}: fixed masks do not match "
+                "--mask-design/--seed/--num-masks.",
+                flush=True,
+            )
+            return False
     try:
         model.load_state_dict(state_dict)
     except RuntimeError as exc:
@@ -449,14 +524,139 @@ def save_checkpoint(model: nn.Module, checkpoint: Path, metadata: dict[str, obje
     torch.save({"model": model.state_dict(), "metadata": metadata}, checkpoint)
 
 
+def _has_nonfinite_parameters(module: nn.Module) -> bool:
+    return any(not torch.isfinite(parameter).all().item() for parameter in module.parameters())
+
+
+def _warn_skipped_batch(epoch: int, batch_number: int, reason: str) -> None:
+    print(f"\n[train] skipped epoch {epoch:03d} batch {batch_number:04d}: {reason}", flush=True)
+
+
+def _clone_trainable_state(module: nn.Module) -> dict[str, torch.Tensor]:
+    return {
+        name: parameter.detach().cpu().clone()
+        for name, parameter in module.named_parameters()
+        if parameter.requires_grad
+    }
+
+
+def _restore_trainable_state(module: nn.Module, state: dict[str, torch.Tensor]) -> None:
+    if not state:
+        return
+    with torch.no_grad():
+        for name, parameter in module.named_parameters():
+            if parameter.requires_grad and name in state:
+                parameter.copy_(state[name].to(device=parameter.device, dtype=parameter.dtype))
+
+
+def _mark_selected_epoch(history: list[dict[str, float]], selected_epoch: int) -> None:
+    for row in history:
+        row["selected_checkpoint"] = 1.0 if int(row.get("epoch", -1)) == int(selected_epoch) else 0.0
+
+
+def _fixed_operator_monitor(
+    args,
+    model: nn.Module,
+    operator: CDPOperator,
+    initializer,
+    cfg: CDPConfig,
+    monitor_paths: list[Path],
+    cdtype,
+    device,
+) -> dict[str, float]:
+    if not monitor_paths:
+        return {}
+    was_training = model.training
+    model.eval()
+    batch_size = max(1, int(args.train_batch_size))
+    init_psnr_sum = 0.0
+    psnr_sum = 0.0
+    samples_seen = 0
+    try:
+        with torch.no_grad():
+            for offset in range(0, len(monitor_paths), batch_size):
+                batch_paths = monitor_paths[offset : offset + batch_size]
+                x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
+                rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
+                rng.manual_seed(int(args.seed) + 900_000 + offset)
+                y = operator.measure(x_true, snr_db=args.snr_db, rng=rng)
+                x0 = initializer.build(y, operator, cfg)
+                x_hat = model(y, operator, x0, float(args.eps))
+                batch_count = int(x_true.shape[0])
+                init_psnr_sum += compute_global_phase_psnr(x0.detach(), x_true) * batch_count
+                psnr_sum += compute_global_phase_psnr(x_hat.detach(), x_true) * batch_count
+                samples_seen += batch_count
+    finally:
+        model.train(was_training)
+    denom = max(1, samples_seen)
+    init_psnr = float(init_psnr_sum / denom)
+    psnr = float(psnr_sum / denom)
+    return {
+        "monitor_init_phase_psnr_db": init_psnr,
+        "monitor_phase_psnr_db": psnr,
+        "monitor_delta_psnr_db": psnr - init_psnr,
+    }
+
+
+def _mask_model_monitor(
+    args,
+    model: SingleSnapshotMaskNet,
+    initializer,
+    cfg: CDPConfig,
+    monitor_paths: list[Path],
+    cdtype,
+    device,
+) -> dict[str, float]:
+    if not monitor_paths:
+        return {}
+    was_training = model.training
+    model.eval()
+    batch_size = max(1, int(args.train_batch_size))
+    init_psnr_sum = 0.0
+    psnr_sum = 0.0
+    samples_seen = 0
+    try:
+        with torch.no_grad():
+            for offset in range(0, len(monitor_paths), batch_size):
+                batch_paths = monitor_paths[offset : offset + batch_size]
+                x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
+                operator = model.operator()
+                rng = torch.Generator(device=x_true.device) if x_true.is_cuda else torch.Generator()
+                rng.manual_seed(int(args.seed) + 900_000 + offset)
+                y = operator.measure(x_true, snr_db=args.train_snr_db, rng=rng).detach()
+                if initializer is None:
+                    x0 = model.initial_estimate(y, operator, float(args.eps))
+                else:
+                    x0 = initializer.build(y, operator, cfg)
+                x_hat = model.reconstructor(y, operator, x0, float(args.eps))
+                batch_count = int(x_true.shape[0])
+                init_psnr_sum += compute_global_phase_psnr(x0.detach(), x_true) * batch_count
+                psnr_sum += compute_global_phase_psnr(x_hat.detach(), x_true) * batch_count
+                samples_seen += batch_count
+    finally:
+        model.train(was_training)
+    denom = max(1, samples_seen)
+    init_psnr = float(init_psnr_sum / denom)
+    psnr = float(psnr_sum / denom)
+    return {
+        "monitor_init_phase_psnr_db": init_psnr,
+        "monitor_phase_psnr_db": psnr,
+        "monitor_delta_psnr_db": psnr - init_psnr,
+    }
+
+
 def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cfg: CDPConfig, dtype, cdtype, device) -> list[dict[str, float]]:
     train_paths = select_train_paths(args)
     if not train_paths:
         raise ValueError("No training samples selected.")
     print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
     trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
     optimizer = torch.optim.AdamW(trainable_parameters, lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
+    monitor_paths = train_paths[: max(1, min(len(train_paths), max(1, int(args.train_batch_size))))]
+    best_epoch = 0
+    best_monitor_psnr = -float("inf")
+    best_state: dict[str, torch.Tensor] | None = None
     history: list[dict[str, float]] = []
     model.train()
     total_epochs = int(args.train_epochs)
@@ -468,11 +668,21 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
         losses = []
         running_loss = 0.0
         running_psnr = 0.0
+        running_init_psnr = 0.0
         samples_seen = 0
         total_batches = max(1, math.ceil(len(order) / batch_size))
-        refresh_every = max(1, total_batches // 100)
+        refresh_every = max(1, math.ceil(total_batches / 20))
         epoch_started = time.perf_counter()
-        for batch_number, offset in enumerate(range(0, len(order), batch_size), start=1):
+        batch_offsets = range(0, len(order), batch_size)
+        progress = progress_iter(
+            batch_offsets,
+            total=total_batches,
+            desc=f"train epoch {epoch:03d}/{total_epochs:03d}",
+            unit="batch",
+            dynamic_ncols=True,
+            leave=False,
+        )
+        for batch_number, offset in enumerate(progress, start=1):
             batch_paths = [train_paths[index] for index in order[offset : offset + batch_size]]
             x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
             rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
@@ -485,16 +695,37 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
             if args.train_data_weight > 0.0:
                 loss = loss + float(args.train_data_weight) * amplitude_data_loss(x_hat, y, operator)
             optimizer.zero_grad(set_to_none=True)
+            if not torch.isfinite(loss).item():
+                _warn_skipped_batch(epoch, batch_number, "non-finite loss")
+                continue
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), float(args.grad_clip))
+            grad_norm = torch.nn.utils.clip_grad_norm_(
+                trainable_parameters,
+                float(args.grad_clip),
+                error_if_nonfinite=False,
+            )
+            if not torch.isfinite(grad_norm).item():
+                optimizer.zero_grad(set_to_none=True)
+                _warn_skipped_batch(epoch, batch_number, "non-finite gradient norm")
+                continue
             optimizer.step()
+            if _has_nonfinite_parameters(model):
+                raise FloatingPointError(f"Non-finite model parameter after epoch {epoch} batch {batch_number}.")
             loss_value = float(loss.detach().cpu())
             losses.append(loss_value)
             running_loss += loss_value
             batch_count = int(x_true.shape[0])
+            batch_init_psnr = compute_global_phase_psnr(x0.detach(), x_true)
             batch_psnr = compute_global_phase_psnr(x_hat.detach(), x_true)
+            running_init_psnr += batch_init_psnr * batch_count
             running_psnr += batch_psnr * batch_count
             samples_seen += batch_count
+            if tqdm is not None:
+                progress.set_postfix(
+                    loss=f"{running_loss / max(1, batch_number):.4f}",
+                    psnr=f"{running_psnr / max(1, samples_seen):.2f}dB",
+                    init=f"{running_init_psnr / max(1, samples_seen):.2f}dB",
+                )
             if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
                 _print_train_progress(
                     epoch=epoch,
@@ -503,13 +734,22 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
                     total_batches=total_batches,
                     loss=running_loss / batch_number,
                     psnr=running_psnr / max(1, samples_seen),
+                    batch_psnr=batch_psnr,
+                    init_psnr=batch_init_psnr,
                     started_at=epoch_started,
                 )
         row = {
             "epoch": float(epoch),
-            "loss": float(mean(losses)),
+            "loss": float(mean(losses)) if losses else float("nan"),
+            "init_phase_psnr_db": float(running_init_psnr / max(1, samples_seen)),
             "phase_psnr_db": float(running_psnr / max(1, samples_seen)),
         }
+        row.update(_fixed_operator_monitor(args, model, operator, initializer, cfg, monitor_paths, cdtype, device))
+        monitor_psnr = float(row.get("monitor_phase_psnr_db", row["phase_psnr_db"]))
+        if math.isfinite(monitor_psnr) and monitor_psnr > best_monitor_psnr:
+            best_monitor_psnr = monitor_psnr
+            best_epoch = epoch
+            best_state = _clone_trainable_state(model)
         history.append(row)
         _print_train_progress(
             epoch=epoch,
@@ -518,8 +758,26 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
             total_batches=total_batches,
             loss=row["loss"],
             psnr=row["phase_psnr_db"],
+            init_psnr=row["init_phase_psnr_db"],
             started_at=epoch_started,
             final=True,
+        )
+        if "monitor_phase_psnr_db" in row:
+            print(
+                f"[train] epoch {epoch:03d}/{total_epochs:03d} monitor "
+                f"psnr={row['monitor_phase_psnr_db']:.2f}dB "
+                f"init={row['monitor_init_phase_psnr_db']:.2f}dB "
+                f"delta={row['monitor_delta_psnr_db']:+.2f}dB "
+                f"best_epoch={best_epoch:03d} best_psnr={best_monitor_psnr:.2f}dB",
+                flush=True,
+            )
+    if best_state is not None:
+        _restore_trainable_state(model, best_state)
+        _mark_selected_epoch(history, best_epoch)
+        print(
+            f"[train] restored best epoch {best_epoch:03d} "
+            f"by monitor_psnr={best_monitor_psnr:.2f}dB",
+            flush=True,
         )
     return history
 
@@ -529,9 +787,18 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
     if not train_paths:
         raise ValueError("No training samples selected.")
     print(f"[train] using {len(train_paths)} images from split={args.train_split}", flush=True)
-    trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    trainable_named_parameters = [(name, parameter) for name, parameter in model.named_parameters() if parameter.requires_grad]
+    trainable_mask_names = [name for name, _ in trainable_named_parameters if "mask" in name.lower()]
+    if trainable_mask_names:
+        raise RuntimeError(f"B9 coded apertures must stay fixed, but these mask parameters are trainable: {trainable_mask_names}")
+    print("[train] coded apertures are fixed; training only the unrolled reconstructor.", flush=True)
+    trainable_parameters = [parameter for _, parameter in trainable_named_parameters]
     optimizer = torch.optim.AdamW(trainable_parameters, lr=float(args.train_lr), weight_decay=float(args.train_weight_decay))
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral") if int(args.init_power_iters) > 0 else None
+    initializer = INITIALIZER_REGISTRY.build(cfg.init) if int(args.init_power_iters) > 0 else None
+    monitor_paths = train_paths[: max(1, min(len(train_paths), max(1, int(args.train_batch_size))))]
+    best_epoch = 0
+    best_monitor_psnr = -float("inf")
+    best_state: dict[str, torch.Tensor] | None = None
     history: list[dict[str, float]] = []
     model.train()
     total_epochs = int(args.train_epochs)
@@ -543,17 +810,27 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
         losses = []
         running_loss = 0.0
         running_psnr = 0.0
+        running_init_psnr = 0.0
         samples_seen = 0
         total_batches = max(1, math.ceil(len(order) / batch_size))
-        refresh_every = max(1, total_batches // 100)
+        refresh_every = max(1, math.ceil(total_batches / 20))
         epoch_started = time.perf_counter()
-        for batch_number, offset in enumerate(range(0, len(order), batch_size), start=1):
+        batch_offsets = range(0, len(order), batch_size)
+        progress = progress_iter(
+            batch_offsets,
+            total=total_batches,
+            desc=f"train epoch {epoch:03d}/{total_epochs:03d}",
+            unit="batch",
+            dynamic_ncols=True,
+            leave=False,
+        )
+        for batch_number, offset in enumerate(progress, start=1):
             batch_paths = [train_paths[index] for index in order[offset : offset + batch_size]]
             x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
             operator = model.operator()
             rng = torch.Generator(device=x_true.device) if x_true.is_cuda else torch.Generator()
             rng.manual_seed(int(args.seed) + epoch * 1000 + offset)
-            y = operator.measure(x_true, snr_db=args.train_snr_db, rng=rng)
+            y = operator.measure(x_true, snr_db=args.train_snr_db, rng=rng).detach()
             with torch.no_grad():
                 if initializer is None:
                     x0 = model.initial_estimate(y, operator, float(args.eps))
@@ -564,16 +841,37 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
             if args.train_data_weight > 0.0:
                 loss = loss + float(args.train_data_weight) * amplitude_data_loss(x_hat, y, operator)
             optimizer.zero_grad(set_to_none=True)
+            if not torch.isfinite(loss).item():
+                _warn_skipped_batch(epoch, batch_number, "non-finite loss")
+                continue
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), float(args.grad_clip))
+            grad_norm = torch.nn.utils.clip_grad_norm_(
+                trainable_parameters,
+                float(args.grad_clip),
+                error_if_nonfinite=False,
+            )
+            if not torch.isfinite(grad_norm).item():
+                optimizer.zero_grad(set_to_none=True)
+                _warn_skipped_batch(epoch, batch_number, "non-finite gradient norm")
+                continue
             optimizer.step()
+            if _has_nonfinite_parameters(model):
+                raise FloatingPointError(f"Non-finite model parameter after epoch {epoch} batch {batch_number}.")
             loss_value = float(loss.detach().cpu())
             losses.append(loss_value)
             running_loss += loss_value
             batch_count = int(x_true.shape[0])
+            batch_init_psnr = compute_global_phase_psnr(x0.detach(), x_true)
             batch_psnr = compute_global_phase_psnr(x_hat.detach(), x_true)
+            running_init_psnr += batch_init_psnr * batch_count
             running_psnr += batch_psnr * batch_count
             samples_seen += batch_count
+            if tqdm is not None:
+                progress.set_postfix(
+                    loss=f"{running_loss / max(1, batch_number):.4f}",
+                    psnr=f"{running_psnr / max(1, samples_seen):.2f}dB",
+                    init=f"{running_init_psnr / max(1, samples_seen):.2f}dB",
+                )
             if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
                 _print_train_progress(
                     epoch=epoch,
@@ -582,13 +880,22 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
                     total_batches=total_batches,
                     loss=running_loss / batch_number,
                     psnr=running_psnr / max(1, samples_seen),
+                    batch_psnr=batch_psnr,
+                    init_psnr=batch_init_psnr,
                     started_at=epoch_started,
                 )
         row = {
             "epoch": float(epoch),
-            "loss": float(mean(losses)),
+            "loss": float(mean(losses)) if losses else float("nan"),
+            "init_phase_psnr_db": float(running_init_psnr / max(1, samples_seen)),
             "phase_psnr_db": float(running_psnr / max(1, samples_seen)),
         }
+        row.update(_mask_model_monitor(args, model, initializer, cfg, monitor_paths, cdtype, device))
+        monitor_psnr = float(row.get("monitor_phase_psnr_db", row["phase_psnr_db"]))
+        if math.isfinite(monitor_psnr) and monitor_psnr > best_monitor_psnr:
+            best_monitor_psnr = monitor_psnr
+            best_epoch = epoch
+            best_state = _clone_trainable_state(model)
         history.append(row)
         _print_train_progress(
             epoch=epoch,
@@ -597,8 +904,26 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
             total_batches=total_batches,
             loss=row["loss"],
             psnr=row["phase_psnr_db"],
+            init_psnr=row["init_phase_psnr_db"],
             started_at=epoch_started,
             final=True,
+        )
+        if "monitor_phase_psnr_db" in row:
+            print(
+                f"[train] epoch {epoch:03d}/{total_epochs:03d} monitor "
+                f"psnr={row['monitor_phase_psnr_db']:.2f}dB "
+                f"init={row['monitor_init_phase_psnr_db']:.2f}dB "
+                f"delta={row['monitor_delta_psnr_db']:+.2f}dB "
+                f"best_epoch={best_epoch:03d} best_psnr={best_monitor_psnr:.2f}dB",
+                flush=True,
+            )
+    if best_state is not None:
+        _restore_trainable_state(model, best_state)
+        _mark_selected_epoch(history, best_epoch)
+        print(
+            f"[train] restored best epoch {best_epoch:03d} "
+            f"by monitor_psnr={best_monitor_psnr:.2f}dB",
+            flush=True,
         )
     return history
 
@@ -664,7 +989,7 @@ def evaluate_fixed_operator_model(
     selected_paths = image_paths[args.start_index : args.start_index + args.max_samples]
     if not selected_paths:
         raise ValueError("No samples selected.")
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
+    initializer = INITIALIZER_REGISTRY.build(cfg.init)
     rows: list[dict[str, object]] = []
     recon_dir = output_dir / "reconstructions"
     figure_dir = output_dir / "figures"
@@ -673,7 +998,14 @@ def evaluate_fixed_operator_model(
     if args.save_figures:
         figure_dir.mkdir(parents=True, exist_ok=True)
     model.eval()
-    for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
+    eval_progress = progress_iter(
+        enumerate(selected_paths, start=args.start_index),
+        total=len(selected_paths),
+        desc=f"eval {report_fields['baseline_id']}",
+        unit="sample",
+        dynamic_ncols=True,
+    )
+    for sample_index, image_path in eval_progress:
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
         y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
         tic = time.perf_counter()
@@ -722,6 +1054,8 @@ def evaluate_fixed_operator_model(
                 },
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
+        if tqdm is not None:
+            eval_progress.set_postfix(psnr=f"{row['phase_psnr_db']:.2f}dB")
         print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
     report = {
         **report_fields,
@@ -775,9 +1109,16 @@ def evaluate_mask_model(
         recon_dir.mkdir(parents=True, exist_ok=True)
     if args.save_figures:
         figure_dir.mkdir(parents=True, exist_ok=True)
-    initializer = INITIALIZER_REGISTRY.build("truncated_spectral") if int(args.init_power_iters) > 0 else None
+    initializer = INITIALIZER_REGISTRY.build(cfg.init) if int(args.init_power_iters) > 0 else None
     model.eval()
-    for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
+    eval_progress = progress_iter(
+        enumerate(selected_paths, start=args.start_index),
+        total=len(selected_paths),
+        desc=f"eval {report_fields['baseline_id']}",
+        unit="sample",
+        dynamic_ncols=True,
+    )
+    for sample_index, image_path in eval_progress:
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
         operator = model.operator()
         y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
@@ -830,8 +1171,10 @@ def evaluate_mask_model(
                 },
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
+        if tqdm is not None:
+            eval_progress.set_postfix(psnr=f"{row['phase_psnr_db']:.2f}dB")
         print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
-    masks = torch.remainder(model.mask_phase.detach() + math.pi, 2.0 * math.pi) - math.pi
+    masks = model.phase_masks().detach()
     report = {
         **report_fields,
         "noise_model": f"snr_db={args.snr_db}",
@@ -843,7 +1186,9 @@ def evaluate_mask_model(
             "train_batch_size": int(args.train_batch_size),
             "train_lr": float(args.train_lr),
             "checkpoint": str(args.checkpoint),
-            "learned_mask": True,
+            "learned_mask": False,
+            "train_coded_apertures": False,
+            "mask_design": str(getattr(args, "mask_design", "gaussian")),
             "history": training_history or [],
             "unrolled_denoiser": str(getattr(args, "unrolled_denoiser", "drunet")),
             "drunet_pretrained": str(getattr(args, "drunet_pretrained", "")),
@@ -866,11 +1211,25 @@ def run_fixed_operator_baseline(args, model_factory: Callable, report_fields: di
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     prior_name = "frozen_pretrained_drunet" if str(args.unrolled_denoiser) == "drunet" else str(args.unrolled_denoiser)
-    cfg = build_config(args, device, str(report_fields["baseline_id"]), "truncated_spectral", solver, prior_name)
-    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
+    init_name = str(getattr(args, "init", "truncated_spectral"))
+    cfg = build_config(args, device, str(report_fields["baseline_id"]), init_name, solver, prior_name)
+    operator, masks = make_operator(
+        args.image_size,
+        args.num_masks,
+        args.seed,
+        dtype,
+        cdtype,
+        device,
+        getattr(args, "mask_design", "gaussian"),
+    )
     model = model_factory(args).to(device)
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
     loaded = maybe_load_checkpoint(model, str(checkpoint_path), device)
+    if args.eval_only and checkpoint_path.exists() and not loaded:
+        raise RuntimeError(
+            f"Checkpoint exists but is incompatible with the selected mask/operator: {checkpoint_path}. "
+            "Use matching --mask-design/--seed/--num-masks, or retrain this baseline."
+        )
     history = []
     if not args.eval_only and (not loaded or args.retrain):
         history = train_fixed_operator_model(args, model, operator, cfg, dtype, cdtype, device)
@@ -894,7 +1253,17 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     prior_name = "frozen_pretrained_drunet" if str(args.unrolled_denoiser) == "drunet" else str(args.unrolled_denoiser)
-    cfg = build_config(args, device, str(report_fields["baseline_id"]), "learned_adjoint", "unrolled_mask_pr", prior_name)
+    init_name = str(getattr(args, "init", "truncated_spectral"))
+    cfg = build_config(args, device, str(report_fields["baseline_id"]), init_name, "unrolled_mask_pr", prior_name)
+    _, masks = make_operator(
+        args.image_size,
+        args.num_masks,
+        args.seed,
+        dtype,
+        cdtype,
+        device,
+        getattr(args, "mask_design", "gaussian"),
+    )
     model = SingleSnapshotMaskNet(
         image_size=args.image_size,
         dtype=dtype,
@@ -910,6 +1279,7 @@ def run_mask_baseline(args, report_fields: dict[str, object], title_prefix: str)
         drunet_sigma=args.drunet_sigma,
         drunet_max_batch=args.drunet_max_batch,
         drunet_domain=args.drunet_domain,
+        masks=masks,
     ).to(device)
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "checkpoint.pt"
     loaded = maybe_load_checkpoint(model, str(checkpoint_path), device)

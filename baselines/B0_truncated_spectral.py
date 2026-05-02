@@ -42,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B0_truncated_spectral")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default= 4)
+    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default= 4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
@@ -124,16 +125,24 @@ def make_operator(
     dtype: torch.dtype,
     cdtype: torch.dtype,
     device: torch.device,
+    mask_design: str = "gaussian",
 ) -> tuple[CDPOperator, torch.Tensor]:
     rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
     rng.manual_seed(int(seed))
-    masks = gen_random_gaussian_masks(
-        rng=rng,
-        n=image_size,
-        snapshots=num_masks,
-        dtype=dtype,
-        device=device,
-    )
+    if mask_design == "gaussian":
+        masks = gen_random_gaussian_masks(
+            rng=rng,
+            n=image_size,
+            snapshots=num_masks,
+            dtype=dtype,
+            device=device,
+        )
+    elif mask_design == "uniform_phase":
+        masks = torch.empty((num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
+            -math.pi, math.pi, generator=rng
+        )
+    else:
+        raise ValueError(f"Unknown mask_design={mask_design!r}.")
     operator = CDPOperator(
         masks=masks,
         dtype=dtype,
@@ -163,6 +172,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         prior="none",
         image_size=args.image_size,
         num_masks=args.num_masks,
+        mask_type=args.mask_design,
         max_iters=0,
         init_power_iters=args.init_power_iters,
         init_project=args.init_project,
@@ -371,6 +381,7 @@ def main() -> None:
         dtype=dtype,
         cdtype=cdtype,
         device=device,
+        mask_design=args.mask_design,
     )
     initializer = INITIALIZER_REGISTRY.build("truncated_spectral")
     rows: list[dict[str, object]] = []

@@ -67,8 +67,8 @@ def trials() -> list[Trial]:
     for iters in ["300", "500", "750", "1000"]:
         out.append(
             Trial(
-                "B3A",
-                "baselines/B3A_bregman_raf.py",
+                "B3B",
+                "baselines/B3B_bregman_raf.py",
                 f"l2_step025_iters{iters}",
                 ("--max-iters", iters, "--step-size", "0.25", "--init-bregman-divergence", "l2"),
             )
@@ -76,8 +76,8 @@ def trials() -> list[Trial]:
     for step in ["0.35", "0.5", "0.75", "1.0"]:
         out.append(
             Trial(
-                "B3A",
-                "baselines/B3A_bregman_raf.py",
+                "B3B",
+                "baselines/B3B_bregman_raf.py",
                 f"l2_step{step}_iters250",
                 ("--max-iters", "250", "--step-size", step, "--init-bregman-divergence", "l2"),
             )
@@ -87,7 +87,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B4",
-                "baselines/B4_robust_tv.py",
+                "baselines/B4A_robust_tv.py",
                 f"lad_rho01_iters{iters}",
                 ("--max-iters", iters, "--admm-rho", "0.1", "--robust-loss", "lad"),
             )
@@ -96,7 +96,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B4",
-                "baselines/B4_robust_tv.py",
+                "baselines/B4A_robust_tv.py",
                 f"lad_rho{rho}_iters10",
                 ("--max-iters", "10", "--admm-rho", rho, "--robust-loss", "lad"),
             )
@@ -106,7 +106,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B5",
-                "baselines/B5_phasemax.py",
+                "baselines/B5A_phasemax.py",
                 f"step01_iters{iters}",
                 ("--max-iters", iters, "--step-size", "0.1", "--phasemax-step", "0.1"),
             )
@@ -115,7 +115,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B5",
-                "baselines/B5_phasemax.py",
+                "baselines/B5A_phasemax.py",
                 f"step{step}_iters5",
                 ("--max-iters", "5", "--step-size", step, "--phasemax-step", step),
             )

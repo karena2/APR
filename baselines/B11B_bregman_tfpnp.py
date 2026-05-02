@@ -7,7 +7,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from baselines.B3_raf import main  # noqa: E402
+from baselines.B11A_tfpnp import main  # noqa: E402
 
 
 def _has_option(argv: list[str], *names: str) -> bool:
@@ -18,12 +18,18 @@ if __name__ == "__main__":
     argv = sys.argv[1:]
     if not _has_option(argv, "--init"):
         sys.argv.extend(["--init", "bregman_spectral"])
-    if not _has_option(argv, "--max-iters"):
-        sys.argv.extend(["--max-iters", "250"])
-    if not _has_option(argv, "--step-size"):
-        sys.argv.extend(["--step-size", "0.25"])
     if not _has_option(argv, "--init-bregman-divergence"):
         sys.argv.extend(["--init-bregman-divergence", "l2"])
+    if not _has_option(argv, "--init-bregman-tail"):
+        sys.argv.extend(["--init-bregman-tail", "upper"])
+    if not _has_option(argv, "--init-bregman-keep-frac"):
+        sys.argv.extend(["--init-bregman-keep-frac", "0.5"])
+    if not _has_option(argv, "--denoiser"):
+        sys.argv.extend(["--denoiser", "identity"])
+    if not _has_option(argv, "--max-episode-steps"):
+        sys.argv.extend(["--max-episode-steps", "1"])
+    if not _has_option(argv, "--action-pack"):
+        sys.argv.extend(["--action-pack", "1"])
     if not _has_option(argv, "--save-dir"):
-        sys.argv.extend(["--save-dir", "./runs/baselines/B3A_bregman_raf"])
+        sys.argv.extend(["--save-dir", "./runs/baselines/B11B_bregman_tfpnp"])
     main()

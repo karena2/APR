@@ -33,6 +33,13 @@ class AlgoRLConfig:
     entropy_beta: float = 1e-3
     value_coef: float = 0.5
     beta_clip: float = 1e-4
+    gae_lambda: float = 0.95
+    ppo_clip: float = 0.2
+    ppo_epochs: int = 4
+    ppo_minibatch_size: int = 256
+    max_grad_norm: float = 0.5
+    target_kl: float = 0.03
+    normalize_advantages: bool = True
 
 
 class AlgorithmRLRollout:
@@ -60,8 +67,11 @@ class AlgorithmRLRollout:
             {
                 "algo": info["algo"].detach(),
                 "alpha": info["alpha"].detach(),
+                "alpha_unit": info["alpha_unit"].detach(),
                 "lambd": info["lambd"].detach(),
+                "lambda_unit": info["lambda_unit"].detach(),
                 "rho": info["rho"].detach(),
+                "rho_unit": info["rho_unit"].detach(),
             }
         )
 
@@ -79,6 +89,28 @@ class AlgorithmRLRollout:
 
         returns.reverse()
         return torch.stack([value.squeeze() for value in returns])
+
+    def compute_gae_returns(self, discount: float, gae_lambda: float) -> Tuple[torch.Tensor, torch.Tensor]:
+        if not self.rewards:
+            empty = torch.tensor([], device=self.device)
+            return empty, empty
+
+        rewards = torch.stack([reward.reshape(()) for reward in self.rewards]).to(self.device)
+        values = torch.stack([value.detach().reshape(()) for value in self.values]).to(self.device)
+        dones = torch.tensor(self.dones, device=self.device, dtype=torch.float32)
+        advantages = torch.zeros_like(rewards)
+        next_value = torch.zeros((), device=self.device)
+        next_advantage = torch.zeros((), device=self.device)
+
+        for idx in reversed(range(rewards.numel())):
+            nonterminal = 1.0 - dones[idx]
+            delta = rewards[idx] + discount * next_value * nonterminal - values[idx]
+            next_advantage = delta + discount * gae_lambda * nonterminal * next_advantage
+            advantages[idx] = next_advantage
+            next_value = values[idx]
+
+        returns = advantages + values
+        return advantages, returns
 
 
 class AlgorithmPolicy(nn.Module):
@@ -161,35 +193,134 @@ class AlgorithmController(nn.Module):
         return {
             "algo": algo_sample,
             "alpha": alpha,
+            "alpha_unit": alpha_unit,
             "lambd": lambd,
+            "lambda_unit": lambda_unit,
             "rho": rho,
+            "rho_unit": rho_unit,
             "logprob": logprob,
             "entropy": entropy,
             "value": out["value"].squeeze(0),
         }
 
+    def _evaluate_actions(
+        self,
+        observations: torch.Tensor,
+        algo_actions: torch.Tensor,
+        alpha_units: torch.Tensor,
+        lambda_units: torch.Tensor,
+        rho_units: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        observations = torch.nan_to_num(observations, nan=0.0, posinf=1e3, neginf=-1e3)
+        out = self.policy(observations)
+
+        algo_dist = Categorical(logits=out["algo_logits"])
+        alpha_raw = F.softplus(out["alpha_params"]) + self.config.beta_clip
+        alpha_dist = Beta(alpha_raw[..., 0], alpha_raw[..., 1])
+        lambda_raw = F.softplus(out["lambda_params"]) + self.config.beta_clip
+        lambda_dist = Beta(lambda_raw[..., 0], lambda_raw[..., 1])
+        rho_raw = F.softplus(out["rho_params"]) + self.config.beta_clip
+        rho_dist = Beta(rho_raw[..., 0], rho_raw[..., 1])
+
+        eps = self.config.beta_clip
+        alpha_units = torch.clamp(alpha_units, eps, 1.0 - eps)
+        lambda_units = torch.clamp(lambda_units, eps, 1.0 - eps)
+        rho_units = torch.clamp(rho_units, eps, 1.0 - eps)
+
+        logprob = (
+            algo_dist.log_prob(algo_actions.long())
+            + alpha_dist.log_prob(alpha_units)
+            + lambda_dist.log_prob(lambda_units)
+            + rho_dist.log_prob(rho_units)
+        )
+        entropy = algo_dist.entropy() + alpha_dist.entropy() + lambda_dist.entropy() + rho_dist.entropy()
+        return logprob, entropy, out["value"]
+
     def update_policy(self, rollout: AlgorithmRLRollout, optimizer: torch.optim.Optimizer) -> Dict[str, float]:
-        returns = rollout.compute_returns(self.config.discount)
+        advantages, returns = rollout.compute_gae_returns(self.config.discount, self.config.gae_lambda)
         if returns.numel() == 0:
-            return {"loss": 0.0, "policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0}
+            return {
+                "loss": 0.0,
+                "policy_loss": 0.0,
+                "value_loss": 0.0,
+                "entropy": 0.0,
+                "approx_kl": 0.0,
+                "clip_fraction": 0.0,
+            }
 
-        log_probs = torch.stack(rollout.log_probs)
-        values = torch.stack(rollout.values)
-        advantages = returns.detach() - values.detach()
-        policy_loss = -(log_probs * advantages).mean()
-        value_loss = F.mse_loss(values, returns)
-        entropy = torch.stack(rollout.entropies).mean()
-        loss = policy_loss + self.config.value_coef * value_loss - self.config.entropy_beta * entropy
+        device = next(self.parameters()).device
+        observations = torch.stack([obs.to(device) for obs in rollout.observations])
+        old_log_probs = torch.stack([logp.detach().reshape(()) for logp in rollout.log_probs]).to(device)
+        returns = returns.detach().to(device)
+        advantages = advantages.detach().to(device)
 
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
+        if self.config.normalize_advantages and advantages.numel() > 1:
+            advantages = (advantages - advantages.mean()) / (advantages.std(unbiased=False) + 1e-8)
+
+        algo_actions = torch.stack([action["algo"].reshape(()) for action in rollout.actions]).to(device)
+        alpha_units = torch.stack([action["alpha_unit"].reshape(()) for action in rollout.actions]).to(device)
+        lambda_units = torch.stack([action["lambda_unit"].reshape(()) for action in rollout.actions]).to(device)
+        rho_units = torch.stack([action["rho_unit"].reshape(()) for action in rollout.actions]).to(device)
+
+        num_steps = returns.numel()
+        minibatch_size = min(max(int(self.config.ppo_minibatch_size), 1), num_steps)
+        last_loss = torch.tensor(0.0, device=device)
+        last_policy_loss = torch.tensor(0.0, device=device)
+        last_value_loss = torch.tensor(0.0, device=device)
+        last_entropy = torch.tensor(0.0, device=device)
+        last_approx_kl = torch.tensor(0.0, device=device)
+        last_clip_fraction = torch.tensor(0.0, device=device)
+
+        for _ in range(max(int(self.config.ppo_epochs), 1)):
+            permutation = torch.randperm(num_steps, device=device)
+            stop_early = False
+            for start in range(0, num_steps, minibatch_size):
+                idx = permutation[start : start + minibatch_size]
+                new_log_probs, entropy, values = self._evaluate_actions(
+                    observations[idx],
+                    algo_actions[idx],
+                    alpha_units[idx],
+                    lambda_units[idx],
+                    rho_units[idx],
+                )
+                log_ratio = new_log_probs - old_log_probs[idx]
+                ratio = torch.exp(log_ratio)
+                unclipped = ratio * advantages[idx]
+                clipped = torch.clamp(ratio, 1.0 - self.config.ppo_clip, 1.0 + self.config.ppo_clip) * advantages[idx]
+                policy_loss = -torch.min(unclipped, clipped).mean()
+                value_loss = F.mse_loss(values, returns[idx])
+                entropy_loss = entropy.mean()
+                loss = policy_loss + self.config.value_coef * value_loss - self.config.entropy_beta * entropy_loss
+
+                optimizer.zero_grad()
+                loss.backward()
+                if self.config.max_grad_norm is not None and self.config.max_grad_norm > 0:
+                    torch.nn.utils.clip_grad_norm_(self.parameters(), self.config.max_grad_norm)
+                optimizer.step()
+
+                with torch.no_grad():
+                    approx_kl = ((ratio - 1.0) - log_ratio).mean()
+                    clip_fraction = ((ratio - 1.0).abs() > self.config.ppo_clip).float().mean()
+                last_loss = loss.detach()
+                last_policy_loss = policy_loss.detach()
+                last_value_loss = value_loss.detach()
+                last_entropy = entropy_loss.detach()
+                last_approx_kl = approx_kl.detach()
+                last_clip_fraction = clip_fraction.detach()
+
+                if self.config.target_kl > 0 and approx_kl.item() > self.config.target_kl:
+                    stop_early = True
+                    break
+            if stop_early:
+                break
 
         return {
-            "loss": loss.item(),
-            "policy_loss": policy_loss.item(),
-            "value_loss": value_loss.item(),
-            "entropy": entropy.item(),
+            "loss": last_loss.item(),
+            "policy_loss": last_policy_loss.item(),
+            "value_loss": last_value_loss.item(),
+            "entropy": last_entropy.item(),
+            "approx_kl": last_approx_kl.item(),
+            "clip_fraction": last_clip_fraction.item(),
         }
 
 
@@ -407,8 +538,11 @@ class AlgorithmSwitcherPnP(dinv.models.Reconstructor):
                 action_info = {
                     "algo": torch.tensor(algo_idx, device=x_k.device),
                     "alpha": alpha_act.detach(),
+                    "alpha_unit": action["alpha_unit"].detach(),
                     "lambd": lambda_act.detach(),
+                    "lambda_unit": action["lambda_unit"].detach(),
                     "rho": rho_act.detach(),
+                    "rho_unit": action["rho_unit"].detach(),
                     "logprob": action["logprob"],
                     "entropy": action["entropy"],
                     "value": action["value"],

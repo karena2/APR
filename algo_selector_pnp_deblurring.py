@@ -60,6 +60,7 @@ def train_controller(
     switcher: AlgorithmSwitcherPnP,
     controller: AlgorithmController,
     trainloader,
+    eval_loader,
     physics,
     args,
     device: torch.device,
@@ -91,13 +92,16 @@ def train_controller(
                 policy=f"{stats['policy_loss']:.4f}",
                 value=f"{stats['value_loss']:.4f}",
                 entropy=f"{stats['entropy']:.4f}",
+                kl=f"{stats['approx_kl']:.4f}",
+                clip=f"{stats['clip_fraction']:.3f}",
             )
         pbar.close()
+        evaluate_epoch_performance(switcher, eval_loader, physics, device, epoch=ep + 1)
         _save_controller_checkpoint(controller, optimizer, args, epoch=ep + 1)
     _save_controller_checkpoint(controller, optimizer, args)
 
 
-def evaluate(switcher: AlgorithmSwitcherPnP, physics, args, device: torch.device):
+def build_eval_loader(args):
     eval_transform = transforms.Compose(
         [
             transforms.ToTensor(),
@@ -105,8 +109,70 @@ def evaluate(switcher: AlgorithmSwitcherPnP, physics, args, device: torch.device
             transforms.Grayscale() if args.grayscale else transforms.Lambda(lambda x: x),
         ]
     )
-    set5_dataset = ImageDataset(args.eval_dir, transform=eval_transform)
-    set5_loader = DataLoader(set5_dataset, batch_size=1, shuffle=False)
+    max_images = args.rl_eval_max_images if args.rl_eval_max_images > 0 else None
+    dataset = ImageDataset(args.eval_dir, transform=eval_transform, max_images=max_images)
+    if len(dataset) == 0:
+        raise RuntimeError(f"No evaluation images found in {args.eval_dir}.")
+    return DataLoader(dataset, batch_size=1, shuffle=False)
+
+
+def evaluate_epoch_performance(
+    switcher: AlgorithmSwitcherPnP,
+    eval_loader,
+    physics,
+    device: torch.device,
+    epoch: int,
+):
+    psnr_metric = dinv.metric.PSNR()
+    was_training = switcher.controller.training if switcher.controller is not None else False
+    if switcher.controller is not None:
+        switcher.controller.eval()
+
+    pgd_scores = []
+    rl_scores = []
+    for x_eval in eval_loader:
+        x_eval = x_eval.to(device)
+        y = physics(x_eval)
+        x0 = physics.A_adjoint(y)
+
+        x_hat_pgd, _ = switcher(
+            x0,
+            y,
+            physics,
+            mode="fixed",
+            fixed_algo="pgd",
+            fixed_params={"alpha": switcher.default_alpha, "lambd": switcher.default_lambda, "rho": switcher.default_rho},
+            store_history=False,
+        )
+        x_hat_rl, _ = switcher(
+            x0,
+            y,
+            physics,
+            mode="rl",
+            controller=switcher.controller,
+            rollout=None,
+            gt=x_eval,
+            deterministic=True,
+            store_history=False,
+        )
+        pgd_scores.append(psnr_metric(torch.clamp(x_hat_pgd, 0.0, 1.0), x_eval).mean().item())
+        rl_scores.append(psnr_metric(torch.clamp(x_hat_rl, 0.0, 1.0), x_eval).mean().item())
+
+    if switcher.controller is not None and was_training:
+        switcher.controller.train()
+
+    pgd_mean = sum(pgd_scores) / max(len(pgd_scores), 1)
+    rl_mean = sum(rl_scores) / max(len(rl_scores), 1)
+    per_image = ", ".join(f"{score:.2f}" for score in rl_scores)
+    print(
+        f"Epoch {epoch} eval on {len(rl_scores)} images: "
+        f"PGD mean={pgd_mean:.2f} dB | AlgorithmSwitcherPnP RL mean={rl_mean:.2f} dB | "
+        f"RL per-image=[{per_image}]"
+    )
+
+
+def evaluate(switcher: AlgorithmSwitcherPnP, physics, args, device: torch.device):
+    set5_loader = build_eval_loader(args)
     psnr_metric = dinv.metric.PSNR()
 
     results = []
@@ -245,6 +311,12 @@ def main(args):
         discount=args.rl_discount,
         entropy_beta=args.rl_entropy_beta,
         value_coef=args.rl_value_coef,
+        gae_lambda=args.rl_gae_lambda,
+        ppo_clip=args.rl_ppo_clip,
+        ppo_epochs=args.rl_ppo_epochs,
+        ppo_minibatch_size=args.rl_ppo_minibatch_size,
+        max_grad_norm=args.rl_max_grad_norm,
+        target_kl=args.rl_target_kl,
     )
     controller = AlgorithmController(algo_names=list(AlgorithmSwitcherPnP.DEFAULT_ALGOS), config=cfg, device=device)
     switcher = AlgorithmSwitcherPnP(
@@ -264,8 +336,9 @@ def main(args):
         if missing or unexpected:
             print(f"Loaded controller with missing={missing} unexpected={unexpected}")
 
+    eval_loader = build_eval_loader(args)
     if args.rl_episodes > 0 and not args.eval_only:
-        train_controller(switcher, controller, trainloader, physics, args, device)
+        train_controller(switcher, controller, trainloader, eval_loader, physics, args, device)
 
     evaluate(switcher, physics, args, device)
 
@@ -275,13 +348,15 @@ if __name__ == "__main__":
     parser.add_argument("--cr", type=float, default=1.0, help="Unused for deblurring, kept for compatibility.")
     parser.add_argument("--n", type=int, default=128, help="Image size n x n.")
     parser.add_argument("--sigma", type=float, default=0.0, help="Gaussian noise level added to the blurred measurements.")
-    parser.add_argument("--dataset", type=str, default="celeba", help="Dataset (celeba, mnist, fashionmnist, cifar10, div2k).")
-    parser.add_argument("--batch_size", type=int, default=15, help="Batch size.")
+    parser.add_argument("--dataset", type=str, default="places", help="Dataset (celeba, mnist, fashionmnist, cifar10, div2k).")
+    parser.add_argument("--train_dir", type=str, default=None, help="Optional local/image directory for custom Places training images.")
+    parser.add_argument("--test_dir", type=str, default=None, help="Optional local/image directory for custom Places test images.")
+    parser.add_argument("--batch_size", type=int, default=900, help="Batch size.")
     parser.add_argument("--grayscale", action="store_true", help="Use grayscale images.")
-    parser.add_argument("--max_iter", type=int, default=1000, help="Iterations per reconstruction.")
+    parser.add_argument("--max_iter", type=int, default=500, help="Iterations per reconstruction.")
     parser.add_argument("--lambd", type=float, default=0.01, help="Base regularization weight for PnP denoiser.")
     parser.add_argument("--base_rho", type=float, default=0.9, help="Base relaxation for splitting methods.")
-    parser.add_argument("--blur_sigma", type=float, default=1.0, help="Gaussian blur sigma (pixels).")
+    parser.add_argument("--blur_sigma", type=float, default=3.0, help="Gaussian blur sigma (pixels).")
     parser.add_argument("--rl_episodes", type=int, default=10, help="Number of RL training epochs.")
     parser.add_argument("--rl_lr", type=float, default=1e-5, help="RL learning rate.")
     parser.add_argument("--rl_max_samples", type=int, default=5000, help="Max samples per RL epoch.")
@@ -291,10 +366,17 @@ if __name__ == "__main__":
     parser.add_argument("--rl_discount", type=float, default=0.95, help="Discount factor.")
     parser.add_argument("--rl_entropy_beta", type=float, default=1e-3, help="Entropy regularization.")
     parser.add_argument("--rl_value_coef", type=float, default=0.5, help="Value loss weight.")
+    parser.add_argument("--rl_gae_lambda", type=float, default=0.95, help="GAE lambda used by PPO.")
+    parser.add_argument("--rl_ppo_clip", type=float, default=0.2, help="PPO clipped surrogate epsilon.")
+    parser.add_argument("--rl_ppo_epochs", type=int, default=4, help="PPO optimization epochs per collected rollout.")
+    parser.add_argument("--rl_ppo_minibatch_size", type=int, default=256, help="PPO minibatch size within each rollout.")
+    parser.add_argument("--rl_max_grad_norm", type=float, default=0.5, help="Gradient clipping norm for PPO updates.")
+    parser.add_argument("--rl_target_kl", type=float, default=0.03, help="Early-stop PPO epochs when approximate KL exceeds this value.")
     parser.add_argument("--rl_checkpoint", type=str, default="results/rl_algo_selector_deblur.pth", help="Controller checkpoint path.")
     parser.add_argument("--eval_only", action="store_true", help="Skip RL training.")
     parser.add_argument("--debug", action="store_true", help="Load only a small debug subset (20 images).")
-    parser.add_argument("--eval_dir", type=str, default=r"/home/hdsp5090/Documents/Users/Roman/data/Set5_HR", help="Directory of evaluation images (e.g., Set5).")
+    parser.add_argument("--eval_dir", type=str, default=r"C:\Roman\datasets\places\plot", help="Directory of evaluation images (e.g., Set5).")
+    parser.add_argument("--rl_eval_max_images", type=int, default=0, help="Max eval_dir images to evaluate after each RL epoch. Use 0 for all images.")
     args = parser.parse_args()
 
     main(args)

@@ -81,7 +81,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B8",
-                "baselines/B8_unrolled_raf.py",
+                "baselines/B8A_unrolled_raf.py",
                 f"L{layers}_E{epochs}_lr{lr}_dw{data_w}_N{train_n}",
                 (
                     "--num-layers",
@@ -108,7 +108,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B10",
-                "baselines/B10_hionet_ap.py",
+                "baselines/B10A_hionet_ap.py",
                 f"L{layers}_E{epochs}_lr{lr}_dw{data_w}_N{train_n}",
                 (
                     "--num-layers",
@@ -135,7 +135,7 @@ def trials() -> list[Trial]:
         out.append(
             Trial(
                 "B9",
-                "baselines/B9_unrolled_mask_pr.py",
+                "baselines/B9A_unrolled_mask_pr.py",
                 f"L{layers}_E{epochs}_lr{lr}_dw{data_w}_N{train_n}",
                 (
                     "--num-layers",

@@ -31,7 +31,9 @@ from blocks.init import truncated_spectral as _truncated_spectral  # noqa: F401
 from blocks.init.base import INITIALIZER_REGISTRY
 from blocks.likelihoods import amplitude as _amplitude  # noqa: F401
 from blocks.likelihoods.base import LIKELIHOOD_REGISTRY
-from blocks.solvers import amplitude_flow as _amplitude_flow  # noqa: F401
+from blocks.priors import drunet_legacy as _drunet_legacy  # noqa: F401
+from blocks.priors.base import PRIOR_REGISTRY
+from blocks.solvers import on_red as _on_red  # noqa: F401
 from blocks.solvers.base import SOLVER_REGISTRY
 from config.schema import CDPConfig
 from utils.common import get_dtypes
@@ -42,26 +44,31 @@ from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "B3-observation baseline for coded diffraction phase retrieval: "
-            "Bregman spectral initialization + reweighted amplitude flow + amplitude least-squares."
+            "B7 online RED baseline for coded diffraction phase retrieval: "
+            "configurable spectral init, random mask subsets, and RED denoising."
         )
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
-    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B3_raf")
+    parser.add_argument("--save-dir", type=str, default="./runs/baselines/B7A_on_red")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
+    parser.add_argument("--mask-design", type=str, default="gaussian", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
-    parser.add_argument("--max-iters", type=int, default=250)
-    parser.add_argument("--step-size", type=float, default=0.25)
-    parser.add_argument("--init", type=str, default="bregman_spectral", choices=["bregman_spectral", "truncated_spectral"])
+    parser.add_argument("--max-iters", type=int, default=0)
+    parser.add_argument("--step-size", type=float, default=0.2)
+    parser.add_argument("--prior-strength", type=float, default=0.0)
+    parser.add_argument("--prior-every", type=int, default=1)
+    parser.add_argument("--deep-prior-pretrained", type=str, default="none")
+    parser.add_argument("--prior-domain", type=str, default="phase", choices=["phase", "real_imag", "amplitude_phase"])
+    parser.add_argument("--online-batch-frac", type=float, default=0.5)
+    parser.add_argument("--init", type=str, default="truncated_spectral", choices=["truncated_spectral", "bregman_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
-    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--init-bregman-divergence", type=str, default="l2", choices=["kl", "poisson", "itakura_saito", "l2"])
     parser.add_argument("--init-bregman-tail", type=str, default="upper", choices=["upper", "lower", "two_sided"])
     parser.add_argument("--init-bregman-keep-frac", type=float, default=0.5)
@@ -69,6 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-truncated-spectral-alpha", type=float, default=1.0)
     parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
+    parser.add_argument("--init-project", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--save-reconstructions", action="store_true")
@@ -78,15 +86,15 @@ def build_parser() -> argparse.ArgumentParser:
 def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
     return CDPConfig(
         init=args.init,
-        solver="amplitude_flow",
+        solver="on_red",
         likelihood="amplitude",
-        prior="none",
+        prior="drunet_legacy",
         image_size=args.image_size,
         num_masks=args.num_masks,
+        mask_type=args.mask_design,
         max_iters=args.max_iters,
         step_size=args.step_size,
         init_power_iters=args.init_power_iters,
-        init_project=args.init_project,
         init_bregman_divergence=args.init_bregman_divergence,
         init_bregman_tail=args.init_bregman_tail,
         init_bregman_keep_frac=args.init_bregman_keep_frac,
@@ -94,6 +102,12 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         init_truncated_spectral_alpha=args.init_truncated_spectral_alpha,
         init_truncated_kernel_size=args.init_truncated_kernel_size,
         init_truncated_sigma=args.init_truncated_sigma,
+        init_project=args.init_project,
+        prior_strength=args.prior_strength,
+        prior_every=args.prior_every,
+        prior_domain=args.prior_domain,
+        deep_prior_pretrained=args.deep_prior_pretrained,
+        online_batch_frac=args.online_batch_frac,
         eps=args.eps,
         snr_db=args.snr_db,
         seed=args.seed,
@@ -105,6 +119,12 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         data_dir=args.data_dir,
         save_dir=args.save_dir,
     )
+
+
+def baseline_metadata(init_name: str) -> tuple[str, str, str]:
+    if init_name == "bregman_spectral":
+        return ("B7.B", "bregman_on_red", "B7B Bregman RED")
+    return ("B7.A", "on_red", "B7A RED")
 
 
 def write_rows_csv(rows: list[dict[str, object]], path: Path) -> None:
@@ -149,28 +169,12 @@ def summarize(rows: list[dict[str, object]]) -> dict[str, object]:
     return summary
 
 
-def baseline_metadata(init_name: str) -> tuple[str, str, str, str]:
-    if init_name == "truncated_spectral":
-        return (
-            "B3.B",
-            "spectral_raf",
-            "Truncated spectral initialization followed by reweighted amplitude flow on noisy coded-diffraction observations.",
-            "B3 spectral init + RAF",
-        )
-    return (
-        "B3.A",
-        "bregman_raf",
-        "Bregman spectral initialization followed by reweighted amplitude flow on noisy coded-diffraction observations.",
-        "B3 Bregman init + RAF",
-    )
-
-
 def main() -> None:
     args = build_parser().parse_args()
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     cfg = build_config(args, device)
-    baseline_id, baseline_name, description, title_prefix = baseline_metadata(cfg.init)
+    baseline_id, baseline_name, title_prefix = baseline_metadata(cfg.init)
 
     output_dir = Path(args.save_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -180,10 +184,12 @@ def main() -> None:
     if not selected_paths:
         raise ValueError("No samples selected.")
 
-    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device)
+    operator, masks = make_operator(args.image_size, args.num_masks, args.seed, dtype, cdtype, device, args.mask_design)
     initializer = INITIALIZER_REGISTRY.build(cfg.init)
-    solver = SOLVER_REGISTRY.build("amplitude_flow")
+    solver = SOLVER_REGISTRY.build("on_red")
     likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
+    prior = PRIOR_REGISTRY.build("drunet_legacy")
+    prior.prepare(cfg)
 
     rows: list[dict[str, object]] = []
     recon_dir = output_dir / "reconstructions"
@@ -198,8 +204,8 @@ def main() -> None:
         y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
         tic = time.perf_counter()
         x0 = initializer.build(y, operator, cfg)
-        state = solver.initialize(x0, y, operator, likelihood, prior=None, cfg=cfg)
-        for _ in range(int(cfg.max_iters)):
+        state = solver.initialize(x0, y, operator, likelihood, prior, cfg)
+        for _ in range(1, int(cfg.max_iters) + 1):
             state = solver.step(state, operator, likelihood, cfg)
         runtime_sec = time.perf_counter() - tic
         x_hat_aligned = align_to_ground_truth(state.x, x_true)
@@ -234,18 +240,20 @@ def main() -> None:
                 {"x_true": x_true.cpu(), "x0": x0.cpu(), "x_hat": state.x.cpu(), "y": y.cpu(), "metrics": row},
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
-        print(f"[B3] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
+        print(f"[B7] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
 
     report = {
         "baseline_id": baseline_id,
         "baseline_name": baseline_name,
-        "description": description,
-        "noise_model": f"snr_db={args.snr_db}",
         "pipeline": {
             "init": cfg.init,
-            "solver": "amplitude_flow",
+            "solver": "on_red",
             "likelihood": "amplitude",
-            "paper_alignment": "This is the closest block-level implementation of the weighted maximal-correlation spectral + RAF baseline available in the repo.",
+            "prior": "drunet_legacy",
+            "paper_alignment": (
+                "This is the closest block-level online RED baseline available in the repo: "
+                "random measurement subsets, denoising, and amplitude consistency."
+            ),
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
