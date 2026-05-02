@@ -35,10 +35,21 @@ from utils.io import write_json
 from utils.metrics import align_to_ground_truth, compute_global_phase_psnr
 from utils.prior_backbones import import_deepinv_symbol
 
+try:
+    from tqdm.auto import tqdm
+except ImportError:  # pragma: no cover - tqdm is a display convenience only.
+    tqdm = None
+
 
 def softplus_param(value: float) -> torch.Tensor:
     value = max(float(value), 1e-8)
     return torch.log(torch.expm1(torch.as_tensor(value, dtype=torch.float32)))
+
+
+def progress_iter(iterable, **kwargs):
+    if tqdm is None:
+        return iterable
+    return tqdm(iterable, **kwargs)
 
 
 def phase_correlation_loss(x_hat: torch.Tensor, x_true: torch.Tensor, eps: float) -> torch.Tensor:
@@ -662,7 +673,16 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
         total_batches = max(1, math.ceil(len(order) / batch_size))
         refresh_every = max(1, math.ceil(total_batches / 20))
         epoch_started = time.perf_counter()
-        for batch_number, offset in enumerate(range(0, len(order), batch_size), start=1):
+        batch_offsets = range(0, len(order), batch_size)
+        progress = progress_iter(
+            batch_offsets,
+            total=total_batches,
+            desc=f"train epoch {epoch:03d}/{total_epochs:03d}",
+            unit="batch",
+            dynamic_ncols=True,
+            leave=False,
+        )
+        for batch_number, offset in enumerate(progress, start=1):
             batch_paths = [train_paths[index] for index in order[offset : offset + batch_size]]
             x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
             rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
@@ -700,6 +720,12 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
             running_init_psnr += batch_init_psnr * batch_count
             running_psnr += batch_psnr * batch_count
             samples_seen += batch_count
+            if tqdm is not None:
+                progress.set_postfix(
+                    loss=f"{running_loss / max(1, batch_number):.4f}",
+                    psnr=f"{running_psnr / max(1, samples_seen):.2f}dB",
+                    init=f"{running_init_psnr / max(1, samples_seen):.2f}dB",
+                )
             if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
                 _print_train_progress(
                     epoch=epoch,
@@ -789,7 +815,16 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
         total_batches = max(1, math.ceil(len(order) / batch_size))
         refresh_every = max(1, math.ceil(total_batches / 20))
         epoch_started = time.perf_counter()
-        for batch_number, offset in enumerate(range(0, len(order), batch_size), start=1):
+        batch_offsets = range(0, len(order), batch_size)
+        progress = progress_iter(
+            batch_offsets,
+            total=total_batches,
+            desc=f"train epoch {epoch:03d}/{total_epochs:03d}",
+            unit="batch",
+            dynamic_ncols=True,
+            leave=False,
+        )
+        for batch_number, offset in enumerate(progress, start=1):
             batch_paths = [train_paths[index] for index in order[offset : offset + batch_size]]
             x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
             operator = model.operator()
@@ -831,6 +866,12 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
             running_init_psnr += batch_init_psnr * batch_count
             running_psnr += batch_psnr * batch_count
             samples_seen += batch_count
+            if tqdm is not None:
+                progress.set_postfix(
+                    loss=f"{running_loss / max(1, batch_number):.4f}",
+                    psnr=f"{running_psnr / max(1, samples_seen):.2f}dB",
+                    init=f"{running_init_psnr / max(1, samples_seen):.2f}dB",
+                )
             if batch_number < total_batches and (batch_number == 1 or batch_number % refresh_every == 0):
                 _print_train_progress(
                     epoch=epoch,
@@ -957,7 +998,14 @@ def evaluate_fixed_operator_model(
     if args.save_figures:
         figure_dir.mkdir(parents=True, exist_ok=True)
     model.eval()
-    for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
+    eval_progress = progress_iter(
+        enumerate(selected_paths, start=args.start_index),
+        total=len(selected_paths),
+        desc=f"eval {report_fields['baseline_id']}",
+        unit="sample",
+        dynamic_ncols=True,
+    )
+    for sample_index, image_path in eval_progress:
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
         y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
         tic = time.perf_counter()
@@ -1006,6 +1054,8 @@ def evaluate_fixed_operator_model(
                 },
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
+        if tqdm is not None:
+            eval_progress.set_postfix(psnr=f"{row['phase_psnr_db']:.2f}dB")
         print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
     report = {
         **report_fields,
@@ -1061,7 +1111,14 @@ def evaluate_mask_model(
         figure_dir.mkdir(parents=True, exist_ok=True)
     initializer = INITIALIZER_REGISTRY.build(cfg.init) if int(args.init_power_iters) > 0 else None
     model.eval()
-    for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
+    eval_progress = progress_iter(
+        enumerate(selected_paths, start=args.start_index),
+        total=len(selected_paths),
+        desc=f"eval {report_fields['baseline_id']}",
+        unit="sample",
+        dynamic_ncols=True,
+    )
+    for sample_index, image_path in eval_progress:
         x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
         operator = model.operator()
         y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
@@ -1114,6 +1171,8 @@ def evaluate_mask_model(
                 },
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
+        if tqdm is not None:
+            eval_progress.set_postfix(psnr=f"{row['phase_psnr_db']:.2f}dB")
         print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
     masks = model.phase_masks().detach()
     report = {
