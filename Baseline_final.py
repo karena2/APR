@@ -113,7 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/Baseline_final")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=2)
+    parser.add_argument("--num-masks", type=int, default=1)
     parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase"])
     parser.add_argument("--max-samples", type=int, default=10)
     parser.add_argument("--start-index", type=int, default=0)

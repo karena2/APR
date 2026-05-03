@@ -326,6 +326,57 @@ def save_checkpoint(
     )
 
 
+def build_checkpoint_metadata(
+    args: argparse.Namespace,
+    cfg: CDPConfig,
+    agent_cfg: AgentRLConfig,
+    history: list[dict[str, object]],
+) -> dict[str, object]:
+    last_completed_epoch = int(float(history[-1]["epoch"])) if history else 0
+    return {
+        "config": asdict(cfg),
+        "agent_config": asdict(agent_cfg),
+        "solver_portfolio": list(args.solver_portfolio),
+        "likelihood_portfolio": list(args.likelihood_portfolio),
+        "prior_portfolio": list(args.prior_portfolio),
+        "history": history,
+        "last_completed_epoch": last_completed_epoch,
+        "total_requested_epochs": int(args.train_epochs),
+    }
+
+
+def save_epoch_checkpoint(
+    args: argparse.Namespace,
+    controller: AgentController,
+    optimizer: torch.optim.Optimizer,
+    checkpoint_path: Path,
+    cfg: CDPConfig,
+    agent_cfg: AgentRLConfig,
+    history: list[dict[str, object]],
+) -> None:
+    metadata = build_checkpoint_metadata(args, cfg, agent_cfg, history)
+    latest_path = checkpoint_path.with_name(f"{checkpoint_path.stem}_latest{checkpoint_path.suffix}")
+    epoch = int(metadata["last_completed_epoch"])
+    epoch_path = checkpoint_path.with_name(f"{checkpoint_path.stem}_epoch_{epoch:03d}{checkpoint_path.suffix}")
+    save_checkpoint(controller, optimizer, latest_path, metadata)
+    save_checkpoint(controller, optimizer, epoch_path, metadata)
+    write_json(
+        {
+            "checkpoint_latest": latest_path.as_posix(),
+            "checkpoint_epoch": epoch_path.as_posix(),
+            "last_completed_epoch": epoch,
+            "total_requested_epochs": int(args.train_epochs),
+            "history": history,
+        },
+        checkpoint_path.parent / "training_history.json",
+    )
+    print(
+        f"[agent train] saved epoch checkpoint: {latest_path.as_posix()} "
+        f"(last_completed_epoch={epoch})",
+        flush=True,
+    )
+
+
 def train_controller(
     args: argparse.Namespace,
     controller: AgentController,
@@ -333,14 +384,16 @@ def train_controller(
     optimizer: torch.optim.Optimizer,
     operator,
     cfg: CDPConfig,
+    agent_cfg: AgentRLConfig,
     cdtype: torch.dtype,
     device: torch.device,
-) -> list[dict[str, float]]:
+    checkpoint_path: Path,
+) -> list[dict[str, object]]:
     train_paths = select_train_paths(args)
     if not train_paths:
         raise ValueError("No training samples selected.")
     initializer = INITIALIZER_REGISTRY.build(cfg.init)
-    history: list[dict[str, float]] = []
+    history: list[dict[str, object]] = []
     batch_size = max(1, int(args.train_batch_size))
     total_epochs = int(args.train_epochs)
     print(f"[agent train] using {len(train_paths)} images from split={args.train_split}", flush=True)
@@ -411,6 +464,7 @@ def train_controller(
             f"t={row['runtime_sec']:.1f}s",
             flush=True,
         )
+        save_epoch_checkpoint(args, controller, optimizer, checkpoint_path, cfg, agent_cfg, history)
     return history
 
 
@@ -505,7 +559,7 @@ def evaluate(
     agent_cfg: AgentRLConfig,
     cdtype: torch.dtype,
     device: torch.device,
-    training_history: list[dict[str, float]],
+    training_history: list[dict[str, object]],
     checkpoint_path: Path,
 ) -> None:
     output_dir = Path(args.save_dir)
@@ -663,25 +717,34 @@ def main() -> None:
     )
     optimizer = torch.optim.Adam(controller.parameters(), lr=args.train_lr)
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "controller.pt"
-    loaded = maybe_load_checkpoint(controller, optimizer, checkpoint_path, device)
+    loaded = False if args.retrain and not args.eval_only else maybe_load_checkpoint(controller, optimizer, checkpoint_path, device)
     history = []
     if args.eval_only and not loaded:
         raise FileNotFoundError(f"--eval-only requested but no compatible checkpoint was loaded from {checkpoint_path}.")
-    if not args.eval_only and (not loaded or args.retrain):
-        history = train_controller(args, controller, switcher, optimizer, operator, cfg, cdtype, device)
-        save_checkpoint(
+    if loaded:
+        print(f"[B12] loaded controller checkpoint: {checkpoint_path}", flush=True)
+    if args.eval_only:
+        print("[B12] eval-only mode: skipping PPO training.", flush=True)
+    else:
+        if loaded:
+            print("[B12] continuing PPO training from the loaded controller.", flush=True)
+        elif args.retrain:
+            print("[B12] --retrain set: training a fresh PPO controller.", flush=True)
+        else:
+            print("[B12] training PPO controller from scratch.", flush=True)
+        history = train_controller(
+            args,
             controller,
+            switcher,
             optimizer,
+            operator,
+            cfg,
+            agent_cfg,
+            cdtype,
+            device,
             checkpoint_path,
-            {
-                "config": asdict(cfg),
-                "agent_config": asdict(agent_cfg),
-                "solver_portfolio": list(args.solver_portfolio),
-                "likelihood_portfolio": list(args.likelihood_portfolio),
-                "prior_portfolio": list(args.prior_portfolio),
-                "history": history,
-            },
         )
+        save_checkpoint(controller, optimizer, checkpoint_path, build_checkpoint_metadata(args, cfg, agent_cfg, history))
     evaluate(args, controller, switcher, operator, masks, cfg, agent_cfg, cdtype, device, history, checkpoint_path)
 
 
