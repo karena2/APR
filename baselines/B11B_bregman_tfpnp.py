@@ -24,12 +24,6 @@ if __name__ == "__main__":
         sys.argv.extend(["--init-bregman-tail", "upper"])
     if not _has_option(argv, "--init-bregman-keep-frac"):
         sys.argv.extend(["--init-bregman-keep-frac", "0.5"])
-    if not _has_option(argv, "--denoiser"):
-        sys.argv.extend(["--denoiser", "identity"])
-    if not _has_option(argv, "--max-episode-steps"):
-        sys.argv.extend(["--max-episode-steps", "1"])
-    if not _has_option(argv, "--action-pack"):
-        sys.argv.extend(["--action-pack", "1"])
     if not _has_option(argv, "--save-dir"):
         sys.argv.extend(["--save-dir", "./runs/baselines/B11B_bregman_tfpnp"])
     main()

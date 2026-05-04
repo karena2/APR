@@ -36,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--train-data-weight", type=float, default=0.02)
     parser.add_argument("--train-snr-db", type=float, default=30.0)
     parser.add_argument("--grad-clip", type=float, default=1.0)
-    parser.add_argument("--num-layers", type=int, default=10)
+    parser.add_argument("--num-layers", type=int, default=12)
     parser.add_argument("--hidden-channels", type=int, default=32)
     parser.add_argument("--unrolled-denoiser", type=str, default="small", choices=["drunet", "small", "none"])
     parser.add_argument("--drunet-pretrained", type=str, default="download")
