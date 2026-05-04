@@ -402,6 +402,42 @@ def save_checkpoint(
     )
 
 
+def save_epoch_checkpoint(
+    args: argparse.Namespace,
+    model: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    checkpoint_path: Path,
+    cfg: CDPConfig,
+    history: list[dict[str, object]],
+) -> None:
+    epoch = int(float(history[-1]["epoch"])) if history else 0
+    metadata = {
+        "history": history,
+        "config": asdict(cfg),
+        "last_completed_epoch": epoch,
+        "total_requested_epochs": int(args.train_epochs),
+    }
+    latest_path = checkpoint_path.with_name(f"{checkpoint_path.stem}_latest{checkpoint_path.suffix}")
+    epoch_path = checkpoint_path.with_name(f"{checkpoint_path.stem}_epoch_{epoch:03d}{checkpoint_path.suffix}")
+    save_checkpoint(model, optimizer, latest_path, metadata)
+    save_checkpoint(model, optimizer, epoch_path, metadata)
+    write_json(
+        {
+            "checkpoint_latest": latest_path.as_posix(),
+            "checkpoint_epoch": epoch_path.as_posix(),
+            "last_completed_epoch": epoch,
+            "total_requested_epochs": int(args.train_epochs),
+            "history": history,
+        },
+        checkpoint_path.parent / "training_history.json",
+    )
+    print(
+        f"[B13 train] saved epoch checkpoint: {latest_path.as_posix()} "
+        f"(last_completed_epoch={epoch})",
+        flush=True,
+    )
+
+
 def evaluate_subset(
     args: argparse.Namespace,
     model: AgenticUnrolledNet,
@@ -449,17 +485,24 @@ def train_model(
     initializer = INITIALIZER_REGISTRY.build(cfg.init)
     history: list[dict[str, object]] = []
     batch_size = max(1, int(args.train_batch_size))
+    total_epochs = int(args.train_epochs)
     model.train()
     print(f"[B13 train] using {len(train_paths)} images from split={args.train_split}", flush=True)
 
-    for epoch in range(1, int(args.train_epochs) + 1):
+    for epoch in range(1, total_epochs + 1):
         generator = torch.Generator()
         generator.manual_seed(int(args.seed) + epoch)
         order = torch.randperm(len(train_paths), generator=generator).tolist()
         losses = []
         psnrs = []
+        recon_losses = []
+        data_losses = []
+        entropy_losses = []
+        smooth_losses = []
         started = time.perf_counter()
-        for offset in range(0, len(order), batch_size):
+        total_batches = max(1, math.ceil(len(order) / batch_size))
+        log_every = max(1, math.ceil(total_batches / 10))
+        for batch_idx, offset in enumerate(range(0, len(order), batch_size), start=1):
             batch_paths = [train_paths[index] for index in order[offset : offset + batch_size]]
             x_true, _ = load_batch(batch_paths, args.image_size, cdtype, device)
             noise_rng = torch.Generator(device=device) if device.type == "cuda" else torch.Generator()
@@ -481,25 +524,43 @@ def train_model(
 
             losses.append(float(loss.detach().item()))
             psnrs.append(float(compute_global_phase_psnr(x_hat.detach(), x_true)))
+            recon_losses.append(float(recon_loss.detach().item()))
+            data_losses.append(float(data_loss.detach().item()))
+            entropy_losses.append(float(entropy_loss.detach().item()))
+            smooth_losses.append(float(smooth_loss.detach().item()))
+            if batch_idx == 1 or batch_idx % log_every == 0 or batch_idx == total_batches:
+                print(
+                    f"[B13 train] epoch {epoch:03d}/{total_epochs:03d} "
+                    f"batch {batch_idx:04d}/{total_batches:04d} "
+                    f"loss={loss.detach().item():.5f} "
+                    f"recon={recon_loss.detach().item():.5f} "
+                    f"data={data_loss.detach().item():.5f} "
+                    f"entropy={entropy_loss.detach().item():.5f} "
+                    f"smooth={smooth_loss.detach().item():.5f}",
+                    flush=True,
+                )
 
         row: dict[str, object] = {
             "epoch": float(epoch),
             "loss": float(mean(losses)) if losses else 0.0,
+            "recon_loss": float(mean(recon_losses)) if recon_losses else 0.0,
+            "data_loss": float(mean(data_losses)) if data_losses else 0.0,
+            "entropy_loss": float(mean(entropy_losses)) if entropy_losses else 0.0,
+            "smooth_loss": float(mean(smooth_losses)) if smooth_losses else 0.0,
             "phase_psnr_db": float(mean(psnrs)) if psnrs else 0.0,
             "runtime_sec": float(time.perf_counter() - started),
         }
-        if int(args.val_every) > 0 and (epoch == 1 or epoch % int(args.val_every) == 0 or epoch == int(args.train_epochs)):
+        if int(args.val_every) > 0 and (epoch == 1 or epoch % int(args.val_every) == 0 or epoch == total_epochs):
             row.update(evaluate_subset(args, model, operator, cfg, cdtype, device, int(args.val_samples)))
         history.append(row)
         print(
-            f"[B13 train] epoch {epoch:03d}/{int(args.train_epochs):03d} "
+            f"[B13 train] epoch {epoch:03d} done "
             f"loss={row['loss']:.5f} train_psnr={row['phase_psnr_db']:.2f}dB "
             f"val_psnr={row.get('val_phase_psnr_db', float('nan')):.2f}dB "
             f"t={row['runtime_sec']:.1f}s",
             flush=True,
         )
-        latest = checkpoint_path.with_name(f"{checkpoint_path.stem}_latest{checkpoint_path.suffix}")
-        save_checkpoint(model, optimizer, latest, {"history": history, "config": asdict(cfg), "last_completed_epoch": epoch})
+        save_epoch_checkpoint(args, model, optimizer, checkpoint_path, cfg, history)
     return history
 
 
