@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-train-samples", type=int, default=10000, help="Use all train images when set to 0.")
     parser.add_argument("--train-start-index", type=int, default=0)
     parser.add_argument("--train-batch-size", type=int, default=32)
-    parser.add_argument("--train-epochs", type=int, default=30)
+    parser.add_argument("--train-epochs", type=int, default=20)
     parser.add_argument("--train-lr", type=float, default=1e-3)
     parser.add_argument("--train-weight-decay", type=float, default=1e-5)
     parser.add_argument("--train-data-weight", type=float, default=0.02)
