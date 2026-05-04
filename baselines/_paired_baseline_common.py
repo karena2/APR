@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import argparse
 import csv
@@ -54,7 +54,7 @@ def build_b1_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B1A_null_ap")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
-    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase"])
+    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase", "binary_j"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
@@ -367,7 +367,7 @@ def build_b3_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B3A_spectral_raf")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
-    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase"])
+    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase", "binary_j"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
@@ -387,6 +387,7 @@ def build_b3_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-truncated-kernel-size", type=int, default=5)
     parser.add_argument("--init-truncated-sigma", type=float, default=1.25)
     parser.add_argument("--eps", type=float, default=1e-8)
+    parser.add_argument("--log-every", type=int, default=25)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--save-reconstructions", action="store_true")
     return parser
@@ -504,6 +505,7 @@ def main_b3_raf() -> None:
     likelihood = LIKELIHOOD_REGISTRY.build("amplitude")
 
     rows: list[dict[str, object]] = []
+    sample_logs: list[dict[str, object]] = []
     recon_dir = output_dir / "reconstructions"
     figure_dir = output_dir / "figures"
     if args.save_reconstructions:
@@ -517,8 +519,17 @@ def main_b3_raf() -> None:
         tic = time.perf_counter()
         x0 = initializer.build(y, operator, cfg)
         state = solver.initialize(x0, y, operator, likelihood, prior=None, cfg=cfg)
-        for _ in range(int(cfg.max_iters)):
+        logs = []
+        for iteration in range(1, int(cfg.max_iters) + 1):
             state = solver.step(state, operator, likelihood, cfg)
+            if args.log_every > 0 and (iteration == 1 or iteration % args.log_every == 0 or iteration == int(cfg.max_iters)):
+                logs.append(
+                    {
+                        "iteration": iteration,
+                        "measurement_residual": measurement_residual(state.x, y, operator, args.eps),
+                        "phase_psnr_db": compute_global_phase_psnr(state.x, x_true),
+                    }
+                )
         runtime_sec = time.perf_counter() - tic
         x_hat_aligned = align_to_ground_truth(state.x, x_true)
         row = {
@@ -547,9 +558,10 @@ def main_b3_raf() -> None:
                 title_prefix=title_prefix,
             )
         rows.append(row)
+        sample_logs.append({"sample_index": int(sample_index), "image_path": image_path.as_posix(), "logs": logs})
         if args.save_reconstructions:
             torch.save(
-                {"x_true": x_true.cpu(), "x0": x0.cpu(), "x_hat": state.x.cpu(), "y": y.cpu(), "metrics": row},
+                {"x_true": x_true.cpu(), "x0": x0.cpu(), "x_hat": state.x.cpu(), "y": y.cpu(), "metrics": row, "logs": logs},
                 recon_dir / f"sample_{sample_index:06d}.pt",
             )
         print(f"[B3] {sample_index:06d} RE={row['rel_error_phase_aligned']:.6f} PSNR={row['phase_psnr_db']:.2f}dB")
@@ -570,6 +582,7 @@ def main_b3_raf() -> None:
         "mask_shape": list(masks.shape),
         "summary": summarize_b3_rows(rows),
         "rows": rows,
+        "logs": sample_logs,
     }
     write_json(report, output_dir / "report.json")
     write_b3_rows_csv(rows, output_dir / "per_sample.csv")

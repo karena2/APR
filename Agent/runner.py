@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B12_agentic_selector")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=4)
-    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase"])
+    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase", "binary_j"])
     parser.add_argument("--max-samples", type=int, default=4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--max-train-samples", type=int, default=10000, help="Use all train images when set to 0.")
@@ -120,6 +120,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--checkpoint", type=str, default="")
     parser.add_argument("--eval-only", action="store_true")
     parser.add_argument("--retrain", action="store_true")
+    parser.add_argument(
+        "--stochastic-eval-actions",
+        action="store_true",
+        help="Sample controller actions during validation/evaluation instead of taking argmax actions.",
+    )
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--save-reconstructions", action="store_true")
     return parser
@@ -257,7 +262,7 @@ def evaluate_controller_subset(
                 controller=controller,
                 rollout=None,
                 x_true=x_true,
-                deterministic=True,
+                deterministic=not args.stochastic_eval_actions,
                 store_history=False,
                 return_actions=True,
             )
@@ -596,7 +601,7 @@ def evaluate(
                 controller=controller,
                 rollout=None,
                 x_true=x_true,
-                deterministic=True,
+                deterministic=not args.stochastic_eval_actions,
                 store_history=False,
                 return_actions=True,
             )
@@ -674,6 +679,7 @@ def evaluate(
             "likelihood_portfolio": list(args.likelihood_portfolio),
             "prior_portfolio": list(args.prior_portfolio),
             "checkpoint": checkpoint_path.as_posix(),
+            "stochastic_eval_actions": bool(args.stochastic_eval_actions),
             "training_history": training_history,
         },
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},

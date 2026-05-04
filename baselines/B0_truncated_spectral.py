@@ -42,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/B0_truncated_spectral")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default= 4)
-    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase"])
+    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase", "binary_j"])
     parser.add_argument("--max-samples", type=int, default= 4)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
@@ -140,6 +140,13 @@ def make_operator(
     elif mask_design == "uniform_phase":
         masks = torch.empty((num_masks, image_size, image_size), dtype=dtype, device=device).uniform_(
             -math.pi, math.pi, generator=rng
+        )
+    elif mask_design == "binary_j":
+        signs = torch.randint(0, 2, (num_masks, image_size, image_size), generator=rng, device=device)
+        masks = torch.where(
+            signs.bool(),
+            torch.full((), math.pi / 2.0, dtype=dtype, device=device),
+            torch.full((), -math.pi / 2.0, dtype=dtype, device=device),
         )
     else:
         raise ValueError(f"Unknown mask_design={mask_design!r}.")

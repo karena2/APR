@@ -33,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--likelihood", default=defaults.likelihood, choices=LIKELIHOOD_CHOICES)
     parser.add_argument("--image-size", type=int, default=defaults.image_size)
     parser.add_argument("--num-masks", type=int, default=defaults.num_masks)
-    parser.add_argument("--mask-type", type=str, default=defaults.mask_type, choices=["gaussian", "uniform_phase"])
+    parser.add_argument("--mask-type", type=str, default=defaults.mask_type, choices=["gaussian", "uniform_phase", "binary_j"])
     parser.add_argument("--max-iters", type=int, default=defaults.max_iters)
     parser.add_argument("--step-size", type=float, default=defaults.step_size)
     parser.add_argument("--raar-beta", type=float, default=defaults.raar_beta)

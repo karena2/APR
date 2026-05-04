@@ -43,6 +43,7 @@ METHODS = [
    # ("B11A", "TFPnP proximal", "baselines/B11A_tfpnp.py"),
    # ("B11B", "Bregman init + TFPnP proximal", "baselines/B11B_bregman_tfpnp.py"),
     ("B12", "Agentic selector", "baselines/B12_agentic_selector.py"),
+    ("B13", "Agentic unrolled", "baselines/B13_agentic_unrolled.py"),
 ]
 
 
@@ -57,6 +58,7 @@ LEARNED_BASELINE_CHECKPOINTS = {
     "B11A": ("B11A_tfpnp", "checkpoint.pt"),
     "B11B": ("B11B_bregman_tfpnp", "checkpoint.pt"),
     "B12": ("B12_agentic_selector", "controller.pt"),
+    "B13": ("B13_agentic_unrolled", "checkpoint.pt"),
 }
 
 
@@ -68,7 +70,40 @@ RETRAINABLE_LEARNED_BASELINES = {
     "B10A",
     "B10B",
     "B12",
+    "B13",
 }
+
+
+TRAIN_BATCH_SIZE_METHODS = {
+    "B8A",
+    "B8B",
+    "B9A",
+    "B9B",
+    "B10A",
+    "B10B",
+    "B12",
+    "B13",
+}
+
+
+MAX_ITER_METHODS = {
+    "B1A",
+    "B1B",
+    "B2A",
+    "B2B",
+    "B3A",
+    "B3B",
+    "B4A",
+    "B4B",
+    "B5A",
+    "B5B",
+    "B6",
+    "B7A",
+    "B7B",
+}
+
+
+LOG_EVERY_METHODS = MAX_ITER_METHODS
 
 
 LEGACY_UNROLLED_CHECKPOINT_DIRS = {"B8A": "B8", "B10A": "B10"}
@@ -106,62 +141,40 @@ PARAMETER_KEYS = [
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Run the organized B baselines and create a final comparison table/image."
-    )
+    parser = argparse.ArgumentParser( description="Run the organized B baselines and create a final comparison table/image.")
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/Baseline_final")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=1)
-    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase"])
-    parser.add_argument("--max-samples", type=int, default=10)
+    parser.add_argument("--num-masks", type=int, default=4)
+    parser.add_argument("--mask-design", type=str, default="binary_j", choices=["gaussian", "uniform_phase", "binary_j"])
+    parser.add_argument("--max-samples", type=int, default=200)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--plot-sample-offset", type=int, default=0)
-    parser.add_argument(
-        "--methods",
-        type=str,
-        default="all",
-        help="Comma-separated method ids to run, for example B0,B1A,B2A. Default: all.",
-    )
+    parser.add_argument("--methods", type=str, default="all", help="Comma-separated method ids to run, for example B0,B1A,B2A. Default: all.",)
     parser.add_argument("--continue-on-error", action="store_true")
     parser.add_argument("--auto-download-pretrained", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument(
-        "--train-unrolling",
-        "--train_unrolling",
-        dest="train_unrolling",
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help=(
-            "Retrain checkpointed learned/unrolled methods with the current total-run parameters "
-            "instead of loading saved checkpoints. Use this after changing --num-masks or --mask-design."
-        ),
-    )
-    parser.add_argument(
-        "--use-cached-learned-checkpoints",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help=(
-            "When --no-train-unrolling is active, load existing checkpoints and run checkpointed "
-            "methods eval-only when available."
-        ),
-    )
-    parser.add_argument(
-        "--learned-checkpoint-root",
-        type=str,
-        default="runs/baselines",
-        help="Root containing learned baseline checkpoint folders, e.g. runs/baselines/B8A_unrolled_raf/checkpoint.pt.",
-    )
-    parser.add_argument(
-        "--agent-checkpoint",
-        type=str,
-        default="runs/baselines/B12_agentic_selector/controller.pt",
-        help="Optional B12 controller checkpoint used when cached learned checkpoints are enabled.",
-    )
+    parser.add_argument("--train-unrolling", "--train_unrolling", dest="train_unrolling", action=argparse.BooleanOptionalAction, default=False,
+        help=("Retrain checkpointed learned/unrolled methods with the current total-run parameters "
+            "instead of loading saved checkpoints. Use this after changing --num-masks or --mask-design."),    )
+    parser.add_argument("--use-cached-learned-checkpoints",action=argparse.BooleanOptionalAction,default=True,
+        help=("When --no-train-unrolling is active, load existing checkpoints and run checkpointed, methods eval-only when available."),)
+    parser.add_argument("--learned-checkpoint-root",type=str,default="runs/baselines",help="Root containing learned baseline checkpoint folders, e.g. runs/baselines/B8A_unrolled_raf/checkpoint.pt.",)
+    parser.add_argument("--agent-checkpoint",type=str,default="runs/baselines/B12_agentic_selector/controller.pt",help="Optional B12 controller checkpoint used when cached learned checkpoints are enabled.",)
+    parser.add_argument("--stochastic-agent-eval-actions", action="store_true", help="When running B12, sample actions during evaluation instead of taking deterministic argmax actions.",)
+    parser.add_argument("--max-iters", type=int, default=1000, help="Reconstruction step budget for iterative baselines and B12.")
+    parser.add_argument("--agent-max-iters", type=int, default=None, help="Optional B12-only reconstruction step budget. Overrides --max-iters for B12.",)
+    parser.add_argument("--train-batch-size", type=int, default=None, help="Optional training batch size for learned/unrolled baselines and B12.",)
+    parser.add_argument("--train-epochs", type=int, default=None, help="Optional training epochs for learned/unrolled baselines, B12, and B13.",)
+    parser.add_argument("--max-train-samples", type=int, default=None, help="Optional max train samples for learned/unrolled baselines, B12, and B13.",)
+    parser.add_argument("--unrolled-num-layers", type=int, default=None, help="Optional num_layers for learned unrolled baselines and B13.",)
+    parser.add_argument("--convergence-max-iters", type=int, default=None, help="Maximum x-axis iteration shown in the convergence plot. Defaults to --max-iters.",)
+    parser.add_argument("--convergence-log-every", type=int, default=25, help="Iteration stride for baselines that support per-iteration logging.",)
+    parser.add_argument("--no-convergence-plot", action="store_true", help="Disable writing the convergence-by-iteration plot.",)
     return parser
 
 
@@ -267,6 +280,22 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
     ]
     if script.endswith("B6_difffpr.py") and not args.auto_download_pretrained:
         command.append("--no-auto-download-pretrained")
+    if method_id == "B12" and args.stochastic_agent_eval_actions:
+        command.append("--stochastic-eval-actions")
+    if method_id in MAX_ITER_METHODS:
+        command.extend(["--max-iters", str(args.max_iters)])
+    if method_id == "B12":
+        command.extend(["--max-iters", str(args.agent_max_iters if args.agent_max_iters is not None else args.max_iters)])
+    if method_id in TRAIN_BATCH_SIZE_METHODS and args.train_batch_size is not None:
+        command.extend(["--train-batch-size", str(args.train_batch_size)])
+    if method_id in TRAIN_BATCH_SIZE_METHODS and args.train_epochs is not None:
+        command.extend(["--train-epochs", str(args.train_epochs)])
+    if method_id in TRAIN_BATCH_SIZE_METHODS and args.max_train_samples is not None:
+        command.extend(["--max-train-samples", str(args.max_train_samples)])
+    if method_id in {"B8A", "B8B", "B9A", "B9B", "B10A", "B10B", "B13"} and args.unrolled_num_layers is not None:
+        command.extend(["--num-layers", str(args.unrolled_num_layers)])
+    if method_id in LOG_EVERY_METHODS:
+        command.extend(["--log-every", str(args.convergence_log_every)])
 
     if method_id in LEARNED_BASELINE_CHECKPOINTS and args.train_unrolling:
         if method_id in RETRAINABLE_LEARNED_BASELINES:
@@ -362,6 +391,112 @@ def write_table_csv(rows: list[dict[str, Any]], path: Path) -> None:
         writer = csv.DictWriter(handle, fieldnames=["method", "name", "parameters", "iterations", "max_psnr", "mean_psnr"])
         writer.writeheader()
         writer.writerows(rows)
+
+
+def mean_float(values: list[float]) -> float:
+    return float(sum(values) / len(values)) if values else float("nan")
+
+
+def aggregate_iteration_points(points: list[tuple[int, float]]) -> list[tuple[int, float]]:
+    grouped: dict[int, list[float]] = {}
+    for iteration, psnr in points:
+        grouped.setdefault(int(iteration), []).append(float(psnr))
+    return [(iteration, mean_float(values)) for iteration, values in sorted(grouped.items())]
+
+
+def convergence_from_report(report: dict[str, Any], method_dir: Path) -> tuple[list[tuple[int, float]], str]:
+    rows = report.get("rows", [])
+    points: list[tuple[int, float]] = []
+    source = "final_only"
+
+    init_values = [float(row["init_phase_psnr_db"]) for row in rows if row.get("init_phase_psnr_db") is not None]
+    if init_values:
+        points.append((0, mean_float(init_values)))
+
+    report_logs = report.get("logs", [])
+    if report_logs:
+        for sample in report_logs:
+            for item in sample.get("logs", []):
+                if item.get("iteration") is not None and item.get("phase_psnr_db") is not None:
+                    points.append((int(item["iteration"]), float(item["phase_psnr_db"])))
+        if len(points) > (1 if init_values else 0):
+            return aggregate_iteration_points(points), "report_logs"
+
+    action_trace_path = method_dir / "action_trace.csv"
+    if action_trace_path.exists():
+        with action_trace_path.open("r", encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            for row in reader:
+                if row.get("step") not in {None, ""} and row.get("psnr") not in {None, ""}:
+                    points.append((int(row["step"]) + 1, float(row["psnr"])))
+        if len(points) > (1 if init_values else 0):
+            return aggregate_iteration_points(points), "action_trace"
+
+    final_values = [float(row["phase_psnr_db"]) for row in rows if row.get("phase_psnr_db") is not None]
+    if final_values:
+        iterations = [int(row.get("iterations", 0)) for row in rows if row.get("iterations") is not None]
+        final_iteration = max(iterations) if iterations else int(report.get("config", {}).get("max_iters", 0) or 0)
+        points.append((final_iteration, mean_float(final_values)))
+
+    return aggregate_iteration_points(points), source
+
+
+def save_convergence_plot(
+    method_reports: list[tuple[str, str, Path, dict[str, Any]]],
+    output_dir: Path,
+    max_iter: int,
+) -> Path | None:
+    series: list[dict[str, Any]] = []
+    csv_rows: list[dict[str, Any]] = []
+    for method_id, method_name, method_dir, report in method_reports:
+        points, source = convergence_from_report(report, method_dir)
+        points = [(iteration, psnr) for iteration, psnr in points if iteration <= int(max_iter)]
+        if not points:
+            continue
+        series.append({"method": method_id, "name": method_name, "source": source, "points": points})
+        for iteration, psnr in points:
+            csv_rows.append(
+                {
+                    "method": method_id,
+                    "name": method_name,
+                    "iteration": iteration,
+                    "mean_phase_psnr_db": psnr,
+                    "source": source,
+                }
+            )
+
+    if not series:
+        return None
+
+    csv_path = output_dir / "convergence_by_iteration.csv"
+    with csv_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["method", "name", "iteration", "mean_phase_psnr_db", "source"])
+        writer.writeheader()
+        writer.writerows(csv_rows)
+
+    os.environ.setdefault("MPLCONFIGDIR", str(output_dir / ".matplotlib"))
+    import matplotlib.pyplot as plt
+
+    fig, axis = plt.subplots(figsize=(11.0, 6.4))
+    for item in series:
+        points = item["points"]
+        xs = [iteration for iteration, _ in points]
+        ys = [psnr for _, psnr in points]
+        marker = "o" if len(points) <= 2 else None
+        linestyle = "--" if item["source"] == "final_only" else "-"
+        axis.plot(xs, ys, marker=marker, linestyle=linestyle, linewidth=1.7, markersize=4.0, label=item["method"])
+
+    axis.set_xlim(left=0, right=max(1, int(max_iter)))
+    axis.set_xlabel("Iteration")
+    axis.set_ylabel("Mean phase PSNR (dB)")
+    axis.set_title("Baseline convergence by iteration")
+    axis.grid(True, alpha=0.25)
+    axis.legend(ncol=3, fontsize=8)
+    fig.tight_layout()
+    output_path = output_dir / "convergence_by_iteration.png"
+    fig.savefig(output_path, dpi=170, bbox_inches="tight")
+    plt.close(fig)
+    return output_path
 
 
 def save_comparison_image(
@@ -465,6 +600,10 @@ def main() -> None:
     write_table_csv(table_rows, output_dir / "comparison_table.csv")
     with (output_dir / "comparison_table.json").open("w", encoding="utf-8") as handle:
         json.dump(table_rows, handle, indent=2)
+
+    if not args.no_convergence_plot:
+        convergence_max_iters = args.convergence_max_iters if args.convergence_max_iters is not None else args.max_iters
+        save_convergence_plot(method_reports, output_dir, convergence_max_iters)
 
     plot_sample = int(args.start_index) + int(args.plot_sample_offset)
     save_comparison_image(method_reports, output_dir, args.image_size, plot_sample)
