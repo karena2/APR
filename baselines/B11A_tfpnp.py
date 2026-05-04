@@ -7,6 +7,7 @@ import math
 import random
 import sys
 import time
+from collections import OrderedDict
 from dataclasses import asdict
 from pathlib import Path
 from statistics import mean, pstdev
@@ -358,12 +359,35 @@ def image_channels_to_complex(channels: torch.Tensor) -> torch.Tensor:
     return torch.complex(channels[:, 0], channels[:, 1]).reshape(channels.shape[0], -1)
 
 
+def tfpnp_iadmm_action_range(args: argparse.Namespace) -> OrderedDict[str, dict[str, float]]:
+    return OrderedDict(
+        {
+            "sigma_d": {
+                "scale": max(float(args.sigma_max) - float(args.sigma_min), float(args.eps)),
+                "shift": float(args.sigma_min),
+            },
+            "mu": {
+                "scale": max(float(args.mu_max) - float(args.mu_min), float(args.eps)),
+                "shift": float(args.mu_min),
+            },
+            "tau": {
+                "scale": max(float(args.tau_max) - float(args.tau_min), float(args.eps)),
+                "shift": float(args.tau_min),
+            },
+        }
+    )
+
+
 def build_runtime_models(args: argparse.Namespace, device: torch.device) -> tuple[nn.Module | None, nn.Module | None]:
     actor = None
     denoiser_model = None
 
     if args.policy_mode == "learned":
-        actor = TFPnPResNetActorIADMM(num_inputs=11, action_bundle=int(args.action_pack)).to(device)
+        actor = TFPnPResNetActorIADMM(
+            num_inputs=11,
+            action_bundle=int(args.action_pack),
+            action_range=tfpnp_iadmm_action_range(args),
+        ).to(device)
         actor.eval()
         policy_checkpoint = policy_checkpoint_path_for(args)
         if policy_checkpoint.exists():
@@ -749,6 +773,12 @@ TRAINING_ARG_NAMES = [
     "num_masks",
     "mask_design",
     "snr_db",
+    "sigma_min",
+    "sigma_max",
+    "mu_min",
+    "mu_max",
+    "tau_min",
+    "tau_max",
     "seed",
     "init",
 ]
@@ -976,7 +1006,11 @@ def maybe_train_tfpnp_models(
             },
         )
 
-    actor = TFPnPResNetActorIADMM(num_inputs=11, action_bundle=int(args.action_pack)).to(device)
+    actor = TFPnPResNetActorIADMM(
+        num_inputs=11,
+        action_bundle=int(args.action_pack),
+        action_range=tfpnp_iadmm_action_range(args),
+    ).to(device)
     if policy_path.exists() and checkpoints_compatible and not args.retrain:
         _load_module_checkpoint(actor, str(policy_path), device, "TFPnP actor")
         policy_history: list[dict[str, float]] = []
