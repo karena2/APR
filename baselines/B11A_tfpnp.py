@@ -78,16 +78,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--train-batch-size", type=int, default=32)
     parser.add_argument("--denoiser-micro-batch-size", type=int, default=4)
     parser.add_argument("--policy-update-batch-size", type=int, default=1)
-    parser.add_argument("--denoiser-train-epochs", type=int, default=20)
+    parser.add_argument("--denoiser-train-epochs", type=int, default=50)
     parser.add_argument("--policy-train-epochs", type=int, default=20)
-    parser.add_argument("--policy-train-steps", type=int, default=2500)
+    parser.add_argument("--policy-train-steps", type=int, default=800)
     parser.add_argument("--policy-warmup-steps", type=int, default=100)
-    parser.add_argument("--policy-episode-train-times", type=int, default=10)
+    parser.add_argument("--policy-episode-train-times", type=int, default=1)
     parser.add_argument("--policy-replay-size", type=int, default=64)
     parser.add_argument("--policy-discount", type=float, default=0.99)
     parser.add_argument("--policy-target-tau", type=float, default=0.001)
     parser.add_argument("--policy-loop-penalty", type=float, default=0.05)
-    parser.add_argument("--policy-entropy-weight", type=float, default=0.01)
+    parser.add_argument("--policy-entropy-weight", type=float, default=0.08)
     parser.add_argument("--checkpoint-policy-denoiser", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--critic-train-lr", type=float, default=1e-4)
     parser.add_argument("--train-lr", type=float, default=1e-4)
@@ -108,11 +108,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stop-delta", type=float, default=1e-4)
     parser.add_argument("--residual-tol", type=float, default=1e-3)
     parser.add_argument("--mu-min", type=float, default=0.08)
-    parser.add_argument("--mu-max", type=float, default=2.0)
+    parser.add_argument("--mu-max", type=float, default=0.8)
     parser.add_argument("--tau-min", type=float, default=0.05)
-    parser.add_argument("--tau-max", type=float, default=1.0)
+    parser.add_argument("--tau-max", type=float, default=0.25)
     parser.add_argument("--sigma-min", type=float, default=0.0)
-    parser.add_argument("--sigma-max", type=float, default=0.25)
+    parser.add_argument("--sigma-max", type=float, default=0.06)
     parser.add_argument("--sigma-power", type=float, default=0.75)
     parser.add_argument("--denoise-mix-min", type=float, default=0.0)
     parser.add_argument("--denoise-mix-max", type=float, default=0.04)
@@ -146,6 +146,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--checkpoint", type=str, default="")
     parser.add_argument("--eval-only", action="store_true")
     parser.add_argument("--retrain", action="store_true")
+    parser.add_argument("--retrain-denoiser", action="store_true")
+    parser.add_argument("--retrain-policy", action="store_true")
     parser.add_argument("--eps", type=float, default=1e-8)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--save-reconstructions", action="store_true")
@@ -240,7 +242,9 @@ def policy_checkpoint_path_for(args: argparse.Namespace) -> Path:
 
 
 def denoiser_checkpoint_path_for(args: argparse.Namespace) -> Path:
-    return Path(args.denoiser_checkpoint) if args.denoiser_checkpoint else Path(args.save_dir) / "denoiser.pt"
+    if args.denoiser_checkpoint:
+        return Path(args.denoiser_checkpoint)
+    return ROOT_DIR / "runs" / "baselines" / "B11_shared_tfpnp_denoiser" / "denoiser.pt"
 
 
 def load_policy_checkpoint(args: argparse.Namespace) -> None:
@@ -620,6 +624,8 @@ def train_tfpnp_denoiser(
     denoiser_model: TFPnPResidualUNet,
     cdtype: torch.dtype,
     device: torch.device,
+    start_epoch: int = 1,
+    history: list[dict[str, float]] | None = None,
 ) -> list[dict[str, float]]:
     train_paths = select_train_paths(args)
     if not train_paths:
@@ -637,8 +643,8 @@ def train_tfpnp_denoiser(
     batch_size = max(1, int(args.train_batch_size))
     micro_batch_size = max(1, min(batch_size, int(args.denoiser_micro_batch_size)))
     total_epochs = int(args.denoiser_train_epochs)
-    history: list[dict[str, float]] = []
-    for epoch in range(1, total_epochs + 1):
+    history = list(history or [])
+    for epoch in range(start_epoch, total_epochs + 1):
         generator = torch.Generator()
         generator.manual_seed(int(args.seed) + epoch)
         order = torch.randperm(len(train_paths), generator=generator).tolist()
@@ -783,33 +789,120 @@ TRAINING_ARG_NAMES = [
     "init",
 ]
 
+DENOISER_ARG_NAMES = [
+    "max_train_samples",
+    "train_start_index",
+    "train_batch_size",
+    "denoiser_micro_batch_size",
+    "denoiser_train_epochs",
+    "image_size",
+    "denoiser_noise_min",
+    "denoiser_noise_max",
+    "seed",
+    "precision",
+    "data_dir",
+    "train_split",
+]
+
 
 def collect_training_args(args: argparse.Namespace) -> dict[str, object]:
     return {name: getattr(args, name) for name in TRAINING_ARG_NAMES}
 
 
-def checkpoint_training_args(path: Path) -> dict[str, object] | None:
+def collect_denoiser_args(args: argparse.Namespace) -> dict[str, object]:
+    return {name: getattr(args, name) for name in DENOISER_ARG_NAMES}
+
+
+def checkpoint_metadata_args(path: Path, key: str) -> dict[str, object] | None:
     if not path.exists():
         return None
     payload = torch.load(path, map_location="cpu")
     metadata = payload.get("metadata", {}) if isinstance(payload, dict) else {}
-    training_args = metadata.get("training_args", {}) if isinstance(metadata, dict) else {}
+    training_args = metadata.get(key, {}) if isinstance(metadata, dict) else {}
     return dict(training_args) if isinstance(training_args, dict) and training_args else None
+
+
+def checkpoint_training_args(path: Path) -> dict[str, object] | None:
+    return checkpoint_metadata_args(path, "training_args")
+
+
+def checkpoint_denoiser_args(path: Path) -> dict[str, object] | None:
+    return checkpoint_metadata_args(path, "denoiser_args")
+
+
+def checkpoint_args_match(expected: dict[str, object], actual: dict[str, object] | None, path: Path, label: str) -> bool:
+    if actual is None:
+        print(f"[train] {label} checkpoint {path} has no compatible metadata; retraining.", flush=True)
+        return False
+    mismatches = [name for name, value in expected.items() if actual.get(name) != value]
+    if mismatches:
+        preview = ", ".join(mismatches[:5])
+        print(f"[train] {label} checkpoint {path} was trained with different args ({preview}); retraining.", flush=True)
+        return False
+    return True
 
 
 def checkpoints_match_training_args(args: argparse.Namespace, paths: list[Path]) -> bool:
     expected = collect_training_args(args)
     for path in paths:
-        actual = checkpoint_training_args(path)
-        if actual is None:
-            print(f"[train] checkpoint {path} has no training_args metadata; retraining.", flush=True)
-            return False
-        mismatches = [name for name, value in expected.items() if actual.get(name) != value]
-        if mismatches:
-            preview = ", ".join(mismatches[:5])
-            print(f"[train] checkpoint {path} was trained with different args ({preview}); retraining.", flush=True)
+        if not checkpoint_args_match(expected, checkpoint_training_args(path), path, "policy"):
             return False
     return True
+
+
+def checkpoint_matches_denoiser_args(args: argparse.Namespace, path: Path) -> bool:
+    return checkpoint_args_match(collect_denoiser_args(args), checkpoint_denoiser_args(path), path, "denoiser")
+
+
+def denoiser_checkpoint_can_extend(args: argparse.Namespace, path: Path) -> tuple[bool, int, list[dict[str, float]]]:
+    actual = checkpoint_denoiser_args(path)
+    if actual is None:
+        return False, 0, []
+    expected = collect_denoiser_args(args)
+    comparable = [name for name in DENOISER_ARG_NAMES if name != "denoiser_train_epochs"]
+    mismatches = [name for name in comparable if actual.get(name) != expected.get(name)]
+    if mismatches:
+        return False, 0, []
+    completed_epochs = int(actual.get("denoiser_train_epochs", 0) or 0)
+    target_epochs = int(args.denoiser_train_epochs)
+    if completed_epochs <= 0 or completed_epochs >= target_epochs:
+        return False, completed_epochs, []
+    payload = torch.load(path, map_location="cpu")
+    metadata = payload.get("metadata", {}) if isinstance(payload, dict) else {}
+    history = metadata.get("history", []) if isinstance(metadata, dict) else []
+    if not isinstance(history, list):
+        history = []
+    print(
+        f"[train-denoiser] extending {path} from {completed_epochs} to {target_epochs} epochs.",
+        flush=True,
+    )
+    return True, completed_epochs, [dict(row) for row in history if isinstance(row, dict)]
+
+
+def cli_arg_was_provided(name: str) -> bool:
+    option = f"--{name.replace('_', '-')}"
+    no_option = f"--no-{name.replace('_', '-')}"
+    return any(arg == option or arg.startswith(f"{option}=") or arg == no_option for arg in sys.argv[1:])
+
+
+def apply_learned_checkpoint_training_args(args: argparse.Namespace) -> None:
+    if args.policy_mode != "learned" or args.retrain or args.retrain_policy:
+        return
+    policy_path = policy_checkpoint_path_for(args)
+    if not policy_path.exists():
+        return
+    training_args = checkpoint_training_args(policy_path)
+    if training_args is None:
+        if args.eval_only:
+            raise ValueError(
+                f"Policy checkpoint {policy_path} has no training_args metadata. "
+                "Pass the original sigma/mu/tau ranges explicitly or retrain the policy."
+            )
+        return
+    for name in TRAINING_ARG_NAMES:
+        if name in training_args and not cli_arg_was_provided(name):
+            setattr(args, name, training_args[name])
+    print(f"[checkpoint] using learned-policy training args from {policy_path}", flush=True)
 
 
 def train_tfpnp_actor(
@@ -981,20 +1074,30 @@ def maybe_train_tfpnp_models(
     denoiser_path = denoiser_checkpoint_path_for(args)
     if args.eval_only:
         return {"trained": False, "reason": "eval_only"}
-    checkpoints_compatible = (
-        policy_path.exists()
-        and denoiser_path.exists()
-        and checkpoints_match_training_args(args, [policy_path, denoiser_path])
+    denoiser_compatible = denoiser_path.exists() and checkpoint_matches_denoiser_args(args, denoiser_path)
+    can_extend_denoiser, completed_denoiser_epochs, existing_denoiser_history = (
+        denoiser_checkpoint_can_extend(args, denoiser_path) if denoiser_path.exists() else (False, 0, [])
     )
-    if checkpoints_compatible and not args.retrain:
+    policy_compatible = policy_path.exists() and checkpoints_match_training_args(args, [policy_path])
+    if denoiser_compatible and policy_compatible and not args.retrain and not args.retrain_denoiser and not args.retrain_policy:
         return {"trained": False, "reason": "existing checkpoints reused"}
 
     denoiser_model = TFPnPResidualUNet(in_channels=3, out_channels=2, requires_grad=True).to(device)
-    if denoiser_path.exists() and checkpoints_compatible and not args.retrain:
+    denoiser_changed = False
+    if denoiser_compatible and not args.retrain and not args.retrain_denoiser:
         _load_module_checkpoint(denoiser_model, str(denoiser_path), device, "TFPnP denoiser")
         denoiser_history: list[dict[str, float]] = []
-    else:
-        denoiser_history = train_tfpnp_denoiser(args, denoiser_model, cdtype, device)
+    elif can_extend_denoiser and not args.retrain and not args.retrain_denoiser:
+        _load_module_checkpoint(denoiser_model, str(denoiser_path), device, "TFPnP denoiser")
+        denoiser_history = train_tfpnp_denoiser(
+            args,
+            denoiser_model,
+            cdtype,
+            device,
+            start_epoch=completed_denoiser_epochs + 1,
+            history=existing_denoiser_history,
+        )
+        denoiser_changed = True
         save_checkpoint(
             denoiser_model,
             denoiser_path,
@@ -1002,7 +1105,20 @@ def maybe_train_tfpnp_models(
                 "history": denoiser_history,
                 "stage": "denoiser",
                 "config": asdict(cfg),
-                "training_args": collect_training_args(args),
+                "denoiser_args": collect_denoiser_args(args),
+            },
+        )
+    else:
+        denoiser_history = train_tfpnp_denoiser(args, denoiser_model, cdtype, device)
+        denoiser_changed = True
+        save_checkpoint(
+            denoiser_model,
+            denoiser_path,
+            {
+                "history": denoiser_history,
+                "stage": "denoiser",
+                "config": asdict(cfg),
+                "denoiser_args": collect_denoiser_args(args),
             },
         )
 
@@ -1011,7 +1127,7 @@ def maybe_train_tfpnp_models(
         action_bundle=int(args.action_pack),
         action_range=tfpnp_iadmm_action_range(args),
     ).to(device)
-    if policy_path.exists() and checkpoints_compatible and not args.retrain:
+    if policy_compatible and not denoiser_changed and not args.retrain and not args.retrain_policy and not args.retrain_denoiser:
         _load_module_checkpoint(actor, str(policy_path), device, "TFPnP actor")
         policy_history: list[dict[str, float]] = []
     else:
@@ -1104,6 +1220,8 @@ def report_config(args: argparse.Namespace, cfg: CDPConfig) -> dict[str, object]
             "policy_update_batch_size": int(args.policy_update_batch_size),
             "checkpoint_policy_denoiser": bool(args.checkpoint_policy_denoiser),
             "denoiser_train_epochs": int(args.denoiser_train_epochs),
+            "retrain_denoiser": bool(args.retrain_denoiser),
+            "retrain_policy": bool(args.retrain_policy),
             "policy_train_steps": int(args.policy_train_steps),
             "policy_warmup_steps": int(args.policy_warmup_steps),
             "policy_episode_train_times": int(args.policy_episode_train_times),
@@ -1141,6 +1259,7 @@ def report_config(args: argparse.Namespace, cfg: CDPConfig) -> dict[str, object]
 def main() -> None:
     args = build_parser().parse_args()
     load_policy_checkpoint(args)
+    apply_learned_checkpoint_training_args(args)
     device = resolve_device(args.device)
     dtype, cdtype = get_dtypes(args.precision)
     cfg = build_config(args, device)
