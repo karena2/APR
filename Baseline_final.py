@@ -45,7 +45,7 @@ METHODS = [
     #("B11B", "Bregman init + TFPnP proximal", "baselines/B11B_bregman_tfpnp.py"),
     ("B12", "Agentic selector", "baselines/B12_agentic_selector.py"),
     ("B12B", "Bregman init + agentic selector", "baselines/B12_agentic_selector.py"),
-    ("B13", "Agentic unrolled", "baselines/B13_agentic_unrolled.py"),
+   # ("B13", "Agentic unrolled", "baselines/B13_agentic_unrolled.py"),
 ]
 
 
@@ -124,6 +124,10 @@ EVAL_BATCH_SIZE_METHODS = {
 }
 
 
+B11_POLICY_METHODS = {"B11A", "B11B"}
+B11_DEFAULT_ACTION_PACK = 5
+
+
 LEGACY_UNROLLED_CHECKPOINT_DIRS = {"B8A": "B8", "B10A": "B10"}
 
 
@@ -160,13 +164,13 @@ PARAMETER_KEYS = [
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser( description="Run the organized B baselines and create a final comparison table/image.")
-    parser.add_argument("--data-dir", type=str, default="data/ffhq256")
+    parser.add_argument("--data-dir", type=str, default="data/BSDS500", help="Path to the dataset directory containing train/ and validation/ splits with .npy files. Default: data/ffhq256",)
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/Baseline_final")
     parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-masks", type=int, default=1)
     parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase", "binary_j"])
-    parser.add_argument("--max-samples", type=int, default=100)
+    parser.add_argument("--max-samples", type=int, default=500)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
@@ -185,7 +189,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--agent-checkpoint",type=str,default="runs/baselines/B12_agentic_selector/controller.pt",help="Optional B12 controller checkpoint used when cached learned checkpoints are enabled.",)
     parser.add_argument("--stochastic-agent-eval-actions", default = True, action="store_true", help="When running B12, sample actions during evaluation instead of taking deterministic argmax actions.",)
     parser.add_argument("--max-iters", type=int, default=600, help="Reconstruction step budget for traditional iterative baselines.")
-    parser.add_argument("--agent-max-iters", type=int, default=None, help="Optional B12-only reconstruction step budget. When omitted, B12 uses its checkpoint/default budget.",)
+    parser.add_argument("--agent-max-iters", type=int, default=600, help="Reconstruction step budget for B11 TFPnP and B12 agentic selector.",)
     parser.add_argument("--train-batch-size", type=int, default=None, help="Optional training batch size for learned/unrolled baselines and B12.",)
     parser.add_argument("--train-epochs", type=int, default=None, help="Optional training epochs for learned/unrolled baselines, B12, and B13.",)
     parser.add_argument("--extra-train-epochs", type=int, default=None, help="Optional extra epochs when resuming B13 from an existing checkpoint.",)
@@ -196,6 +200,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--convergence-max-iters", type=int, default=None, help="Maximum x-axis iteration shown in the convergence plot. Defaults to --max-iters.",)
     parser.add_argument("--convergence-log-every", type=int, default=25, help="Iteration stride for baselines that support per-iteration logging.",)
     parser.add_argument("--no-convergence-plot", action="store_true", help="Disable writing the convergence-by-iteration plot.",)
+    parser.add_argument(
+        "--overwrite-output",
+        action="store_true",
+        help="Write into the exact derived output directory even if it already contains files.",
+    )
     return parser
 
 
@@ -204,6 +213,72 @@ def resolve_repo_path(path: str | Path) -> Path:
     if not resolved.is_absolute():
         resolved = ROOT_DIR / resolved
     return resolved
+
+
+def safe_path_token(value: str) -> str:
+    token = "".join(char if char.isalnum() or char in {"-", "_", "."} else "_" for char in str(value).strip())
+    token = token.strip("._-")
+    return token or "unknown"
+
+
+def snr_token(snr_db: float) -> str:
+    value = float(snr_db)
+    if value.is_integer():
+        text = str(int(value))
+    else:
+        text = f"{value:g}".replace("-", "m").replace(".", "p")
+    return f"snr{text}dB"
+
+
+def dataset_token(data_dir: str) -> str:
+    path = Path(data_dir).expanduser()
+    return safe_path_token(path.name or path.parent.name or "dataset")
+
+
+def run_descriptor(args: argparse.Namespace) -> str:
+    return "_".join(
+        [
+            dataset_token(args.data_dir),
+            safe_path_token(args.mask_design),
+            f"snapshots{int(args.num_masks)}",
+            snr_token(float(args.snr_db)),
+        ]
+    )
+
+
+def choose_output_dir(args: argparse.Namespace) -> Path:
+    base_dir = Path(args.save_dir)
+    output_dir = base_dir / run_descriptor(args)
+    if args.overwrite_output or not output_dir.exists() or not any(output_dir.iterdir()):
+        return output_dir
+    for run_index in range(2, 10000):
+        candidate = base_dir / f"{run_descriptor(args)}_run{run_index:02d}"
+        if not candidate.exists() or not any(candidate.iterdir()):
+            return candidate
+    raise RuntimeError(f"Could not find an unused output directory under {base_dir}.")
+
+
+def write_run_metadata(args: argparse.Namespace, output_dir: Path) -> None:
+    metadata = {
+        "dataset": dataset_token(args.data_dir),
+        "data_dir": args.data_dir,
+        "split": args.split,
+        "num_snapshots": int(args.num_masks),
+        "mask_design": args.mask_design,
+        "snr_db": float(args.snr_db),
+        "output_dir": output_dir.as_posix(),
+        "save_root": str(args.save_dir),
+        "run_descriptor": run_descriptor(args),
+    }
+    with (output_dir / "run_metadata.json").open("w", encoding="utf-8") as handle:
+        json.dump(metadata, handle, indent=2)
+
+
+def b11_iteration_controls(iterations: int) -> tuple[int, int, int]:
+    total_iterations = max(1, int(iterations))
+    action_pack = B11_DEFAULT_ACTION_PACK if total_iterations % B11_DEFAULT_ACTION_PACK == 0 else 1
+    max_episode_steps = max(1, total_iterations // action_pack)
+    return max_episode_steps, action_pack, total_iterations
 
 
 def cached_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | None:
@@ -307,6 +382,18 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
         command.extend(["--init", "bregman_spectral"])
     if method_id in MAX_ITER_METHODS:
         command.extend(["--max-iters", str(args.max_iters)])
+    if method_id in B11_POLICY_METHODS and args.agent_max_iters is not None:
+        max_episode_steps, action_pack, min_iters = b11_iteration_controls(args.agent_max_iters)
+        command.extend(
+            [
+                "--max-episode-steps",
+                str(max_episode_steps),
+                "--action-pack",
+                str(action_pack),
+                "--min-iters",
+                str(min_iters),
+            ]
+        )
     if method_id in {"B12", "B12B"} and args.agent_max_iters is not None:
         command.extend(["--max-iters", str(args.agent_max_iters)])
     if method_id in TRAIN_BATCH_SIZE_METHODS and args.train_batch_size is not None:
@@ -324,7 +411,9 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
     if method_id in LOG_EVERY_METHODS:
         command.extend(["--log-every", str(args.convergence_log_every)])
 
-    if method_id in LEARNED_BASELINE_CHECKPOINTS and args.train_unrolling:
+    if method_id in B11_POLICY_METHODS:
+        pass
+    elif method_id in LEARNED_BASELINE_CHECKPOINTS and args.train_unrolling:
         if method_id in RETRAINABLE_LEARNED_BASELINES:
             command.append("--retrain")
     else:
@@ -387,32 +476,32 @@ def method_row(method_id: str, method_name: str, report: dict[str, Any]) -> dict
     rows = report.get("rows", [])
     psnrs = [float(row["phase_psnr_db"]) for row in rows]
     iterations = [int(row.get("iterations", 0)) for row in rows]
+    summary = report.get("summary", {})
     return {
         "method": method_id,
         "name": method_name,
         "parameters": format_parameters(report.get("config", {})),
         "iterations": max(iterations) if iterations else int(report.get("config", {}).get("max_iters", 0)),
-        "max_psnr": max(psnrs) if psnrs else float("nan"),
-        "mean_psnr": float(report.get("summary", {}).get("phase_psnr_db_mean", float("nan"))),
+        "mean_psnr": float(summary.get("phase_psnr_db_mean", mean_float(psnrs))),
+        "psnr_std": float(summary.get("phase_psnr_db_std", float("nan"))),
     }
 
 
 def print_table(rows: list[dict[str, Any]]) -> None:
-    headers = ["method", "name", "parameters", "iterations", "max_psnr", "mean_psnr"]
     widths = {
         "method": max(len("method"), *(len(str(row["method"])) for row in rows)),
         "name": max(len("name"), *(len(str(row["name"])) for row in rows)),
         "parameters": min(92, max(len("parameters"), *(len(str(row["parameters"])) for row in rows))),
         "iterations": len("iterations"),
-        "max_psnr": len("max_psnr"),
         "mean_psnr": len("mean_psnr"),
+        "psnr_std": len("psnr_std"),
     }
     print("\nFinal baseline comparison")
     print(
         f"{'method':<{widths['method']}}  {'name':<{widths['name']}}  "
-        f"{'parameters':<{widths['parameters']}}  {'iterations':>10}  {'max_psnr':>8}  {'mean_psnr':>9}"
+        f"{'parameters':<{widths['parameters']}}  {'iterations':>10}  {'mean_psnr':>9}  {'psnr_std':>8}"
     )
-    print("-" * (sum(widths.values()) + 36))
+    print("-" * (sum(widths.values()) + 34))
     for row in rows:
         params = str(row["parameters"])
         if len(params) > widths["parameters"]:
@@ -420,14 +509,14 @@ def print_table(rows: list[dict[str, Any]]) -> None:
         print(
             f"{row['method']:<{widths['method']}}  {row['name']:<{widths['name']}}  "
             f"{params:<{widths['parameters']}}  {int(row['iterations']):>10}  "
-            f"{float(row['max_psnr']):>8.2f}  {float(row['mean_psnr']):>9.2f}"
+            f"{float(row['mean_psnr']):>9.2f}  {float(row['psnr_std']):>8.2f}"
         )
 
 
 def write_table_csv(rows: list[dict[str, Any]], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["method", "name", "parameters", "iterations", "max_psnr", "mean_psnr"])
+        writer = csv.DictWriter(handle, fieldnames=["method", "name", "parameters", "iterations", "mean_psnr", "psnr_std"])
         writer.writeheader()
         writer.writerows(rows)
 
@@ -441,6 +530,217 @@ def aggregate_iteration_points(points: list[tuple[int, float]]) -> list[tuple[in
     for iteration, psnr in points:
         grouped.setdefault(int(iteration), []).append(float(psnr))
     return [(iteration, mean_float(values)) for iteration, values in sorted(grouped.items())]
+
+
+def maybe_float(value: Any) -> float | None:
+    if value in {None, ""}:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def std_float(values: list[float]) -> float:
+    if len(values) <= 1:
+        return 0.0
+    mean_value = mean_float(values)
+    return float((sum((value - mean_value) ** 2 for value in values) / len(values)) ** 0.5)
+
+
+def write_dict_rows_csv(rows: list[dict[str, Any]], path: Path, preferred_fields: list[str]) -> None:
+    if not rows:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    extra_fields = sorted({key for row in rows for key in row.keys()} - set(preferred_fields))
+    fieldnames = [field for field in preferred_fields if any(field in row for row in rows)] + extra_fields
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({field: row.get(field) for field in fieldnames})
+
+
+def add_b11_hyperparameter_rows(
+    method_id: str,
+    method_name: str,
+    report: dict[str, Any],
+    trace_rows: list[dict[str, Any]],
+) -> None:
+    for sample in report.get("rows", []):
+        sample_index = sample.get("sample_index")
+        for item in sample.get("policy_trace", []):
+            row = {
+                "method": method_id,
+                "name": method_name,
+                "source": "policy_trace",
+                "sample_index": sample_index,
+                "step": item.get("decision_step"),
+                "iteration_start": item.get("iteration_start"),
+                "iteration_end": item.get("iteration_end"),
+                "sigma": item.get("sigma"),
+                "mu": item.get("mu"),
+                "denoise_mix": item.get("denoise_mix"),
+                "residual_before": item.get("residual_before"),
+                "residual_after": item.get("residual_after"),
+                "residual_improvement": item.get("residual_improvement"),
+                "primal_residual": item.get("primal_residual"),
+                "dual_residual": item.get("dual_residual"),
+                "no_improve_count": item.get("no_improve_count"),
+            }
+            trace_rows.append(row)
+
+
+def add_b12_hyperparameter_rows(
+    method_id: str,
+    method_name: str,
+    method_dir: Path,
+    trace_rows: list[dict[str, Any]],
+) -> None:
+    action_trace_path = method_dir / "action_trace.csv"
+    if not action_trace_path.exists():
+        return
+    with action_trace_path.open("r", encoding="utf-8", newline="") as handle:
+        for item in csv.DictReader(handle):
+            trace_rows.append(
+                {
+                    "method": method_id,
+                    "name": method_name,
+                    "source": "action_trace",
+                    "sample_index": item.get("sample_index"),
+                    "step": item.get("step"),
+                    "solver": item.get("solver"),
+                    "likelihood": item.get("likelihood"),
+                    "prior": item.get("prior"),
+                    "step_size": item.get("step_size"),
+                    "admm_rho": item.get("admm_rho"),
+                    "raar_beta": item.get("raar_beta"),
+                    "prior_strength": item.get("prior_strength"),
+                    "psnr": item.get("psnr"),
+                    "canonical_loss": item.get("canonical_loss"),
+                    "active_loss": item.get("active_loss"),
+                    "reward": item.get("reward"),
+                }
+            )
+
+
+def summarize_hyperparameter_rows(trace_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    numeric_fields = [
+        "sigma",
+        "mu",
+        "denoise_mix",
+        "residual_before",
+        "residual_after",
+        "residual_improvement",
+        "primal_residual",
+        "dual_residual",
+        "step_size",
+        "admm_rho",
+        "raar_beta",
+        "prior_strength",
+        "psnr",
+        "canonical_loss",
+        "active_loss",
+        "reward",
+    ]
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for row in trace_rows:
+        key = (str(row.get("method")), str(row.get("name")), str(row.get("step")))
+        grouped.setdefault(key, []).append(row)
+
+    summary_rows: list[dict[str, Any]] = []
+    for (method_id, method_name, step), rows in sorted(grouped.items(), key=lambda item: (item[0][0], int(float(item[0][2])) if item[0][2] not in {"None", ""} else -1)):
+        summary: dict[str, Any] = {
+            "method": method_id,
+            "name": method_name,
+            "step": step,
+            "num_rows": len(rows),
+        }
+        for field in numeric_fields:
+            values = [value for value in (maybe_float(row.get(field)) for row in rows) if value is not None]
+            if values:
+                summary[f"{field}_mean"] = mean_float(values)
+                summary[f"{field}_std"] = std_float(values)
+        for field in ["solver", "likelihood", "prior"]:
+            counts: dict[str, int] = {}
+            for row in rows:
+                value = row.get(field)
+                if value not in {None, ""}:
+                    counts[str(value)] = counts.get(str(value), 0) + 1
+            if counts:
+                summary[f"{field}_counts"] = json.dumps(counts, sort_keys=True)
+        summary_rows.append(summary)
+    return summary_rows
+
+
+def save_hyperparameter_traces(method_reports: list[tuple[str, str, Path, dict[str, Any]]], output_dir: Path) -> None:
+    trace_rows: list[dict[str, Any]] = []
+    for method_id, method_name, method_dir, report in method_reports:
+        if method_id in {"B11A", "B11B"}:
+            add_b11_hyperparameter_rows(method_id, method_name, report, trace_rows)
+        elif method_id in {"B12", "B12B"}:
+            add_b12_hyperparameter_rows(method_id, method_name, method_dir, trace_rows)
+
+    preferred_trace_fields = [
+        "method",
+        "name",
+        "source",
+        "sample_index",
+        "step",
+        "iteration_start",
+        "iteration_end",
+        "solver",
+        "likelihood",
+        "prior",
+        "sigma",
+        "mu",
+        "denoise_mix",
+        "step_size",
+        "admm_rho",
+        "raar_beta",
+        "prior_strength",
+        "residual_before",
+        "residual_after",
+        "residual_improvement",
+        "primal_residual",
+        "dual_residual",
+        "psnr",
+        "canonical_loss",
+        "active_loss",
+        "reward",
+        "no_improve_count",
+    ]
+    write_dict_rows_csv(trace_rows, output_dir / "hyperparameter_trace.csv", preferred_trace_fields)
+
+    summary_rows = summarize_hyperparameter_rows(trace_rows)
+    preferred_summary_fields = [
+        "method",
+        "name",
+        "step",
+        "num_rows",
+        "sigma_mean",
+        "sigma_std",
+        "mu_mean",
+        "mu_std",
+        "denoise_mix_mean",
+        "denoise_mix_std",
+        "step_size_mean",
+        "step_size_std",
+        "admm_rho_mean",
+        "admm_rho_std",
+        "raar_beta_mean",
+        "raar_beta_std",
+        "prior_strength_mean",
+        "prior_strength_std",
+        "psnr_mean",
+        "psnr_std",
+        "residual_before_mean",
+        "residual_after_mean",
+        "solver_counts",
+        "likelihood_counts",
+        "prior_counts",
+    ]
+    write_dict_rows_csv(summary_rows, output_dir / "hyperparameter_summary.csv", preferred_summary_fields)
 
 
 def convergence_from_report(report: dict[str, Any], method_dir: Path) -> tuple[list[tuple[int, float]], str]:
@@ -598,8 +898,10 @@ def save_comparison_image(
 
 def main() -> None:
     args = build_parser().parse_args()
-    output_dir = Path(args.save_dir)
+    output_dir = choose_output_dir(args)
     output_dir.mkdir(parents=True, exist_ok=True)
+    write_run_metadata(args, output_dir)
+    print(f"Writing run outputs to: {output_dir}", flush=True)
 
     requested = None
     if args.methods.lower() != "all":
@@ -664,6 +966,8 @@ def main() -> None:
     write_table_csv(table_rows, output_dir / "comparison_table.csv")
     with (output_dir / "comparison_table.json").open("w", encoding="utf-8") as handle:
         json.dump(table_rows, handle, indent=2)
+
+    save_hyperparameter_traces(method_reports, output_dir)
 
     if not args.no_convergence_plot:
         convergence_max_iters = args.convergence_max_iters if args.convergence_max_iters is not None else args.max_iters
