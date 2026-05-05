@@ -61,6 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--checkpoint", type=str, default="")
     parser.add_argument("--eval-only", action="store_true")
     parser.add_argument("--retrain", action="store_true")
+    parser.add_argument("--eval-batch-size", type=int, default=1)
     parser.add_argument("--save-figures", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--save-reconstructions", action="store_true")
     return parser

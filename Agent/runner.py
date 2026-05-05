@@ -17,9 +17,11 @@ from baselines.common import (
     amplitude_error,
     list_images,
     load_phase_object,
+    load_phase_batch,
     make_operator,
     measurement_residual,
     observe_cdp,
+    observe_cdp_batch,
     relative_error,
     resolve_device,
     save_sample_figure,
@@ -55,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--train-lr", type=float, default=1e-5)
     parser.add_argument("--val-every", type=int, default=1, help="Run lightweight validation every N epochs. Use 0 to disable.")
     parser.add_argument("--val-samples", type=int, default=4, help="Number of validation images used during training diagnostics.")
+    parser.add_argument("--eval-batch-size", type=int, default=1)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
@@ -249,10 +252,13 @@ def evaluate_controller_subset(
     psnrs = []
     init_psnrs = []
     action_rows: list[dict[str, object]] = []
+    batch_size = max(1, int(args.eval_batch_size))
     with torch.no_grad():
-        for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
-            x_true, _ = load_phase_object(image_path, args.image_size, cdtype, device)
-            y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
+        for offset in range(0, len(selected_paths), batch_size):
+            batch_paths = selected_paths[offset : offset + batch_size]
+            sample_start = int(args.start_index) + offset
+            x_true, _ = load_phase_batch(batch_paths, args.image_size, cdtype, device)
+            y = observe_cdp_batch(x_true, operator, args.snr_db, int(args.seed) + sample_start)
             x0 = initializer.build(y, operator, cfg)
             x_hat, _, actions = switcher.forward(
                 x0,
@@ -266,9 +272,13 @@ def evaluate_controller_subset(
                 store_history=False,
                 return_actions=True,
             )
-            init_psnrs.append(float(compute_global_phase_psnr(x0, x_true)))
-            psnrs.append(float(compute_global_phase_psnr(x_hat, x_true)))
-            action_rows.extend(actions)
+            for batch_index in range(x_true.shape[0]):
+                init_psnrs.append(float(compute_global_phase_psnr(x0[batch_index : batch_index + 1], x_true[batch_index : batch_index + 1])))
+                psnrs.append(float(compute_global_phase_psnr(x_hat[batch_index : batch_index + 1], x_true[batch_index : batch_index + 1])))
+            for batch_index in range(x_true.shape[0]):
+                sample_index = sample_start + batch_index
+                for action in actions:
+                    action_rows.append({"sample_index": int(sample_index), **action})
 
     if was_training:
         controller.train()
@@ -585,75 +595,85 @@ def evaluate(
         figure_dir.mkdir(parents=True, exist_ok=True)
 
     controller.eval()
-    for sample_index, image_path in enumerate(selected_paths, start=args.start_index):
-        x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
-        y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
+    batch_size = max(1, int(args.eval_batch_size))
+    for offset in range(0, len(selected_paths), batch_size):
+        batch_paths = selected_paths[offset : offset + batch_size]
+        sample_start = int(args.start_index) + offset
+        x_true_batch, gt_gray_batch = load_phase_batch(batch_paths, args.image_size, cdtype, device)
+        y_batch = observe_cdp_batch(x_true_batch, operator, args.snr_db, int(args.seed) + sample_start)
         if device.type == "cuda":
             torch.cuda.synchronize()
         tic = time.perf_counter()
         with torch.no_grad():
-            x0 = initializer.build(y, operator, cfg)
-            x_hat, _, actions = switcher.forward(
-                x0,
-                y,
+            x0_batch = initializer.build(y_batch, operator, cfg)
+            x_hat_batch, _, actions = switcher.forward(
+                x0_batch,
+                y_batch,
                 operator,
                 mode="rl",
                 controller=controller,
                 rollout=None,
-                x_true=x_true,
+                x_true=x_true_batch,
                 deterministic=not args.stochastic_eval_actions,
                 store_history=False,
                 return_actions=True,
             )
         if device.type == "cuda":
             torch.cuda.synchronize()
-        runtime_sec = time.perf_counter() - tic
+        batch_runtime_sec = time.perf_counter() - tic
 
-        x0_aligned = align_to_ground_truth(x0, x_true)
-        x_hat_aligned = align_to_ground_truth(x_hat, x_true)
-        row = {
-            "sample_index": int(sample_index),
-            "image_path": image_path.as_posix(),
-            "init_rel_error_phase_aligned": relative_error(x0, x_true, args.eps),
-            "init_phase_psnr_db": compute_global_phase_psnr(x0, x_true),
-            "init_measurement_residual": measurement_residual(x0, y, operator, args.eps),
-            "rel_error_phase_aligned": relative_error(x_hat, x_true, args.eps),
-            "phase_psnr_db": compute_global_phase_psnr(x_hat, x_true),
-            "amplitude_error": amplitude_error(x_hat, x_true, args.eps),
-            "measurement_residual": measurement_residual(x_hat, y, operator, args.eps),
-            "runtime_sec": float(runtime_sec),
-            "iterations": int(args.max_iters),
-            "figure_path": None,
-        }
-        for action in actions:
-            action_rows.append({"sample_index": int(sample_index), **action})
-        if args.save_figures:
-            row["figure_path"] = save_sample_figure(
-                x_true=x_true,
-                observation=y,
-                x_init_aligned=x0_aligned,
-                x_hat_aligned=x_hat_aligned,
-                gt_gray=gt_gray,
-                row=row,
-                image_size=args.image_size,
-                output_dir=figure_dir,
-                title_prefix="B12 agentic selector",
-            )
-        rows.append(row)
-        if args.save_reconstructions:
-            torch.save(
-                {
-                    "x_true": x_true.detach().cpu(),
-                    "x0": x0.detach().cpu(),
-                    "x_hat": x_hat.detach().cpu(),
-                    "x_hat_aligned": x_hat_aligned.detach().cpu(),
-                    "y": y.detach().cpu(),
-                    "actions": actions,
-                    "metrics": row,
-                },
-                recon_dir / f"sample_{sample_index:06d}.pt",
-            )
-        print(f"[B12] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
+        for batch_index, image_path in enumerate(batch_paths):
+            sample_index = sample_start + batch_index
+            x_true = x_true_batch[batch_index : batch_index + 1]
+            gt_gray = gt_gray_batch[batch_index : batch_index + 1]
+            y = y_batch[batch_index : batch_index + 1]
+            x0 = x0_batch[batch_index : batch_index + 1]
+            x_hat = x_hat_batch[batch_index : batch_index + 1]
+            x0_aligned = align_to_ground_truth(x0, x_true)
+            x_hat_aligned = align_to_ground_truth(x_hat, x_true)
+            row = {
+                "sample_index": int(sample_index),
+                "image_path": image_path.as_posix(),
+                "init_rel_error_phase_aligned": relative_error(x0, x_true, args.eps),
+                "init_phase_psnr_db": compute_global_phase_psnr(x0, x_true),
+                "init_measurement_residual": measurement_residual(x0, y, operator, args.eps),
+                "rel_error_phase_aligned": relative_error(x_hat, x_true, args.eps),
+                "phase_psnr_db": compute_global_phase_psnr(x_hat, x_true),
+                "amplitude_error": amplitude_error(x_hat, x_true, args.eps),
+                "measurement_residual": measurement_residual(x_hat, y, operator, args.eps),
+                "runtime_sec": float(batch_runtime_sec / max(1, len(batch_paths))),
+                "iterations": int(args.max_iters),
+                "figure_path": None,
+            }
+            sample_actions = [{"sample_index": int(sample_index), **action} for action in actions]
+            action_rows.extend(sample_actions)
+            if args.save_figures:
+                row["figure_path"] = save_sample_figure(
+                    x_true=x_true,
+                    observation=y,
+                    x_init_aligned=x0_aligned,
+                    x_hat_aligned=x_hat_aligned,
+                    gt_gray=gt_gray,
+                    row=row,
+                    image_size=args.image_size,
+                    output_dir=figure_dir,
+                    title_prefix="B12 agentic selector",
+                )
+            rows.append(row)
+            if args.save_reconstructions:
+                torch.save(
+                    {
+                        "x_true": x_true.detach().cpu(),
+                        "x0": x0.detach().cpu(),
+                        "x_hat": x_hat.detach().cpu(),
+                        "x_hat_aligned": x_hat_aligned.detach().cpu(),
+                        "y": y.detach().cpu(),
+                        "actions": sample_actions,
+                        "metrics": row,
+                    },
+                    recon_dir / f"sample_{sample_index:06d}.pt",
+                )
+            print(f"[B12] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
 
     action_trace_path = output_dir / "action_trace.csv"
     write_action_trace_csv(action_rows, action_trace_path)

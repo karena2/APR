@@ -120,6 +120,33 @@ def load_phase_object(image_path: Path, image_size: int, cdtype: torch.dtype, de
     return torch.exp(1j * phase).to(dtype=cdtype), gray
 
 
+def load_phase_batch(
+    image_paths: list[Path],
+    image_size: int,
+    cdtype: torch.dtype,
+    device: torch.device,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    xs = []
+    grays = []
+    for image_path in image_paths:
+        x, gray = load_phase_object(image_path, image_size, cdtype, device)
+        xs.append(x)
+        grays.append(gray)
+    return torch.cat(xs, dim=0), torch.cat(grays, dim=0)
+
+
+def observe_cdp_batch(
+    x_true: torch.Tensor,
+    operator: CDPOperator,
+    snr_db: float,
+    first_seed: int,
+) -> torch.Tensor:
+    observations = []
+    for offset in range(x_true.shape[0]):
+        observations.append(observe_cdp(x_true[offset : offset + 1], operator, snr_db, first_seed + offset))
+    return torch.cat(observations, dim=0)
+
+
 def wrap_to_pi(x: torch.Tensor) -> torch.Tensor:
     return torch.remainder(x + math.pi, 2.0 * math.pi) - math.pi
 

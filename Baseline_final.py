@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -40,9 +41,10 @@ METHODS = [
     ("B9B", "Bregman init + unrolled fixed-mask PR", "baselines/B9B_bregman_unrolled_mask_pr.py"),
     ("B10A", "HIONet-style AP", "baselines/B10A_hionet_ap.py"),
     ("B10B", "Bregman init + HIONet-style AP", "baselines/B10B_bregman_hionet_ap.py"),
-   # ("B11A", "TFPnP proximal", "baselines/B11A_tfpnp.py"),
-   # ("B11B", "Bregman init + TFPnP proximal", "baselines/B11B_bregman_tfpnp.py"),
+    ("B11A", "TFPnP proximal", "baselines/B11A_tfpnp.py"),
+    #("B11B", "Bregman init + TFPnP proximal", "baselines/B11B_bregman_tfpnp.py"),
     ("B12", "Agentic selector", "baselines/B12_agentic_selector.py"),
+    ("B12B", "Bregman init + agentic selector", "baselines/B12_agentic_selector.py"),
     ("B13", "Agentic unrolled", "baselines/B13_agentic_unrolled.py"),
 ]
 
@@ -58,6 +60,7 @@ LEARNED_BASELINE_CHECKPOINTS = {
     "B11A": ("B11A_tfpnp", "checkpoint.pt"),
     "B11B": ("B11B_bregman_tfpnp", "checkpoint.pt"),
     "B12": ("B12_agentic_selector", "controller.pt"),
+    "B12B": ("B12_agentic_selector", "controller.pt"),
     "B13": ("B13_agentic_unrolled", "checkpoint.pt"),
 }
 
@@ -70,6 +73,7 @@ RETRAINABLE_LEARNED_BASELINES = {
     "B10A",
     "B10B",
     "B12",
+    "B12B",
     "B13",
 }
 
@@ -82,6 +86,7 @@ TRAIN_BATCH_SIZE_METHODS = {
     "B10A",
     "B10B",
     "B12",
+    "B12B",
     "B13",
 }
 
@@ -104,6 +109,19 @@ MAX_ITER_METHODS = {
 
 
 LOG_EVERY_METHODS = MAX_ITER_METHODS
+
+
+EVAL_BATCH_SIZE_METHODS = {
+    "B8A",
+    "B8B",
+    "B9A",
+    "B9B",
+    "B10A",
+    "B10B",
+    "B12",
+    "B12B",
+    "B13",
+}
 
 
 LEGACY_UNROLLED_CHECKPOINT_DIRS = {"B8A": "B8", "B10A": "B10"}
@@ -146,9 +164,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/Baseline_final")
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--num-masks", type=int, default=4)
-    parser.add_argument("--mask-design", type=str, default="binary_j", choices=["gaussian", "uniform_phase", "binary_j"])
-    parser.add_argument("--max-samples", type=int, default=200)
+    parser.add_argument("--num-masks", type=int, default=1)
+    parser.add_argument("--mask-design", type=str, default="uniform_phase", choices=["gaussian", "uniform_phase", "binary_j"])
+    parser.add_argument("--max-samples", type=int, default=100)
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", type=int, default=32, choices=[32, 64])
@@ -165,13 +183,16 @@ def build_parser() -> argparse.ArgumentParser:
         help=("When --no-train-unrolling is active, load existing checkpoints and run checkpointed, methods eval-only when available."),)
     parser.add_argument("--learned-checkpoint-root",type=str,default="runs/baselines",help="Root containing learned baseline checkpoint folders, e.g. runs/baselines/B8A_unrolled_raf/checkpoint.pt.",)
     parser.add_argument("--agent-checkpoint",type=str,default="runs/baselines/B12_agentic_selector/controller.pt",help="Optional B12 controller checkpoint used when cached learned checkpoints are enabled.",)
-    parser.add_argument("--stochastic-agent-eval-actions", action="store_true", help="When running B12, sample actions during evaluation instead of taking deterministic argmax actions.",)
-    parser.add_argument("--max-iters", type=int, default=1000, help="Reconstruction step budget for iterative baselines and B12.")
-    parser.add_argument("--agent-max-iters", type=int, default=None, help="Optional B12-only reconstruction step budget. Overrides --max-iters for B12.",)
+    parser.add_argument("--stochastic-agent-eval-actions", default = True, action="store_true", help="When running B12, sample actions during evaluation instead of taking deterministic argmax actions.",)
+    parser.add_argument("--max-iters", type=int, default=600, help="Reconstruction step budget for traditional iterative baselines.")
+    parser.add_argument("--agent-max-iters", type=int, default=None, help="Optional B12-only reconstruction step budget. When omitted, B12 uses its checkpoint/default budget.",)
     parser.add_argument("--train-batch-size", type=int, default=None, help="Optional training batch size for learned/unrolled baselines and B12.",)
     parser.add_argument("--train-epochs", type=int, default=None, help="Optional training epochs for learned/unrolled baselines, B12, and B13.",)
+    parser.add_argument("--extra-train-epochs", type=int, default=None, help="Optional extra epochs when resuming B13 from an existing checkpoint.",)
     parser.add_argument("--max-train-samples", type=int, default=None, help="Optional max train samples for learned/unrolled baselines, B12, and B13.",)
+    parser.add_argument("--eval-batch-size", type=int, default=10, help="Optional evaluation batch size for baselines that support batched reconstruction.")
     parser.add_argument("--unrolled-num-layers", type=int, default=None, help="Optional num_layers for learned unrolled baselines and B13.",)
+    parser.add_argument("--parallel-methods", type=int, default=1, help="Run up to this many baseline methods at the same time. Use 1 on a single busy GPU.")
     parser.add_argument("--convergence-max-iters", type=int, default=None, help="Maximum x-axis iteration shown in the convergence plot. Defaults to --max-iters.",)
     parser.add_argument("--convergence-log-every", type=int, default=25, help="Iteration stride for baselines that support per-iteration logging.",)
     parser.add_argument("--no-convergence-plot", action="store_true", help="Disable writing the convergence-by-iteration plot.",)
@@ -196,7 +217,7 @@ def cached_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | No
 
     directory, filename = entry
     candidates = []
-    if method_id == "B12":
+    if method_id in {"B12", "B12B"}:
         candidates.append(resolve_repo_path(args.agent_checkpoint))
     candidates.append(resolve_repo_path(args.learned_checkpoint_root) / directory / filename)
     legacy_dir = LEGACY_UNROLLED_CHECKPOINT_DIRS.get(method_id)
@@ -214,7 +235,7 @@ def required_checkpoint_for(method_id: str, args: argparse.Namespace) -> Path | 
     if entry is None:
         return None
     directory, filename = entry
-    if method_id == "B12":
+    if method_id in {"B12", "B12B"}:
         return resolve_repo_path(args.agent_checkpoint)
     return resolve_repo_path(args.learned_checkpoint_root) / directory / filename
 
@@ -280,18 +301,24 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
     ]
     if script.endswith("B6_difffpr.py") and not args.auto_download_pretrained:
         command.append("--no-auto-download-pretrained")
-    if method_id == "B12" and args.stochastic_agent_eval_actions:
+    if method_id in {"B12", "B12B"} and args.stochastic_agent_eval_actions:
         command.append("--stochastic-eval-actions")
+    if method_id == "B12B":
+        command.extend(["--init", "bregman_spectral"])
     if method_id in MAX_ITER_METHODS:
         command.extend(["--max-iters", str(args.max_iters)])
-    if method_id == "B12":
-        command.extend(["--max-iters", str(args.agent_max_iters if args.agent_max_iters is not None else args.max_iters)])
+    if method_id in {"B12", "B12B"} and args.agent_max_iters is not None:
+        command.extend(["--max-iters", str(args.agent_max_iters)])
     if method_id in TRAIN_BATCH_SIZE_METHODS and args.train_batch_size is not None:
         command.extend(["--train-batch-size", str(args.train_batch_size)])
     if method_id in TRAIN_BATCH_SIZE_METHODS and args.train_epochs is not None:
         command.extend(["--train-epochs", str(args.train_epochs)])
+    if method_id == "B13" and args.extra_train_epochs is not None:
+        command.extend(["--extra-train-epochs", str(args.extra_train_epochs)])
     if method_id in TRAIN_BATCH_SIZE_METHODS and args.max_train_samples is not None:
         command.extend(["--max-train-samples", str(args.max_train_samples)])
+    if method_id in EVAL_BATCH_SIZE_METHODS and args.eval_batch_size is not None:
+        command.extend(["--eval-batch-size", str(args.eval_batch_size)])
     if method_id in {"B8A", "B8B", "B9A", "B9B", "B10A", "B10B", "B13"} and args.unrolled_num_layers is not None:
         command.extend(["--num-layers", str(args.unrolled_num_layers)])
     if method_id in LOG_EVERY_METHODS:
@@ -332,6 +359,18 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
 def load_report(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def run_and_load_method(
+    method: tuple[str, str, str],
+    output_dir: Path,
+    args: argparse.Namespace,
+) -> tuple[str, str, Path, dict[str, Any], dict[str, Any]]:
+    method_id, method_name, script = method
+    method_dir = output_dir / method_id
+    report_path = run_method(method_id, script, output_dir, args)
+    report = load_report(report_path)
+    return method_id, method_name, method_dir, report, method_row(method_id, method_name, report)
 
 
 def format_parameters(config: dict[str, Any]) -> str:
@@ -576,25 +615,50 @@ def main() -> None:
 
     method_reports: list[tuple[str, str, Path, dict[str, Any]]] = []
     table_rows: list[dict[str, Any]] = []
-    for method_id, method_name, script in methods:
-        method_dir = output_dir / method_id
-        try:
-            report_path = run_method(method_id, script, output_dir, args)
-            report = load_report(report_path)
-        except subprocess.CalledProcessError as exc:
-            print_failed_method_output(method_id, exc)
-            if not args.continue_on_error:
-                raise
-            print("Continuing.", flush=True)
+    results_by_method: dict[str, tuple[str, str, Path, dict[str, Any], dict[str, Any]]] = {}
+    parallel_methods = max(1, int(args.parallel_methods))
+    if parallel_methods == 1 or len(methods) <= 1:
+        for method in methods:
+            method_id = method[0]
+            try:
+                results_by_method[method_id] = run_and_load_method(method, output_dir, args)
+            except subprocess.CalledProcessError as exc:
+                print_failed_method_output(method_id, exc)
+                if not args.continue_on_error:
+                    raise
+                print("Continuing.", flush=True)
+            except FileNotFoundError as exc:
+                print(str(exc), flush=True)
+                if not args.continue_on_error:
+                    raise SystemExit(1) from exc
+                print("Continuing.", flush=True)
+    else:
+        print(f"Running up to {parallel_methods} baseline methods in parallel.", flush=True)
+        with ThreadPoolExecutor(max_workers=parallel_methods) as executor:
+            futures = {executor.submit(run_and_load_method, method, output_dir, args): method for method in methods}
+            for future in as_completed(futures):
+                method = futures[future]
+                method_id = method[0]
+                try:
+                    results_by_method[method_id] = future.result()
+                except subprocess.CalledProcessError as exc:
+                    print_failed_method_output(method_id, exc)
+                    if not args.continue_on_error:
+                        raise
+                    print("Continuing.", flush=True)
+                except FileNotFoundError as exc:
+                    print(str(exc), flush=True)
+                    if not args.continue_on_error:
+                        raise SystemExit(1) from exc
+                    print("Continuing.", flush=True)
+
+    for method_id, _, _ in methods:
+        result = results_by_method.get(method_id)
+        if result is None:
             continue
-        except FileNotFoundError as exc:
-            print(str(exc), flush=True)
-            if not args.continue_on_error:
-                raise SystemExit(1) from exc
-            print("Continuing.", flush=True)
-            continue
-        method_reports.append((method_id, method_name, method_dir, report))
-        table_rows.append(method_row(method_id, method_name, report))
+        result_method_id, method_name, method_dir, report, table_row = result
+        method_reports.append((result_method_id, method_name, method_dir, report))
+        table_rows.append(table_row)
 
     print_table(table_rows)
     write_table_csv(table_rows, output_dir / "comparison_table.csv")

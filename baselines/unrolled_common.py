@@ -16,10 +16,12 @@ import torch.nn.functional as F
 from baselines.common import (
     amplitude_error,
     list_images,
+    load_phase_batch,
     load_phase_object,
     make_operator,
     measurement_residual,
     observe_cdp,
+    observe_cdp_batch,
     relative_error,
     resolve_device,
     save_sample_figure,
@@ -998,65 +1000,78 @@ def evaluate_fixed_operator_model(
     if args.save_figures:
         figure_dir.mkdir(parents=True, exist_ok=True)
     model.eval()
+    batch_size = max(1, int(getattr(args, "eval_batch_size", 1)))
+    batch_offsets = list(range(0, len(selected_paths), batch_size))
     eval_progress = progress_iter(
-        enumerate(selected_paths, start=args.start_index),
-        total=len(selected_paths),
+        batch_offsets,
+        total=len(batch_offsets),
         desc=f"eval {report_fields['baseline_id']}",
-        unit="sample",
+        unit="batch",
         dynamic_ncols=True,
     )
-    for sample_index, image_path in eval_progress:
-        x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
-        y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
+    for offset in eval_progress:
+        batch_paths = selected_paths[offset : offset + batch_size]
+        sample_start = int(args.start_index) + offset
+        x_true_batch, gt_gray_batch = load_phase_batch(batch_paths, args.image_size, cdtype, device)
+        y_batch = observe_cdp_batch(x_true_batch, operator, args.snr_db, int(args.seed) + sample_start)
         tic = time.perf_counter()
         with torch.no_grad():
-            x0 = initializer.build(y, operator, cfg)
-            x_eval = model(y, operator, x0, float(args.eps))
-        runtime_sec = time.perf_counter() - tic
-        x_hat_aligned = align_to_ground_truth(x_eval, x_true)
-        x0_aligned = align_to_ground_truth(x0, x_true)
-        row = {
-            "sample_index": int(sample_index),
-            "image_path": image_path.as_posix(),
-            "init_rel_error_phase_aligned": relative_error(x0, x_true, args.eps),
-            "init_phase_psnr_db": compute_global_phase_psnr(x0, x_true),
-            "init_measurement_residual": measurement_residual(x0, y, operator, args.eps),
-            "rel_error_phase_aligned": relative_error(x_eval, x_true, args.eps),
-            "phase_psnr_db": compute_global_phase_psnr(x_eval, x_true),
-            "amplitude_error": amplitude_error(x_eval, x_true, args.eps),
-            "measurement_residual": measurement_residual(x_eval, y, operator, args.eps),
-            "runtime_sec": float(runtime_sec),
-            "iterations": int(args.num_layers),
-            "figure_path": None,
-        }
-        if args.save_figures:
-            row["figure_path"] = save_sample_figure(
-                x_true=x_true,
-                observation=y,
-                x_init_aligned=x0_aligned,
-                x_hat_aligned=x_hat_aligned,
-                gt_gray=gt_gray,
-                row=row,
-                image_size=args.image_size,
-                output_dir=figure_dir,
-                title_prefix=title_prefix,
-            )
-        rows.append(row)
-        if args.save_reconstructions:
-            torch.save(
-                {
-                    "x_true": x_true.detach().cpu(),
-                    "x0": x0.detach().cpu(),
-                    "x_hat": x_eval.detach().cpu(),
-                    "x_hat_aligned": x_hat_aligned.detach().cpu(),
-                    "y": y.detach().cpu(),
-                    "metrics": row,
-                },
-                recon_dir / f"sample_{sample_index:06d}.pt",
-            )
+            x0_batch = initializer.build(y_batch, operator, cfg)
+            x_eval_batch = model(y_batch, operator, x0_batch, float(args.eps))
+        batch_runtime_sec = time.perf_counter() - tic
+        last_psnr = float("nan")
+        for batch_index, image_path in enumerate(batch_paths):
+            sample_index = sample_start + batch_index
+            x_true = x_true_batch[batch_index : batch_index + 1]
+            gt_gray = gt_gray_batch[batch_index : batch_index + 1]
+            y = y_batch[batch_index : batch_index + 1]
+            x0 = x0_batch[batch_index : batch_index + 1]
+            x_eval = x_eval_batch[batch_index : batch_index + 1]
+            x_hat_aligned = align_to_ground_truth(x_eval, x_true)
+            x0_aligned = align_to_ground_truth(x0, x_true)
+            row = {
+                "sample_index": int(sample_index),
+                "image_path": image_path.as_posix(),
+                "init_rel_error_phase_aligned": relative_error(x0, x_true, args.eps),
+                "init_phase_psnr_db": compute_global_phase_psnr(x0, x_true),
+                "init_measurement_residual": measurement_residual(x0, y, operator, args.eps),
+                "rel_error_phase_aligned": relative_error(x_eval, x_true, args.eps),
+                "phase_psnr_db": compute_global_phase_psnr(x_eval, x_true),
+                "amplitude_error": amplitude_error(x_eval, x_true, args.eps),
+                "measurement_residual": measurement_residual(x_eval, y, operator, args.eps),
+                "runtime_sec": float(batch_runtime_sec / max(1, len(batch_paths))),
+                "iterations": int(args.num_layers),
+                "figure_path": None,
+            }
+            if args.save_figures:
+                row["figure_path"] = save_sample_figure(
+                    x_true=x_true,
+                    observation=y,
+                    x_init_aligned=x0_aligned,
+                    x_hat_aligned=x_hat_aligned,
+                    gt_gray=gt_gray,
+                    row=row,
+                    image_size=args.image_size,
+                    output_dir=figure_dir,
+                    title_prefix=title_prefix,
+                )
+            rows.append(row)
+            if args.save_reconstructions:
+                torch.save(
+                    {
+                        "x_true": x_true.detach().cpu(),
+                        "x0": x0.detach().cpu(),
+                        "x_hat": x_eval.detach().cpu(),
+                        "x_hat_aligned": x_hat_aligned.detach().cpu(),
+                        "y": y.detach().cpu(),
+                        "metrics": row,
+                    },
+                    recon_dir / f"sample_{sample_index:06d}.pt",
+                )
+            last_psnr = float(row["phase_psnr_db"])
+            print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={last_psnr:.2f}dB")
         if tqdm is not None:
-            eval_progress.set_postfix(psnr=f"{row['phase_psnr_db']:.2f}dB")
-        print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
+            eval_progress.set_postfix(psnr=f"{last_psnr:.2f}dB")
     report = {
         **report_fields,
         "noise_model": f"snr_db={args.snr_db}",
@@ -1111,69 +1126,82 @@ def evaluate_mask_model(
         figure_dir.mkdir(parents=True, exist_ok=True)
     initializer = INITIALIZER_REGISTRY.build(cfg.init) if int(args.init_power_iters) > 0 else None
     model.eval()
+    batch_size = max(1, int(getattr(args, "eval_batch_size", 1)))
+    batch_offsets = list(range(0, len(selected_paths), batch_size))
     eval_progress = progress_iter(
-        enumerate(selected_paths, start=args.start_index),
-        total=len(selected_paths),
+        batch_offsets,
+        total=len(batch_offsets),
         desc=f"eval {report_fields['baseline_id']}",
-        unit="sample",
+        unit="batch",
         dynamic_ncols=True,
     )
-    for sample_index, image_path in eval_progress:
-        x_true, gt_gray = load_phase_object(image_path, args.image_size, cdtype, device)
+    for offset in eval_progress:
+        batch_paths = selected_paths[offset : offset + batch_size]
+        sample_start = int(args.start_index) + offset
+        x_true_batch, gt_gray_batch = load_phase_batch(batch_paths, args.image_size, cdtype, device)
         operator = model.operator()
-        y = observe_cdp(x_true, operator, args.snr_db, args.seed + sample_index)
+        y_batch = observe_cdp_batch(x_true_batch, operator, args.snr_db, int(args.seed) + sample_start)
         tic = time.perf_counter()
         with torch.no_grad():
             if initializer is None:
-                x0 = model.initial_estimate(y, operator, float(args.eps))
+                x0_batch = model.initial_estimate(y_batch, operator, float(args.eps))
             else:
-                x0 = initializer.build(y, operator, cfg)
-            x_eval = model.reconstructor(y, operator, x0, float(args.eps))
-        runtime_sec = time.perf_counter() - tic
-        x_hat_aligned = align_to_ground_truth(x_eval, x_true)
-        x0_aligned = align_to_ground_truth(x0, x_true)
-        row = {
-            "sample_index": int(sample_index),
-            "image_path": image_path.as_posix(),
-            "init_rel_error_phase_aligned": relative_error(x0, x_true, args.eps),
-            "init_phase_psnr_db": compute_global_phase_psnr(x0, x_true),
-            "init_measurement_residual": measurement_residual(x0, y, operator, args.eps),
-            "rel_error_phase_aligned": relative_error(x_eval, x_true, args.eps),
-            "phase_psnr_db": compute_global_phase_psnr(x_eval, x_true),
-            "amplitude_error": amplitude_error(x_eval, x_true, args.eps),
-            "measurement_residual": measurement_residual(x_eval, y, operator, args.eps),
-            "runtime_sec": float(runtime_sec),
-            "iterations": int(args.num_layers),
-            "figure_path": None,
-        }
-        if args.save_figures:
-            row["figure_path"] = save_sample_figure(
-                x_true=x_true,
-                observation=y,
-                x_init_aligned=x0_aligned,
-                x_hat_aligned=x_hat_aligned,
-                gt_gray=gt_gray,
-                row=row,
-                image_size=args.image_size,
-                output_dir=figure_dir,
-                title_prefix=title_prefix,
-            )
-        rows.append(row)
-        if args.save_reconstructions:
-            torch.save(
-                {
-                    "x_true": x_true.detach().cpu(),
-                    "x0": x0.detach().cpu(),
-                    "x_hat": x_eval.detach().cpu(),
-                    "x_hat_aligned": x_hat_aligned.detach().cpu(),
-                    "y": y.detach().cpu(),
-                    "metrics": row,
-                },
-                recon_dir / f"sample_{sample_index:06d}.pt",
-            )
+                x0_batch = initializer.build(y_batch, operator, cfg)
+            x_eval_batch = model.reconstructor(y_batch, operator, x0_batch, float(args.eps))
+        batch_runtime_sec = time.perf_counter() - tic
+        last_psnr = float("nan")
+        for batch_index, image_path in enumerate(batch_paths):
+            sample_index = sample_start + batch_index
+            x_true = x_true_batch[batch_index : batch_index + 1]
+            gt_gray = gt_gray_batch[batch_index : batch_index + 1]
+            y = y_batch[batch_index : batch_index + 1]
+            x0 = x0_batch[batch_index : batch_index + 1]
+            x_eval = x_eval_batch[batch_index : batch_index + 1]
+            x_hat_aligned = align_to_ground_truth(x_eval, x_true)
+            x0_aligned = align_to_ground_truth(x0, x_true)
+            row = {
+                "sample_index": int(sample_index),
+                "image_path": image_path.as_posix(),
+                "init_rel_error_phase_aligned": relative_error(x0, x_true, args.eps),
+                "init_phase_psnr_db": compute_global_phase_psnr(x0, x_true),
+                "init_measurement_residual": measurement_residual(x0, y, operator, args.eps),
+                "rel_error_phase_aligned": relative_error(x_eval, x_true, args.eps),
+                "phase_psnr_db": compute_global_phase_psnr(x_eval, x_true),
+                "amplitude_error": amplitude_error(x_eval, x_true, args.eps),
+                "measurement_residual": measurement_residual(x_eval, y, operator, args.eps),
+                "runtime_sec": float(batch_runtime_sec / max(1, len(batch_paths))),
+                "iterations": int(args.num_layers),
+                "figure_path": None,
+            }
+            if args.save_figures:
+                row["figure_path"] = save_sample_figure(
+                    x_true=x_true,
+                    observation=y,
+                    x_init_aligned=x0_aligned,
+                    x_hat_aligned=x_hat_aligned,
+                    gt_gray=gt_gray,
+                    row=row,
+                    image_size=args.image_size,
+                    output_dir=figure_dir,
+                    title_prefix=title_prefix,
+                )
+            rows.append(row)
+            if args.save_reconstructions:
+                torch.save(
+                    {
+                        "x_true": x_true.detach().cpu(),
+                        "x0": x0.detach().cpu(),
+                        "x_hat": x_eval.detach().cpu(),
+                        "x_hat_aligned": x_hat_aligned.detach().cpu(),
+                        "y": y.detach().cpu(),
+                        "metrics": row,
+                    },
+                    recon_dir / f"sample_{sample_index:06d}.pt",
+                )
+            last_psnr = float(row["phase_psnr_db"])
+            print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={last_psnr:.2f}dB")
         if tqdm is not None:
-            eval_progress.set_postfix(psnr=f"{row['phase_psnr_db']:.2f}dB")
-        print(f"[{report_fields['baseline_id']}] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
+            eval_progress.set_postfix(psnr=f"{last_psnr:.2f}dB")
     masks = model.phase_masks().detach()
     report = {
         **report_fields,
