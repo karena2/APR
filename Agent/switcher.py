@@ -78,6 +78,14 @@ class AgenticCDPSwitcher:
             grad_norm = torch.tensor(0.0, device=x.device, dtype=x.real.dtype)
         return torch.nan_to_num(grad_norm, nan=0.0, posinf=1e6, neginf=0.0)
 
+    def _finite_state(self, state: SolverState) -> bool:
+        tensors = [state.x]
+        if state.z is not None:
+            tensors.append(state.z)
+        if state.dual is not None:
+            tensors.append(state.dual)
+        return all(torch.isfinite(tensor).all().item() for tensor in tensors)
+
     def _ratio(self, idx: Optional[int], count: int, device: torch.device) -> torch.Tensor:
         value = 0.0 if idx is None else idx / max(count - 1, 1)
         return torch.tensor(value, device=device, dtype=torch.float32)
@@ -337,6 +345,7 @@ class AgenticCDPSwitcher:
             )
 
             with torch.no_grad():
+                rejected_nonfinite = False
                 if self._should_reset_state(
                     state,
                     solver_idx,
@@ -350,7 +359,12 @@ class AgenticCDPSwitcher:
                     state = solver.initialize(x_k, y, operator, likelihood, prior, step_cfg)
                 state = solver.step(state, operator, likelihood, step_cfg)
                 state = self._apply_prior_if_needed(state, solver, prior, prior_name, step_cfg, it)
-                x_next = state.x
+                if self._finite_state(state):
+                    x_next = state.x
+                else:
+                    rejected_nonfinite = True
+                    state = None
+                    x_next = x_k
                 canonical_next = self._safe_loss(self.canonical_likelihood, x_next, y, operator, step_cfg).detach()
                 psnr_next = (
                     torch.tensor(compute_global_phase_psnr(x_next, x_true), device=x_next.device, dtype=torch.float32)
@@ -405,6 +419,7 @@ class AgenticCDPSwitcher:
                         "canonical_loss": float(canonical_next.detach().item()),
                         "active_loss": float(active_next.detach().item()),
                         "reward": float(reward.detach().item()),
+                        "nonfinite_rejected": bool(rejected_nonfinite),
                     }
                 )
 

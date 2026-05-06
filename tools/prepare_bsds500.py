@@ -62,6 +62,22 @@ def copy_split(source_dir: Path, target_dir: Path, force: bool) -> int:
     return count
 
 
+def copy_combined_split(source_dirs: list[Path], target_dir: Path, force: bool) -> int:
+    if target_dir.exists() and force:
+        shutil.rmtree(target_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for source_dir in source_dirs:
+        for source_path in sorted(source_dir.glob("*")):
+            if not source_path.is_file() or source_path.suffix.lower() not in IMAGE_EXTENSIONS:
+                continue
+            target_path = target_dir / f"{source_dir.name}_{source_path.name}"
+            if force or not target_path.exists():
+                shutil.copy2(source_path, target_path)
+            count += 1
+    return count
+
+
 def write_readme(target_root: Path, url: str, counts: dict[str, int]) -> None:
     lines = [
         "# BSDS500",
@@ -71,10 +87,10 @@ def write_readme(target_root: Path, url: str, counts: dict[str, int]) -> None:
         "",
         "Baseline-ready layout:",
         f"- train/: {counts.get('train', 0)} images",
-        f"- validation/: {counts.get('validation', 0)} images, copied from the official `val` split",
+        f"- validation/: {counts.get('validation', 0)} images, combined from the official `train`, `val`, and `test` splits",
         "",
-        "The official `test` split is kept only in `data/_raw/BSDS500/BSR/BSDS500/data/images/test`.",
-        "The baseline scripts currently expose `train`, `validation`, and `all` split choices.",
+        "The validation split is intentionally the full 500-image BSDS500 set for evaluation.",
+        "The baseline scripts expose `train`, `validation`, and `all` split choices.",
         "",
     ]
     (target_root / "README.md").write_text("\n".join(lines), encoding="utf-8")
@@ -92,7 +108,6 @@ def main() -> None:
 
     split_map = {
         "train": "train",
-        "val": "validation",
     }
     counts: dict[str, int] = {}
     for source_name, target_name in split_map.items():
@@ -100,6 +115,12 @@ def main() -> None:
         if not source_dir.exists():
             raise FileNotFoundError(f"Missing BSDS500 source split: {source_dir}")
         counts[target_name] = copy_split(source_dir, target_root / target_name, args.force)
+
+    validation_sources = [images_dir / name for name in ("train", "val", "test")]
+    missing = [path for path in validation_sources if not path.exists()]
+    if missing:
+        raise FileNotFoundError(f"Missing BSDS500 source split(s): {missing}")
+    counts["validation"] = copy_combined_split(validation_sources, target_root / "validation", args.force)
 
     write_readme(target_root, args.url, counts)
     print(f"[BSDS500] ready: {target_root}")

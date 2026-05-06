@@ -21,7 +21,7 @@ from utils.metrics import align_to_ground_truth  # noqa: E402
 
 
 METHODS = [
-    ("B0", "Truncated spectral", "baselines/B0_truncated_spectral.py"),
+    #("B0", "Truncated spectral", "baselines/B0_truncated_spectral.py"),
     ("B1A", "Null init + PAP", "baselines/B1A_null_ap.py"),
     ("B1B", "Bregman init + PAP", "baselines/B1B_bregman_ap.py"),
     ("B2A", "Spectral init + TWF", "baselines/B2A_twf.py"),
@@ -164,7 +164,7 @@ PARAMETER_KEYS = [
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser( description="Run the organized B baselines and create a final comparison table/image.")
-    parser.add_argument("--data-dir", type=str, default="data/BSDS500", help="Path to the dataset directory containing train/ and validation/ splits with .npy files. Default: data/ffhq256",)
+    parser.add_argument("--data-dir", type=str, default="data/ffhq256", help="Path to the dataset directory containing train/ and validation/ splits with .npy files. Default: data/ffhq256",)
     parser.add_argument("--split", type=str, default="validation", choices=["train", "validation", "all"])
     parser.add_argument("--save-dir", type=str, default="./runs/baselines/Baseline_final")
     parser.add_argument("--image-size", type=int, default=256)
@@ -194,7 +194,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--train-epochs", type=int, default=None, help="Optional training epochs for learned/unrolled baselines, B12, and B13.",)
     parser.add_argument("--extra-train-epochs", type=int, default=None, help="Optional extra epochs when resuming B13 from an existing checkpoint.",)
     parser.add_argument("--max-train-samples", type=int, default=None, help="Optional max train samples for learned/unrolled baselines, B12, and B13.",)
-    parser.add_argument("--eval-batch-size", type=int, default=10, help="Optional evaluation batch size for baselines that support batched reconstruction.")
+    parser.add_argument("--eval-batch-size", type=int, default=500, help="Optional evaluation batch size for baselines that support batched reconstruction.")
     parser.add_argument("--unrolled-num-layers", type=int, default=None, help="Optional num_layers for learned unrolled baselines and B13.",)
     parser.add_argument("--parallel-methods", type=int, default=1, help="Run up to this many baseline methods at the same time. Use 1 on a single busy GPU.")
     parser.add_argument("--convergence-max-iters", type=int, default=None, help="Maximum x-axis iteration shown in the convergence plot. Defaults to --max-iters.",)

@@ -58,8 +58,20 @@ class DRUNetLegacyPrior(Prior):
 
         rep = complex_to_prior_representation(x, self.domain)
         rep_scaled, rep_min, dynamic = scale_representation(rep)
+        model_device = next(self.model.parameters()).device
+        chunks = []
         with torch.no_grad():
-            rep_out_scaled = self.model(rep_scaled.to(next(self.model.parameters()).device), sigma=strength)
+            for rep_chunk in rep_scaled.split(1, dim=0):
+                try:
+                    chunk_out = self.model(rep_chunk.to(model_device), sigma=strength)
+                except RuntimeError as exc:
+                    if "out of memory" not in str(exc).lower():
+                        raise
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    return x
+                chunks.append(chunk_out.to(rep.device, dtype=rep.dtype))
+        rep_out_scaled = torch.cat(chunks, dim=0)
         rep_out = unscale_representation(rep_out_scaled.to(rep.device, dtype=rep.dtype), rep_min, dynamic)
         alpha = min(max(strength, 0.0), 0.25)
         rep_out = (1.0 - alpha) * rep + alpha * rep_out

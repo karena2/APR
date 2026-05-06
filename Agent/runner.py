@@ -522,12 +522,25 @@ def write_action_trace_csv(rows: list[dict[str, object]], path: Path) -> None:
         "canonical_loss",
         "active_loss",
         "reward",
+        "nonfinite_rejected",
     ]
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         for row in rows:
             writer.writerow({key: row.get(key) for key in fieldnames})
+
+
+def finite_float(value: object) -> float | None:
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if math.isfinite(result) else None
+
+
+def finite_values(rows: list[dict[str, object]], key: str) -> list[float]:
+    return [value for value in (finite_float(row.get(key)) for row in rows) if value is not None]
 
 
 def summarize_actions(rows: list[dict[str, object]]) -> dict[str, object]:
@@ -539,9 +552,11 @@ def summarize_actions(rows: list[dict[str, object]]) -> dict[str, object]:
             counts[value] = counts.get(value, 0) + 1
         summary[f"{key}_counts"] = counts
     for key in ["step_size", "admm_rho", "raar_beta", "prior_strength", "reward"]:
-        values = [float(row[key]) for row in rows if row.get(key) is not None]
+        values = finite_values(rows, key)
         summary[f"{key}_mean"] = float(mean(values)) if values else None
         summary[f"{key}_std"] = float(pstdev(values)) if len(values) > 1 else 0.0
+        summary[f"{key}_num_finite"] = len(values)
+    summary["nonfinite_rejected_count"] = sum(1 for row in rows if str(row.get("nonfinite_rejected")).lower() == "true")
     return summary
 
 
@@ -558,9 +573,17 @@ def summarize(rows: list[dict[str, object]]) -> dict[str, object]:
     ]
     summary: dict[str, object] = {"num_samples": len(rows)}
     for name in metric_names:
-        values = [float(row[name]) for row in rows]
+        values = finite_values(rows, name)
         summary[f"{name}_mean"] = float(mean(values)) if values else None
         summary[f"{name}_std"] = float(pstdev(values)) if len(values) > 1 else 0.0
+        summary[f"{name}_num_finite"] = len(values)
+    invalid_psnr_indices = [
+        int(row["sample_index"])
+        for row in rows
+        if row.get("sample_index") is not None and finite_float(row.get("phase_psnr_db")) is None
+    ]
+    summary["phase_psnr_db_num_invalid"] = len(invalid_psnr_indices)
+    summary["phase_psnr_db_invalid_sample_indices"] = invalid_psnr_indices
     return summary
 
 
@@ -661,6 +684,7 @@ def evaluate(
                 )
             rows.append(row)
             if args.save_reconstructions:
+                recon_dir.mkdir(parents=True, exist_ok=True)
                 torch.save(
                     {
                         "x_true": x_true.detach().cpu(),

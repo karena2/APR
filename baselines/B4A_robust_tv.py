@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "B4 robust phase-retrieval baseline for coded diffraction phase retrieval: "
-            "configurable spectral initialization, LAD-ADMM, and robust amplitude residual."
+            "configurable spectral initialization, robust ADMM, and robust amplitude residual."
         )
     )
     parser.add_argument("--data-dir", type=str, default="data/ffhq256")
@@ -60,9 +60,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--snr-db", type=float, default=30.0)
     parser.add_argument("--max-iters", type=int, default=5)
     parser.add_argument("--step-size", type=float, default=1.0)
-    parser.add_argument("--admm-rho", type=float, default=0.1)
-    parser.add_argument("--robust-loss", type=str, default="lad", choices=["lad", "huber"])
-    parser.add_argument("--robust-delta", type=float, default=0.05)
+    parser.add_argument("--admm-rho", type=float, default=3.5)
+    parser.add_argument("--robust-loss", type=str, default="huber", choices=["lad", "huber"])
+    parser.add_argument("--robust-delta", type=float, default=0.02)
     parser.add_argument("--init", type=str, default="truncated_spectral", choices=["truncated_spectral", "bregman_spectral"])
     parser.add_argument("--init-power-iters", type=int, default=100)
     parser.add_argument("--init-bregman-divergence", type=str, default="l2", choices=["kl", "poisson", "itakura_saito", "l2"])
@@ -121,13 +121,13 @@ def baseline_metadata(init_name: str) -> tuple[str, str, str, str]:
         return (
             "B4.B",
             "bregman_robust_tv",
-            "Bregman spectral initialization followed by LAD-ADMM on noisy coded-diffraction observations.",
+            "Bregman spectral initialization followed by robust ADMM on noisy coded-diffraction observations.",
             "B4B Bregman robust TV",
         )
     return (
         "B4.A",
         "robust_tv",
-        "Truncated spectral initialization followed by LAD-ADMM on noisy coded-diffraction observations.",
+        "Truncated spectral initialization followed by robust ADMM on noisy coded-diffraction observations.",
         "B4A robust TV",
     )
 
@@ -266,7 +266,7 @@ def main() -> None:
             "solver": "admm",
             "likelihood": "robust",
             "prior": "none",
-            "paper_alignment": "This is the closest block-level implementation of the LAD-ADMM robust baseline available in the repo.",
+            "paper_alignment": "This is the closest block-level implementation of the robust ADMM baseline available in the repo.",
         },
         "config": asdict(cfg),
         "dataset": {"path": args.data_dir, "split": args.split, "num_selected_images": len(selected_paths)},
