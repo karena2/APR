@@ -745,6 +745,7 @@ def train_fixed_operator_model(args, model: nn.Module, operator: CDPOperator, cf
             "loss": float(mean(losses)) if losses else float("nan"),
             "init_phase_psnr_db": float(running_init_psnr / max(1, samples_seen)),
             "phase_psnr_db": float(running_psnr / max(1, samples_seen)),
+            "runtime_sec": float(time.perf_counter() - epoch_started),
         }
         row.update(_fixed_operator_monitor(args, model, operator, initializer, cfg, monitor_paths, cdtype, device))
         monitor_psnr = float(row.get("monitor_phase_psnr_db", row["phase_psnr_db"]))
@@ -891,6 +892,7 @@ def train_mask_model(args, model: SingleSnapshotMaskNet, cfg: CDPConfig, cdtype,
             "loss": float(mean(losses)) if losses else float("nan"),
             "init_phase_psnr_db": float(running_init_psnr / max(1, samples_seen)),
             "phase_psnr_db": float(running_psnr / max(1, samples_seen)),
+            "runtime_sec": float(time.perf_counter() - epoch_started),
         }
         row.update(_mask_model_monitor(args, model, initializer, cfg, monitor_paths, cdtype, device))
         monitor_psnr = float(row.get("monitor_phase_psnr_db", row["phase_psnr_db"]))

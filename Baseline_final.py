@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
@@ -342,10 +343,56 @@ def read_log(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Namespace) -> Path:
+def query_process_gpu_memory_mb(pid: int) -> float | None:
+    try:
+        result = subprocess.run(
+            [
+                "nvidia-smi",
+                "--query-compute-apps=pid,used_memory",
+                "--format=csv,noheader,nounits",
+            ],
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2.0,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return None
+    if result.returncode != 0:
+        return None
+
+    total_mb = 0.0
+    matched = False
+    for line in result.stdout.splitlines():
+        parts = [part.strip() for part in line.split(",")]
+        if len(parts) < 2:
+            continue
+        try:
+            row_pid = int(parts[0])
+        except ValueError:
+            continue
+        if row_pid != pid:
+            continue
+        memory_text = parts[1].replace("MiB", "").strip()
+        try:
+            total_mb += float(memory_text)
+        except ValueError:
+            continue
+        matched = True
+    return total_mb if matched else None
+
+
+def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
     method_dir = output_dir / method_id
+    method_dir.mkdir(parents=True, exist_ok=True)
+    launcher_metrics_path = method_dir / "launcher_metrics.json"
     command = [
         sys.executable,
+        str(ROOT_DIR / "tools" / "profiled_baseline_runner.py"),
+        "--metrics-path",
+        str(launcher_metrics_path),
+        "--",
         str(ROOT_DIR / script),
         "--data-dir",
         args.data_dir,
@@ -433,16 +480,44 @@ def run_method(method_id: str, script: str, output_dir: Path, args: argparse.Nam
     log_dir.mkdir(parents=True, exist_ok=True)
     stdout_path = log_dir / f"{method_id}_stdout.log"
     stderr_path = log_dir / f"{method_id}_stderr.log"
+    peak_gpu_memory_mb: float | None = None
+    poll_interval_sec = 0.2
     with stdout_path.open("w", encoding="utf-8") as stdout_handle, stderr_path.open("w", encoding="utf-8") as stderr_handle:
-        result = subprocess.run(command, cwd=ROOT_DIR, check=False, stdout=stdout_handle, stderr=stderr_handle, text=True)
-    if result.returncode != 0:
+        process = subprocess.Popen(command, cwd=ROOT_DIR, stdout=stdout_handle, stderr=stderr_handle, text=True)
+        while True:
+            current_gpu_memory_mb = query_process_gpu_memory_mb(process.pid)
+            if current_gpu_memory_mb is not None:
+                peak_gpu_memory_mb = max(peak_gpu_memory_mb or 0.0, current_gpu_memory_mb)
+            returncode = process.poll()
+            if returncode is not None:
+                current_gpu_memory_mb = query_process_gpu_memory_mb(process.pid)
+                if current_gpu_memory_mb is not None:
+                    peak_gpu_memory_mb = max(peak_gpu_memory_mb or 0.0, current_gpu_memory_mb)
+                break
+            time.sleep(poll_interval_sec)
+    launcher_metrics = {
+        "nvidia_smi_peak_gpu_memory_mb": peak_gpu_memory_mb,
+        "nvidia_smi_gpu_memory_poll_interval_sec": poll_interval_sec,
+    }
+    if launcher_metrics_path.exists():
+        try:
+            wrapper_metrics = json.loads(launcher_metrics_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            wrapper_metrics = {}
+        launcher_metrics = {**wrapper_metrics, **launcher_metrics}
+    if launcher_metrics.get("peak_gpu_memory_mb") is None:
+        launcher_metrics["peak_gpu_memory_mb"] = peak_gpu_memory_mb
+        launcher_metrics["peak_gpu_memory_metric"] = "nvidia_smi_peak_gpu_memory_mb"
+    with launcher_metrics_path.open("w", encoding="utf-8") as handle:
+        json.dump(launcher_metrics, handle, indent=2)
+    if returncode != 0:
         raise subprocess.CalledProcessError(
-            result.returncode,
+            returncode,
             command,
             output=read_log(stdout_path),
             stderr=read_log(stderr_path),
         )
-    return method_dir / "report.json"
+    return method_dir / "report.json", launcher_metrics
 
 
 def load_report(path: Path) -> dict[str, Any]:
@@ -457,8 +532,9 @@ def run_and_load_method(
 ) -> tuple[str, str, Path, dict[str, Any], dict[str, Any]]:
     method_id, method_name, script = method
     method_dir = output_dir / method_id
-    report_path = run_method(method_id, script, output_dir, args)
+    report_path, launcher_metrics = run_method(method_id, script, output_dir, args)
     report = load_report(report_path)
+    report["launcher_metrics"] = launcher_metrics
     return method_id, method_name, method_dir, report, method_row(method_id, method_name, report)
 
 
@@ -476,7 +552,10 @@ def method_row(method_id: str, method_name: str, report: dict[str, Any]) -> dict
     rows = report.get("rows", [])
     psnrs = [float(row["phase_psnr_db"]) for row in rows]
     iterations = [int(row.get("iterations", 0)) for row in rows]
+    runtimes = [float(row["runtime_sec"]) for row in rows if row.get("runtime_sec") is not None]
     summary = report.get("summary", {})
+    launcher_metrics = report.get("launcher_metrics", {})
+    peak_gpu_memory_mb = launcher_metrics.get("peak_gpu_memory_mb")
     return {
         "method": method_id,
         "name": method_name,
@@ -484,6 +563,8 @@ def method_row(method_id: str, method_name: str, report: dict[str, Any]) -> dict
         "iterations": max(iterations) if iterations else int(report.get("config", {}).get("max_iters", 0)),
         "mean_psnr": float(summary.get("phase_psnr_db_mean", mean_float(psnrs))),
         "psnr_std": float(summary.get("phase_psnr_db_std", float("nan"))),
+        "inference_time_sec": float(summary.get("runtime_sec_mean", mean_float(runtimes))),
+        "peak_gpu_memory_mb": float(peak_gpu_memory_mb) if peak_gpu_memory_mb is not None else float("nan"),
     }
 
 
@@ -495,13 +576,16 @@ def print_table(rows: list[dict[str, Any]]) -> None:
         "iterations": len("iterations"),
         "mean_psnr": len("mean_psnr"),
         "psnr_std": len("psnr_std"),
+        "inference_time_sec": len("infer_s"),
+        "peak_gpu_memory_mb": len("gpu_mb"),
     }
     print("\nFinal baseline comparison")
     print(
         f"{'method':<{widths['method']}}  {'name':<{widths['name']}}  "
-        f"{'parameters':<{widths['parameters']}}  {'iterations':>10}  {'mean_psnr':>9}  {'psnr_std':>8}"
+        f"{'parameters':<{widths['parameters']}}  {'iterations':>10}  {'mean_psnr':>9}  "
+        f"{'psnr_std':>8}  {'infer_s':>8}  {'gpu_mb':>8}"
     )
-    print("-" * (sum(widths.values()) + 34))
+    print("-" * (sum(widths.values()) + 38))
     for row in rows:
         params = str(row["parameters"])
         if len(params) > widths["parameters"]:
@@ -509,14 +593,27 @@ def print_table(rows: list[dict[str, Any]]) -> None:
         print(
             f"{row['method']:<{widths['method']}}  {row['name']:<{widths['name']}}  "
             f"{params:<{widths['parameters']}}  {int(row['iterations']):>10}  "
-            f"{float(row['mean_psnr']):>9.2f}  {float(row['psnr_std']):>8.2f}"
+            f"{float(row['mean_psnr']):>9.2f}  {float(row['psnr_std']):>8.2f}  "
+            f"{float(row['inference_time_sec']):>8.3f}  {float(row['peak_gpu_memory_mb']):>8.1f}"
         )
 
 
 def write_table_csv(rows: list[dict[str, Any]], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["method", "name", "parameters", "iterations", "mean_psnr", "psnr_std"])
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=[
+                "method",
+                "name",
+                "parameters",
+                "iterations",
+                "mean_psnr",
+                "psnr_std",
+                "inference_time_sec",
+                "peak_gpu_memory_mb",
+            ],
+        )
         writer.writeheader()
         writer.writerows(rows)
 

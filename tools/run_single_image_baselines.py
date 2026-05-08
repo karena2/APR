@@ -51,6 +51,18 @@ DEFAULT_BEST_VARIANT_METHODS = [
     "B12B",
 ]
 
+TRAINING_TIMING_ARTIFACTS = {
+    "B8A": ROOT_DIR / "runs" / "baselines" / "B8A_unrolled_raf" / "checkpoint.pt",
+    "B8B": ROOT_DIR / "runs" / "baselines" / "B8B_bregman_unrolled_raf" / "checkpoint.pt",
+    "B9A": ROOT_DIR / "runs" / "baselines" / "B9A_fixed_mask_unrolled_pr" / "checkpoint.pt",
+    "B9B": ROOT_DIR / "runs" / "baselines" / "B9B_bregman_fixed_mask_unrolled_pr" / "checkpoint.pt",
+    "B10A": ROOT_DIR / "runs" / "baselines" / "B10A_hionet_ap" / "checkpoint.pt",
+    "B10B": ROOT_DIR / "runs" / "baselines" / "B10B_bregman_hionet_ap" / "checkpoint.pt",
+    "B12": ROOT_DIR / "runs" / "baselines" / "B12_agentic_selector" / "training_history.json",
+    "B12B": ROOT_DIR / "runs" / "baselines" / "B12_agentic_selector" / "training_history.json",
+    "B13": ROOT_DIR / "runs" / "baselines" / "B13_agentic_unrolled" / "training_history.json",
+}
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -273,6 +285,8 @@ def add_failed_method_rows(rows: list[dict[str, str]], log_path: Path) -> list[d
                 "iterations": "",
                 "mean_psnr": "nan",
                 "psnr_std": "nan",
+                "inference_time_sec": "",
+                "peak_gpu_memory_mb": "",
                 "parameters": f"failed_exit_code={exit_code}; see baseline_final.log",
                 "status": "failed",
             }
@@ -328,6 +342,73 @@ def selected_method_ids(rows: list[dict[str, str]]) -> list[str]:
     return [str(row.get("method")) for row in rows if row.get("method")]
 
 
+def training_history_from_artifact(path: Path) -> tuple[list[dict[str, Any]], str]:
+    if path.suffix.lower() == ".json":
+        data = json.loads(path.read_text(encoding="utf-8"))
+        history = data.get("history", [])
+        return history if isinstance(history, list) else [], path.as_posix()
+    payload = torch.load(path, map_location="cpu")
+    history: list[dict[str, Any]] = []
+    if isinstance(payload, dict):
+        metadata = payload.get("metadata")
+        if isinstance(metadata, dict) and isinstance(metadata.get("history"), list):
+            history = metadata["history"]
+        elif isinstance(payload.get("history"), list):
+            history = payload["history"]
+        elif isinstance(payload.get("training_history"), list):
+            history = payload["training_history"]
+    return history, path.as_posix()
+
+
+def training_timing_for_method(method_id: str) -> dict[str, str]:
+    method_key = str(method_id).upper()
+    artifact = TRAINING_TIMING_ARTIFACTS.get(method_key)
+    if artifact is None:
+        return {}
+    if not artifact.exists():
+        return {
+            "training_epochs": "",
+            "training_timed_epochs": "",
+            "training_time_sec": "",
+            "training_time_hours": "",
+            "training_time_status": "missing_artifact",
+            "training_time_source": artifact.as_posix(),
+        }
+    history, source = training_history_from_artifact(artifact)
+    runtimes = [
+        float(row["runtime_sec"])
+        for row in history
+        if isinstance(row, dict) and row.get("runtime_sec") is not None
+    ]
+    if runtimes:
+        total_sec = float(sum(runtimes))
+        return {
+            "training_epochs": str(len(history)),
+            "training_timed_epochs": str(len(runtimes)),
+            "training_time_sec": f"{total_sec:.6f}",
+            "training_time_hours": f"{total_sec / 3600.0:.6f}",
+            "training_time_status": "ok",
+            "training_time_source": source,
+        }
+    return {
+        "training_epochs": str(len(history)) if history else "",
+        "training_timed_epochs": "0" if history else "",
+        "training_time_sec": "",
+        "training_time_hours": "",
+        "training_time_status": "history_exists_no_runtime_sec" if history else "no_history",
+        "training_time_source": source,
+    }
+
+
+def add_training_timing(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    enriched = []
+    for row in rows:
+        updated = dict(row)
+        updated.update(training_timing_for_method(str(row.get("method", ""))))
+        enriched.append(updated)
+    return enriched
+
+
 def convergence_group(method_id: str) -> str:
     family = method_family(method_id)
     try:
@@ -351,6 +432,38 @@ def psnr_label(value: object) -> str:
     return f"PSNR={number:.2f} dB"
 
 
+def inference_time_label(value: object) -> str:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "n/a"
+    if not math.isfinite(number):
+        return "n/a"
+    return f"{number:.3f}"
+
+
+def memory_label(value: object) -> str:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "n/a"
+    if not math.isfinite(number):
+        return "n/a"
+    return f"{number:.1f}"
+
+
+def training_time_label(row: dict[str, str]) -> str:
+    value = row.get("training_time_hours")
+    try:
+        number = float(value) if value not in {None, ""} else float("nan")
+    except (TypeError, ValueError):
+        number = float("nan")
+    if math.isfinite(number):
+        return f"{number:.2f}"
+    status = str(row.get("training_time_status") or "").strip()
+    return status if status else "n/a"
+
+
 def clean_method_label(row: dict[str, str]) -> str:
     name = str(row.get("name") or row.get("method") or "").strip()
     name = re.sub(r"^B\d+[A-Z]?\s*[:.-]?\s*", "", name, flags=re.IGNORECASE)
@@ -371,7 +484,25 @@ def svg_group_id(index: int, label: str) -> str:
 def save_psnr_reports(rows: list[dict[str, str]], output_dir: Path, stem: str = "single_image_psnr") -> dict[str, str]:
     psnr_csv = output_dir / f"{stem}.csv"
     psnr_json = output_dir / f"{stem}.json"
-    preferred = ["family", "method", "name", "iterations", "mean_psnr", "psnr_std", "parameters", "status", "selected_from"]
+    preferred = [
+        "family",
+        "method",
+        "name",
+        "iterations",
+        "mean_psnr",
+        "psnr_std",
+        "inference_time_sec",
+        "peak_gpu_memory_mb",
+        "training_time_sec",
+        "training_time_hours",
+        "training_epochs",
+        "training_timed_epochs",
+        "training_time_status",
+        "parameters",
+        "status",
+        "selected_from",
+        "training_time_source",
+    ]
     extra = sorted({key for row in rows for key in row.keys()} - set(preferred))
     fields = [field for field in preferred if any(field in row for row in rows)] + extra
     with psnr_csv.open("w", encoding="utf-8", newline="") as handle:
@@ -933,7 +1064,10 @@ def write_html_report(
 ) -> Path:
     rows_html = "\n".join(
         f"<tr><td>{row.get('method')}</td><td>{row.get('name')}</td><td>{row.get('iterations')}</td>"
-        f"<td>{float(row.get('mean_psnr', 'nan')):.2f}</td></tr>"
+        f"<td>{float(row.get('mean_psnr', 'nan')):.2f}</td>"
+        f"<td>{inference_time_label(row.get('inference_time_sec'))}</td>"
+        f"<td>{memory_label(row.get('peak_gpu_memory_mb'))}</td>"
+        f"<td>{training_time_label(row)}</td></tr>"
         for row in psnr_rows
     )
     comparison_html = ""
@@ -983,7 +1117,7 @@ def write_html_report(
   {measurement_html}
   <h2>PSNR</h2>
   <table>
-    <tr><th>Method</th><th>Name</th><th>Iterations</th><th>PSNR (dB)</th></tr>
+    <tr><th>Method</th><th>Name</th><th>Iterations</th><th>PSNR (dB)</th><th>Inference time (s)</th><th>Peak GPU memory (MB)</th><th>Training time (h)</th></tr>
     {rows_html}
   </table>
   {comparison_html}
@@ -1017,7 +1151,9 @@ def main() -> None:
     baseline_log = run_dir / "baseline_final.log"
     baseline_output_dir = run_baseline_final(args, dataset_dir, baseline_save_root, baseline_log)
 
-    all_psnr_rows = add_failed_method_rows(read_comparison_table(baseline_output_dir / "comparison_table.csv"), baseline_log)
+    all_psnr_rows = add_training_timing(
+        add_failed_method_rows(read_comparison_table(baseline_output_dir / "comparison_table.csv"), baseline_log)
+    )
     if args.best_variants:
         psnr_rows = select_best_variant_rows(all_psnr_rows)
         all_psnr_exports = save_psnr_reports(all_psnr_rows, run_dir, stem="single_image_all_methods_psnr")
