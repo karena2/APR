@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "protocol_id": "difffpr_cdp_released_ddpm_table2_column1_v1",
+  "method_label": "DiffFPR-CDP adaptation (released-code DDPM)",
+  "dataset": {
+    "name": "FFHQ-256",
+    "split": "validation",
+    "start_index": 0,
+    "num_samples": 500,
+    "expected_first_file": "00000.png",
+    "expected_last_file": "00499.png",
+    "canonical_bank_sha256": "2a7a9eaf17d2a2bde595c1c3c6172ef2c56324a0546af14c5d09f249b085fd20",
+    "per_file_manifest": "evaluation_bank_sha256.csv"
+  },
+  "measurement": {
+    "image_size": 256,
+    "mask": "uniform_phase",
+    "snapshots": 1,
+    "snr_db": 30.0,
+    "base_seed": 0
+  },
+  "inference": {
+    "sampler": "released_code_ddpm",
+    "diffusion_steps": 1000,
+    "inner_raar_steps": 1,
+    "raar_beta": 0.75,
+    "trajectories_per_image": 1,
+    "oracle_selection": false
+  },
+  "compute": {
+    "dtype": "float32",
+    "complex_dtype": "complex64",
+    "default_device": "cuda"
+  },
+  "checkpoint": {
+    "filename": "ffhq_10m.pt",
+    "sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "redistributed": false,
+    "frozen": true
+  },
+  "selection_provenance": {
+    "split": "train",
+    "range": [0, 5],
+    "files": ["01000.png", "01001.png", "01002.png", "01003.png", "01004.png"],
+    "bank_sha256": "a227d4592fd1410f1c3076e9abbd3f8df39381acf5907e60366af536fba2c007",
+    "per_file_manifest": "tuning_bank_sha256.csv",
+    "measurement_seed": 101,
+    "candidates": [
+      {"id": "DDPM_T1000_R1", "inner_raar_steps": 1},
+      {"id": "DDPM_T1000_R2", "inner_raar_steps": 2}
+    ],
+    "criterion": "highest mean phase PSNR over all five training images",
+    "selected_candidate": "DDPM_T1000_R1",
+    "per_image_oracle_selection": false
+  },
+  "instrumentation": {
+    "runtime_scope": "reconstruction_only_model_already_loaded",
+    "excluded": [
+      "checkpoint_loading",
+      "observation_synthesis",
+      "endpoint_metrics",
+      "serialization"
+    ],
+    "operator_count_unit": "one batched forward or adjoint invocation",
+    "denoiser_evaluations_per_image": 1000,
+    "forward_calls_per_image": 1000,
+    "adjoint_calls_per_image": 1000,
+    "operator_evaluations_per_image": 2000
+  },
+  "metric": {
+    "name": "global-phase-aligned phase PSNR",
+    "aggregate": "mean and population standard deviation over images"
+  },
+  "upstream": {
+    "repository": "https://github.com/Chilie/DiffFPR",
+    "commit": "a45ffe58f18fed8a63d3446600424e2b08733524"
+  }
+}
