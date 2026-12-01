@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Iterator
 
 import torch
 
@@ -39,17 +41,50 @@ class CDPOperator:
         self.scale = 1.0 / math.sqrt(self.num_masks) if normalize else 1.0
         self.phase = torch.exp(1j * self.masks.to(cdtype)).unsqueeze(0)
         self.phase_conj = self.phase.conj()
+        # Instrumentation is deliberately local to each operator instance so
+        # independent baselines cannot contaminate one another's counts.
+        self._forward_calls = 0
+        self._adjoint_calls = 0
+        self._counting_suspensions = 0
 
     def reshape_signal(self, x: torch.Tensor) -> torch.Tensor:
         return x.reshape(x.shape[0], 1, self.n, self.n).to(device=self.device, dtype=self.cdtype)
 
     def field(self, x: torch.Tensor) -> torch.Tensor:
+        if self._counting_suspensions == 0:
+            self._forward_calls += 1
         x_img = self.reshape_signal(x)
         return self.scale * fft2c(x_img * self.phase)
 
     def field_adjoint(self, field: torch.Tensor) -> torch.Tensor:
+        if self._counting_suspensions == 0:
+            self._adjoint_calls += 1
         tmp = ifft2c(field.to(self.cdtype))
         return (self.scale * (self.phase_conj * tmp).sum(dim=1)).reshape(field.shape[0], -1)
+
+    def reset_counters(self) -> None:
+        """Reset A/A^H call counts without changing numerical operator state."""
+        self._forward_calls = 0
+        self._adjoint_calls = 0
+
+    def snapshot_counters(self) -> dict[str, int]:
+        """Return per-call counts; one batched invocation counts as one call."""
+        forward_calls = int(self._forward_calls)
+        adjoint_calls = int(self._adjoint_calls)
+        return {
+            "forward_calls": forward_calls,
+            "adjoint_calls": adjoint_calls,
+            "operator_evaluations": forward_calls + adjoint_calls,
+        }
+
+    @contextmanager
+    def suspend_counting(self) -> Iterator[None]:
+        """Exclude diagnostics, metrics, and figures from algorithmic counts."""
+        self._counting_suspensions += 1
+        try:
+            yield
+        finally:
+            self._counting_suspensions -= 1
 
     def intensity(self, x: torch.Tensor) -> torch.Tensor:
         return self.field(x).abs().square().to(self.dtype)
