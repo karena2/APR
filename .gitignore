@@ -1,8 +1,17 @@
+# Datasets, run outputs and caches
 data/
-__pycache__/
 results/
 runs/
+__pycache__/
 .pytest_cache/
-    
 
+# Model weights and checkpoints
 pretrained_weights/
+weights/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+
+# Results of the ablation agents merged from another machine (see ablations/README.md)
+ablations/karen/
