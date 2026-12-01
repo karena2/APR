@@ -27,7 +27,7 @@ Search `index.html` for `TODO`:
    journal, or a PDF in `static/pdfs/`) and uncomment it.
 2. **Author links.** The names are plain text; add personal pages if wanted.
 3. **Status line and BibTeX.** They say "Preprint, under review"; replace them when the paper is accepted.
-4. **Address of the page.** The meta tags and the BibTeX entry use `https://karena2.github.io/Agentic-Nonlinear/`, the
+4. **Address of the page.** The meta tags and the BibTeX entry use `https://karena2.github.io/APR/`, the
    address GitHub Pages gives to this repository. Change it in `index.html` if the page is hosted elsewhere. The
    manuscript cites the same address at the end of its abstract.
 
@@ -74,7 +74,7 @@ Then, on GitHub: Settings, Pages, "Deploy from a branch", branch `gh-pages`, fol
 **B. A GitHub Actions workflow** that uploads `webpage/` on every push (Settings, Pages, source "GitHub Actions"),
 with the standard `actions/upload-pages-artifact` and `actions/deploy-pages` steps and `path: webpage`.
 
-Either way the address is `https://karena2.github.io/Agentic-Nonlinear/`.
+Either way the address is `https://karena2.github.io/APR/`.
 
 ## Licence
 
