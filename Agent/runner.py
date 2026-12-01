@@ -123,6 +123,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--checkpoint", type=str, default="")
     parser.add_argument("--eval-only", action="store_true")
     parser.add_argument("--retrain", action="store_true")
+    parser.add_argument("--fixed-continuous-actions", action="store_true")
+    parser.add_argument("--random-library-actions", action="store_true")
     parser.add_argument(
         "--stochastic-eval-actions",
         action="store_true",
@@ -209,6 +211,12 @@ def build_agent_config(args: argparse.Namespace) -> AgentRLConfig:
         ppo_minibatch_size=args.rl_ppo_minibatch_size,
         max_grad_norm=args.rl_max_grad_norm,
         target_kl=args.rl_target_kl,
+        fixed_continuous_actions=bool(args.fixed_continuous_actions),
+        fixed_step_size=float(args.step_size),
+        fixed_rho=float(args.admm_rho),
+        fixed_raar_beta=float(args.raar_beta),
+        fixed_prior_strength=float(args.prior_strength),
+        random_library_actions=bool(args.random_library_actions),
     )
 
 
@@ -415,6 +423,8 @@ def train_controller(
 
     controller.train()
     for epoch in range(1, total_epochs + 1):
+        if device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats(device)
         generator = torch.Generator()
         generator.manual_seed(int(args.seed) + epoch)
         order = torch.randperm(len(train_paths), generator=generator).tolist()
@@ -471,6 +481,17 @@ def train_controller(
                     max_samples=int(args.val_samples),
                 )
             )
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+            row["peak_gpu_memory_allocated_mb"] = float(torch.cuda.max_memory_allocated(device) / (1024.0**2))
+            row["peak_gpu_memory_reserved_mb"] = float(torch.cuda.max_memory_reserved(device) / (1024.0**2))
+        try:
+            import psutil
+
+            process = psutil.Process()
+            row["process_rss_mb"] = float(process.memory_info().rss / (1024.0**2))
+        except (ImportError, OSError):
+            row["process_rss_mb"] = None
         history.append(row)
         print(
             f"[agent train] epoch {epoch:03d} done "
@@ -480,6 +501,20 @@ def train_controller(
             flush=True,
         )
         save_epoch_checkpoint(args, controller, optimizer, checkpoint_path, cfg, agent_cfg, history)
+        validation_rows = [item for item in history if item.get("val_phase_psnr_db") is not None]
+        if validation_rows and row is max(validation_rows, key=lambda item: float(item["val_phase_psnr_db"])):
+            best_path = checkpoint_path.with_name(f"{checkpoint_path.stem}_best{checkpoint_path.suffix}")
+            save_checkpoint(
+                controller,
+                optimizer,
+                best_path,
+                {
+                    **build_checkpoint_metadata(args, cfg, agent_cfg, history),
+                    "selected_as_best_epoch": int(epoch),
+                    "selection_metric": "val_phase_psnr_db",
+                    "selection_metric_value": float(row["val_phase_psnr_db"]),
+                },
+            )
     return history
 
 
@@ -697,7 +732,12 @@ def evaluate(
                     },
                     recon_dir / f"sample_{sample_index:06d}.pt",
                 )
-            print(f"[B12] {sample_index:06d} PSNR={row['phase_psnr_db']:.2f}dB")
+            print(
+                f"[B12 eval] image {len(rows):04d}/{len(selected_paths):04d} "
+                f"index={sample_index:06d} file={image_path.name} "
+                f"PSNR={row['phase_psnr_db']:.2f}dB",
+                flush=True,
+            )
 
     action_trace_path = output_dir / "action_trace.csv"
     write_action_trace_csv(action_rows, action_trace_path)
@@ -769,7 +809,7 @@ def main() -> None:
     checkpoint_path = Path(args.checkpoint) if args.checkpoint else Path(args.save_dir) / "controller.pt"
     loaded = False if args.retrain and not args.eval_only else maybe_load_checkpoint(controller, optimizer, checkpoint_path, device)
     history = []
-    if args.eval_only and not loaded:
+    if args.eval_only and not loaded and not args.random_library_actions:
         raise FileNotFoundError(f"--eval-only requested but no compatible checkpoint was loaded from {checkpoint_path}.")
     if loaded:
         print(f"[B12] loaded controller checkpoint: {checkpoint_path}", flush=True)
@@ -795,6 +835,29 @@ def main() -> None:
             checkpoint_path,
         )
         save_checkpoint(controller, optimizer, checkpoint_path, build_checkpoint_metadata(args, cfg, agent_cfg, history))
+        runtimes = [float(item.get("runtime_sec", 0.0)) for item in history]
+        validation_rows = [item for item in history if item.get("val_phase_psnr_db") is not None]
+        best_row = max(validation_rows, key=lambda item: float(item["val_phase_psnr_db"])) if validation_rows else None
+        write_json(
+            {
+                "epochs_completed": len(history),
+                "total_training_time_sec": float(sum(runtimes)),
+                "mean_time_per_epoch_sec": float(mean(runtimes)) if runtimes else 0.0,
+                "best_validation_epoch": int(float(best_row["epoch"])) if best_row else None,
+                "best_validation_phase_psnr_db": float(best_row["val_phase_psnr_db"]) if best_row else None,
+                "peak_gpu_memory_allocated_mb": max(
+                    (float(item.get("peak_gpu_memory_allocated_mb", 0.0)) for item in history), default=0.0
+                ),
+                "peak_gpu_memory_reserved_mb": max(
+                    (float(item.get("peak_gpu_memory_reserved_mb", 0.0)) for item in history), default=0.0
+                ),
+                "peak_process_rss_mb": max(
+                    (float(item["process_rss_mb"]) for item in history if item.get("process_rss_mb") is not None),
+                    default=None,
+                ),
+            },
+            Path(args.save_dir) / "training_summary.json",
+        )
     evaluate(args, controller, switcher, operator, masks, cfg, agent_cfg, cdtype, device, history, checkpoint_path)
 
 

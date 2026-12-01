@@ -36,6 +36,12 @@ class AgentRLConfig:
     max_grad_norm: float = 0.5
     target_kl: float = 0.03
     normalize_advantages: bool = True
+    fixed_continuous_actions: bool = False
+    fixed_step_size: float = 0.01
+    fixed_rho: float = 3.5
+    fixed_raar_beta: float = 0.55
+    fixed_prior_strength: float = 0.0
+    random_library_actions: bool = False
 
 
 class AgentRollout:
@@ -184,9 +190,14 @@ class AgentController(nn.Module):
         likelihood_dist = Categorical(logits=out["likelihood_logits"].squeeze(0))
         prior_dist = Categorical(logits=out["prior_logits"].squeeze(0))
 
-        solver_sample = solver_dist.probs.argmax(dim=-1) if deterministic else solver_dist.sample()
-        likelihood_sample = likelihood_dist.probs.argmax(dim=-1) if deterministic else likelihood_dist.sample()
-        prior_sample = prior_dist.probs.argmax(dim=-1) if deterministic else prior_dist.sample()
+        if self.config.random_library_actions:
+            solver_sample = torch.randint(len(self.solver_names), (), device=obs_in.device)
+            likelihood_sample = torch.randint(len(self.likelihood_names), (), device=obs_in.device)
+            prior_sample = torch.randint(len(self.prior_names), (), device=obs_in.device)
+        else:
+            solver_sample = solver_dist.probs.argmax(dim=-1) if deterministic else solver_dist.sample()
+            likelihood_sample = likelihood_dist.probs.argmax(dim=-1) if deterministic else likelihood_dist.sample()
+            prior_sample = prior_dist.probs.argmax(dim=-1) if deterministic else prior_dist.sample()
 
         step_dist = self._beta_dist(out["step_params"].squeeze(0))
         rho_dist = self._beta_dist(out["rho_params"].squeeze(0))
@@ -211,25 +222,38 @@ class AgentController(nn.Module):
             self.config.prior_strength_min,
             self.config.prior_strength_max,
         )
+        if self.config.fixed_continuous_actions:
+            step_size = torch.as_tensor(self.config.fixed_step_size, device=obs_in.device, dtype=obs_in.dtype)
+            rho = torch.as_tensor(self.config.fixed_rho, device=obs_in.device, dtype=obs_in.dtype)
+            raar_beta = torch.as_tensor(self.config.fixed_raar_beta, device=obs_in.device, dtype=obs_in.dtype)
+            prior_strength = torch.as_tensor(
+                self.config.fixed_prior_strength, device=obs_in.device, dtype=obs_in.dtype
+            )
 
         logprob = (
             solver_dist.log_prob(solver_sample)
             + likelihood_dist.log_prob(likelihood_sample)
             + prior_dist.log_prob(prior_sample)
-            + step_dist.log_prob(step_unit)
-            + rho_dist.log_prob(rho_unit)
-            + raar_dist.log_prob(raar_unit)
-            + prior_strength_dist.log_prob(prior_strength_unit)
         )
-        entropy = (
-            solver_dist.entropy()
-            + likelihood_dist.entropy()
-            + prior_dist.entropy()
-            + step_dist.entropy()
-            + rho_dist.entropy()
-            + raar_dist.entropy()
-            + prior_strength_dist.entropy()
-        )
+        entropy = solver_dist.entropy() + likelihood_dist.entropy() + prior_dist.entropy()
+        if self.config.random_library_actions:
+            logprob = torch.zeros_like(logprob)
+            entropy = torch.zeros_like(entropy)
+        if not self.config.fixed_continuous_actions:
+            logprob = (
+                logprob
+                + step_dist.log_prob(step_unit)
+                + rho_dist.log_prob(rho_unit)
+                + raar_dist.log_prob(raar_unit)
+                + prior_strength_dist.log_prob(prior_strength_unit)
+            )
+            entropy = (
+                entropy
+                + step_dist.entropy()
+                + rho_dist.entropy()
+                + raar_dist.entropy()
+                + prior_strength_dist.entropy()
+            )
 
         return {
             "solver": solver_sample,
@@ -280,20 +304,23 @@ class AgentController(nn.Module):
             solver_dist.log_prob(solver_actions.long())
             + likelihood_dist.log_prob(likelihood_actions.long())
             + prior_dist.log_prob(prior_actions.long())
-            + step_dist.log_prob(step_units)
-            + rho_dist.log_prob(rho_units)
-            + raar_dist.log_prob(raar_units)
-            + prior_strength_dist.log_prob(prior_strength_units)
         )
-        entropy = (
-            solver_dist.entropy()
-            + likelihood_dist.entropy()
-            + prior_dist.entropy()
-            + step_dist.entropy()
-            + rho_dist.entropy()
-            + raar_dist.entropy()
-            + prior_strength_dist.entropy()
-        )
+        entropy = solver_dist.entropy() + likelihood_dist.entropy() + prior_dist.entropy()
+        if not self.config.fixed_continuous_actions:
+            logprob = (
+                logprob
+                + step_dist.log_prob(step_units)
+                + rho_dist.log_prob(rho_units)
+                + raar_dist.log_prob(raar_units)
+                + prior_strength_dist.log_prob(prior_strength_units)
+            )
+            entropy = (
+                entropy
+                + step_dist.entropy()
+                + rho_dist.entropy()
+                + raar_dist.entropy()
+                + prior_strength_dist.entropy()
+            )
         return logprob, entropy, out["value"]
 
     def update_policy(self, rollout: AgentRollout, optimizer: torch.optim.Optimizer) -> Dict[str, float]:
