@@ -1,0 +1,43 @@
+{
+  "banks": {
+    "tuning_bank": {
+      "count": 25,
+      "first": "data/ffhq256/validation/00500.png",
+      "last": "data/ffhq256/validation/00524.png",
+      "sha256": "873013a281c32bd35b9d5a6f7f17c1c596b06926a1fd71fd7bc26e3a9eff0067",
+      "start_index": 500
+    },
+    "untouched_holdout_bank": {
+      "count": 50,
+      "first": "data/ffhq256/validation/00600.png",
+      "last": "data/ffhq256/validation/00649.png",
+      "sha256": "cf03a5e6f9c5f165dd91e8622f394ea33fc4620c9b73c3c72c7ac4312d5b2868",
+      "start_index": 600
+    }
+  },
+  "checkpoints": {
+    "red_cdp": {
+      "exists": true,
+      "path": "weights/rebuttal/drunet_deepinv_gray_finetune_26k.pth",
+      "sha256": "4e6aacd09e41ae50551efc61da3c7e07844ca8d3795e4cf3bc031d797fc81d08",
+      "source": "https://huggingface.co/deepinv/drunet/resolve/main/drunet_deepinv_gray_finetune_26k.pth"
+    }
+  },
+  "created_utc": "2026-07-27T01:12:46.019670+00:00",
+  "git_head": "a6abc2882da45c507dc294574fb03cf69951b982",
+  "manifest_sha256": "72ca8c057bac1a0aafebda5ddb415a750e9ec7123477a4846c9ceba063cf01e4",
+  "schema_version": 1,
+  "source_sha256": {
+    "baselines/B7A_on_red.py": "a633d8220952d7ac9feea5199a6d04438e95ce68600403eefca1d53763f74ce0",
+    "blocks/priors/drunet_legacy.py": "f7272211dc13e11352da7b0381d3d405ff94073207853c67ab1e4424e2b42931",
+    "blocks/solvers/on_red.py": "c71cb0325585cfd41c8767f35e58f00a62f1571289849c31327e9917d9c87cc4",
+    "rebuttal_baselines/prior_fairness_manifest.json": "72ca8c057bac1a0aafebda5ddb415a750e9ec7123477a4846c9ceba063cf01e4",
+    "rebuttal_baselines/run_isolated_baseline.py": "7f19ea5e36e4fc1cfb7adc7ff8c26715463854724277fdb9bbdbfe41b29db190",
+    "rebuttal_baselines/run_prior_fairness.py": "57935f7ba97af32af81610ef76686eecdc89544e9a9385203e1961da51bb7288"
+  },
+  "tfpnp_quarantine": {
+    "active": true,
+    "reason": "Saved report claims a learned actor/denoiser stack that is not implemented by the active B11A source.",
+    "release_condition": "Restore the exact generating source and reproduce from a clean command, or rerun and label the active residual-driven surrogate."
+  }
+}

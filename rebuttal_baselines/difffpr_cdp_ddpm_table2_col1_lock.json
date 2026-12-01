@@ -1,0 +1,47 @@
+{
+  "checkpoint": {
+    "expected_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "matches": true,
+    "observed_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "path": "weights/rebuttal/ffhq_10m.pt"
+  },
+  "disclosure": "The dataset, image bank, CDP condition, metric, and base measurement seed reproduce Table 2 column 1. The historical DiffFPR-labelled row used a prior-disabled local RAAR adaptation; this run instead evaluates the full DiffFPR sampling framework with the released-code DDPM transition and frozen official FFHQ checkpoint. The DDPM/RAAR setting was selected once on five FFHQ training images and is fixed for all 500 test images. Each image uses one trajectory, with no oracle restart or ground-truth-based selection.",
+  "evaluation_bank": {
+    "first": "data/ffhq256/validation/00000.png",
+    "last": "data/ffhq256/validation/00499.png",
+    "num_images": 500,
+    "range": [
+      0,
+      500
+    ],
+    "sha256": "2a7a9eaf17d2a2bde595c1c3c6172ef2c56324a0546af14c5d09f249b085fd20"
+  },
+  "manifest_sha256": "94f073a838c41c32da4091b96e94765eccacdc6f36939ba33813c495504eb503",
+  "paper_reference": {
+    "column": 1,
+    "historical_apr_value_db": "37.38 +/- 1.42",
+    "historical_mislabeled_value_db": "24.69 +/- 1.27",
+    "pdf": "files/_NeurIPS____AgentPhaseRetrieval_.pdf",
+    "table": 2
+  },
+  "protocol_id": "difffpr_cdp_released_ddpm_table2_column1_v1",
+  "schema_version": 1,
+  "selection_provenance": {
+    "manifest": "rebuttal_baselines/difffpr_cdp_ddpm_tuning_5x1_manifest.json",
+    "selected_candidate": "DDPM_T1000_R1",
+    "selection_range": [
+      0,
+      5
+    ],
+    "selection_seed": 101,
+    "selection_split": "train"
+  },
+  "source_sha256": {
+    "baselines/B6F_difffpr_cdp.py": "95ded8bf30c946c7c7eace93bb58d4f35a1ebb06f72009427231242bc95b87fa",
+    "blocks/reconstructors/difffpr_cdp/config.py": "983f158173e8c2edc527f2cf7cdcd2593eb58c3a8de04d04f103abe30fcf0c82",
+    "blocks/reconstructors/difffpr_cdp/sampler.py": "ee47ad6e022ea50b54c96741bf8c5537df679875d13cb3ca54beae4bc5ec7c20",
+    "rebuttal_baselines/difffpr_cdp_ddpm_table2_col1_manifest.json": "94f073a838c41c32da4091b96e94765eccacdc6f36939ba33813c495504eb503",
+    "rebuttal_baselines/run_difffpr_cdp_ddpm_table2_col1.py": "1e1012140b923ffa03bb592db3ceb1a60c36c7232267f2575732deca00c4fbed",
+    "rebuttal_baselines/run_difffpr_cdp_ddpm_table2_col1.sh": "654fb3a8ecc272e614013b2dd6418e8ebf9a4c1bdf27f86db0f49b2a10c19adc"
+  }
+}

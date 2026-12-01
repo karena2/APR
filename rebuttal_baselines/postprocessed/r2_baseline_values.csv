@@ -1,0 +1,5 @@
+id,method,prior,selected_prior_setting,psnr_db_mean_sd,paired_delta_on_off_ci95,measurement_residual_mean_sd,prior_calls,time_sec_mean_sd,failures
+tuned_diffusion_raar_off,Paired RAAR control,Off,same selected horizon and beta=0.75; strength=0,26.03 ± 0.94,Reference within pair,0.0208 ± 0.0020,0,0.113 ± 0.038,0/60 (0.00%)
+tuned_diffusion_raar_on,Tuned local diffusion-regularized RAAR adaptation,Diffusion,"strength, frequency, and horizon selected on five training images; fixed checkpoint",26.01 ± 0.94,"-0.02 dB [-0.03, -0.01]",0.0208 ± 0.0020,1,0.159 ± 0.097,0/60 (0.00%)
+red_cdp_prior_off,"Original-project Online-RED-style CDP, prior-disabled",Off,step=0.2; strength=0; shared validation-selected horizon=25,26.89 ± 0.72,Reference within pair,0.0128 ± 0.0007,0,0.104 ± 0.045,0/60 (0.00%)
+red_cdp_prior_on,"Original-project Online-RED-style CDP, prior-enabled",DRUNet,step=0.2; strength=0.2; prior every iteration; shared validation-selected horizon=25,27.30 ± 1.48,"+0.41 dB [+0.13, +0.68]",0.0359 ± 0.0068,25,0.467 ± 0.068,0/60 (0.00%)

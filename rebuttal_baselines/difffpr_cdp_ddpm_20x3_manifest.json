@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "protocol_id": "difffpr_cdp_released_ddpm_paired_20x3_v1",
+  "method": {
+    "id": "B6F",
+    "display_name": "DiffFPR-CDP adaptation (released-code DDPM)",
+    "script": "baselines/B6F_difffpr_cdp.py"
+  },
+  "data": {
+    "root": "data/ffhq256",
+    "split": "validation",
+    "evaluation_role": "paired_final_evaluation_setting_frozen_on_train",
+    "start_index": 600,
+    "num_samples": 20
+  },
+  "measurement": {
+    "image_size": 256,
+    "num_masks": 1,
+    "mask_design": "uniform_phase",
+    "snr_db": 30.0,
+    "precision": 32,
+    "device": "cuda",
+    "seeds": [101, 202, 303]
+  },
+  "inference": {
+    "diffusion_steps": 1000,
+    "sampling_mode": "released_code_ddpm",
+    "inner_raar_steps": 1,
+    "raar_beta": 0.75,
+    "eps": 1e-08,
+    "log_every": 50,
+    "save_figures": false,
+    "diffusion_restarts_per_image": 1,
+    "oracle_restart_selection": false
+  },
+  "selection_provenance": {
+    "protocol_id": "difffpr_cdp_released_ddpm_train_tuning_5x1_v1",
+    "manifest": "rebuttal_baselines/difffpr_cdp_ddpm_tuning_5x1_manifest.json",
+    "selection_split": "train",
+    "selection_range": [0, 5],
+    "selection_seed": 101,
+    "selected_candidate": "DDPM_T1000_R1",
+    "selected_mean_psnr_db": 33.41,
+    "selected_failures_below_20_db": 0
+  },
+  "checkpoint": {
+    "path": "weights/rebuttal/ffhq_10m.pt",
+    "sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "origin": "official external DiffFPR FFHQ frozen pretrained checkpoint",
+    "frozen": true
+  },
+  "upstream": {
+    "repository": "https://github.com/Chilie/DiffFPR",
+    "commit": "a45ffe58f18fed8a63d3446600424e2b08733524",
+    "paper_sampler": "DDIM",
+    "released_code_sampler": "DDPM"
+  },
+  "timing_reference": {
+    "required_for_direct_r3_timing_comparison": "NVIDIA GeForce RTX 3090",
+    "nonmatching_hardware_policy": "retain_psnr_and_counts_but_mark_time_as_not_directly_comparable"
+  },
+  "output_root": "runs/rebuttal_baselines/difffpr_cdp_ddpm_20x3",
+  "disclosure": "The released-code DDPM sampler was selected globally on five FFHQ training images with one fixed seed before this 20x3 run. The same setting is used for every evaluation image and seed; there is no per-image restart or oracle selection. The validation[600:620] bank is reused to preserve exact pairing with R3 and had previously been inspected under the distinct paper-DDIM sampler, so this is a paired post-diagnostic evaluation rather than a pristine untouched confirmatory holdout. The public FFHQ checkpoint remains frozen with no local training or fine-tuning."
+}

@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "purpose": "Validation-selected, converged Online-RED-style CDP off/on attribution comparison.",
+  "data": {
+    "root": "data/ffhq256",
+    "split": "validation",
+    "selection_start_index": 500,
+    "selection_num_samples": 25,
+    "holdout_start_index": 600,
+    "holdout_num_samples": 50
+  },
+  "measurement": {
+    "image_size": 256,
+    "num_masks": 1,
+    "mask_design": "uniform_phase",
+    "snr_db": 30.0,
+    "precision": 32,
+    "device": "cuda",
+    "seeds": [101, 202, 303]
+  },
+  "selection_rule": {
+    "primary": "fewest failed seed-image instances",
+    "secondary": "highest mean phase-aligned PSNR across all 75 validation instances",
+    "tie_break_1": "fewer mean A/A^H evaluations",
+    "tie_break_2": "lower mean runtime",
+    "holdout_access": "the winner and paired off-control are frozen before the corrected holdout rerun"
+  },
+  "classical_methods": [
+    {
+      "id": "red_cdp_off",
+      "script": "baselines/B7A_on_red.py",
+      "fixed_args": {
+        "--prior-every": 1,
+        "--prior-domain": "phase",
+        "--online-batch-frac": 0.5,
+        "--init": "truncated_spectral",
+        "--deep-prior-pretrained": "none"
+      },
+      "grid": {
+        "--max-iters": [600],
+        "--prior-strength": [0.0],
+        "--step-size": [0.2]
+      }
+    },
+    {
+      "id": "red_cdp_on",
+      "script": "baselines/B7A_on_red.py",
+      "fixed_args": {
+        "--prior-every": 1,
+        "--prior-domain": "phase",
+        "--online-batch-frac": 0.5,
+        "--init": "truncated_spectral",
+        "--deep-prior-pretrained": "weights/rebuttal/drunet_deepinv_gray_finetune_26k.pth"
+      },
+      "grid": {
+        "--max-iters": [600],
+        "--prior-strength": [0.2],
+        "--step-size": [0.2]
+      }
+    }
+  ],
+  "frozen_controls": [
+    {
+      "id": "checkpoint_provenance_only",
+      "script": "baselines/B7A_on_red.py",
+      "args": {
+        "--deep-prior-pretrained": "weights/rebuttal/drunet_deepinv_gray_finetune_26k.pth"
+      },
+      "checkpoint_sha256": "4e6aacd09e41ae50551efc61da3c7e07844ca8d3795e4cf3bc031d797fc81d08"
+    }
+  ],
+  "reporting": {
+    "method_on": "Fixed-setting Online-RED-style CDP adaptation, prior enabled",
+    "method_off": "Paired Online-RED-style CDP control, prior disabled",
+    "claim_boundary": "With one mask, the online mask subset equals the full measurement set; no online-computation advantage is claimed.",
+    "trajectory_log_every": 25,
+    "convergence_gate": "Inspect the validation trajectory from iteration 500 to 600. Holdout execution remains blocked until the curve is audited."
+  }
+}

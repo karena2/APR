@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "selection_files": {},
+  "protocol": {
+    "seeds": [101, 202, 303],
+    "start_index": 600,
+    "num_samples_per_seed": 50,
+    "bootstrap_replicates": 10000,
+    "bootstrap_seed": 20260726,
+    "time_grid_sec": [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0],
+    "operator_grid": [12, 50, 100, 300, 410, 600],
+    "table_common_time_sec": 1.0,
+    "common_time_policy": "report_na_no_all_instance_support_intersection",
+    "table_common_operator_evals": 410,
+    "table_budget_status": "operator_budget_support_corrected_posthoc",
+    "table_budget_rule": "The preregistered 300-evaluation target was outside the logged support of most methods. The corrected target, 410, follows a quality-independent support rule: it lies inside the all-instance support intersection [406, 424] of every baseline. A cell is admissible only with interpolation between logged points for every expected seed-image instance; otherwise report N/A.",
+    "trajectory_interpolation": "linear_between_logged_points_no_extrapolation"
+  },
+  "methods": [
+    {
+      "id": "null_pap",
+      "name": "Null-init PAP, CDP port",
+      "fidelity": "Ported",
+      "r3": true,
+      "path_template": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_{seed}"
+    },
+    {
+      "id": "twf_inspired",
+      "name": "TWF-inspired truncated intensity flow (CDP)",
+      "fidelity": "Adapted",
+      "r3": true,
+      "path_template": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_{seed}"
+    },
+    {
+      "id": "raf_adapted",
+      "name": "RAF-update CDP adaptation",
+      "fidelity": "Adapted",
+      "r3": true,
+      "path_template": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_{seed}"
+    },
+    {
+      "id": "robust_admm",
+      "name": "CDP-adapted robust ADMM",
+      "fidelity": "Adapted",
+      "r3": true,
+      "path_template": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_{seed}"
+    },
+    {
+      "id": "phasemax_style",
+      "name": "PhaseMax-style sanity control",
+      "fidelity": "Adapted control",
+      "r3": true,
+      "path_template": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_{seed}"
+    },
+    {
+      "id": "custom_unrolled_af",
+      "name": "Custom unrolled amplitude-flow CDP",
+      "fidelity": "Custom",
+      "r3": true,
+      "path_template": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_{seed}"
+    },
+    {
+      "id": "fixed_mask_unrolled",
+      "name": "Custom fixed-mask unrolled CDP",
+      "fidelity": "Custom",
+      "r3": true,
+      "path_template": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_{seed}"
+    },
+    {
+      "id": "custom_unfolded_ap",
+      "name": "Custom unfolded AP + learned proximal",
+      "fidelity": "Custom",
+      "r3": true,
+      "path_template": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_{seed}"
+    },
+    {
+      "id": "tuned_diffusion_raar_off",
+      "name": "Paired RAAR control",
+      "fidelity": "Adapted control",
+      "r3": true,
+      "protocol_override": {
+        "num_samples_per_seed": 20
+      },
+      "r2_prior": "Off",
+      "r2_selected_setting": "same selected horizon and beta=0.75; strength=0",
+      "path_template": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_{seed}"
+    },
+    {
+      "id": "tuned_diffusion_raar_on",
+      "name": "Tuned local diffusion-regularized RAAR adaptation",
+      "fidelity": "Local adaptation; not DiffFPR",
+      "r3": true,
+      "protocol_override": {
+        "num_samples_per_seed": 20
+      },
+      "r2_prior": "Diffusion",
+      "r2_selected_setting": "strength, frequency, and horizon selected on five training images; fixed checkpoint",
+      "path_template": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_{seed}"
+    },
+    {
+      "id": "red_cdp_prior_off",
+      "name": "Original-project Online-RED-style CDP, prior-disabled",
+      "fidelity": "Original-project ablation",
+      "r3": true,
+      "protocol_override": {
+        "num_samples_per_seed": 20
+      },
+      "r2_prior": "Off",
+      "r2_selected_setting": "step=0.2; strength=0; shared validation-selected horizon=25",
+      "path_template": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_{seed}"
+    },
+    {
+      "id": "red_cdp_prior_on",
+      "name": "Original-project Online-RED-style CDP adaptation",
+      "r2_name": "Original-project Online-RED-style CDP, prior-enabled",
+      "fidelity": "Original-project local adaptation",
+      "r3": true,
+      "protocol_override": {
+        "num_samples_per_seed": 20
+      },
+      "r2_prior": "DRUNet",
+      "r2_selected_setting": "step=0.2; strength=0.2; prior every iteration; shared validation-selected horizon=25",
+      "path_template": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_{seed}"
+    }
+  ],
+  "r2_pairs": [
+    {
+      "id": "local_diffusion_raar",
+      "off_method": "tuned_diffusion_raar_off",
+      "on_method": "tuned_diffusion_raar_on",
+      "label": "Tuned local diffusion adaptation minus paired RAAR control",
+      "protocol_override": {
+        "num_samples_per_seed": 20
+      }
+    },
+    {
+      "id": "red_cdp",
+      "off_method": "red_cdp_prior_off",
+      "on_method": "red_cdp_prior_on",
+      "label": "Original-project Online-RED-style prior-on minus prior-off",
+      "protocol_override": {
+        "num_samples_per_seed": 20
+      }
+    }
+  ],
+  "external_reference_rows": [
+    "APR without learned prior",
+    "Full APR"
+  ]
+}

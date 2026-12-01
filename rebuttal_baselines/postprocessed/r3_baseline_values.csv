@@ -1,0 +1,13 @@
+id,method,complete,psnr_db_mean_sd,time_sec_mean_sd,iterations_layers,operator_evaluations,prior_calls,peak_memory_mb,failures,psnr_at_common_time,common_time_sec,psnr_at_common_operator_evals,common_operator_evals,fidelity
+null_pap,"Null-init PAP, CDP port",True,4.80 ± 0.01,0.142 ± 0.027,300,800,0,8.7 ± 0.4,0/150 (0.00%),N/A (0/150),1.0,4.80 ± 0.01,410,Ported
+twf_inspired,TWF-inspired truncated intensity flow (CDP),True,26.72 ± 1.51,0.462 ± 0.055,300,1901,0,8.7 ± 0.2,0/150 (0.00%),N/A (0/150),1.0,26.68 ± 1.50,410,Adapted
+raf_adapted,RAF-update CDP adaptation,True,26.66 ± 1.50,0.358 ± 0.048,250,1400,0,8.2 ± 0.3,0/150 (0.00%),N/A (0/150),1.0,26.68 ± 1.50,410,Adapted
+robust_admm,CDP-adapted robust ADMM,True,24.58 ± 1.17,0.170 ± 0.041,100,701,0,9.5 ± 0.1,0/150 (0.00%),N/A (0/150),1.0,26.60 ± 1.49,410,Adapted
+phasemax_style,PhaseMax-style sanity control,True,26.68 ± 1.50,0.113 ± 0.033,100,600,0,8.7 ± 0.4,0/150 (0.00%),N/A (0/150),1.0,26.68 ± 1.49,410,Adapted control
+custom_unrolled_af,Custom unrolled amplitude-flow CDP,True,30.84 ± 2.13,0.104 ± 0.050,12,424,12,25.0 ± 0.6,0/150 (0.00%),N/A (0/150),1.0,29.51 ± 1.94,410,Custom
+fixed_mask_unrolled,Custom fixed-mask unrolled CDP,True,29.68 ± 1.85,0.097 ± 0.039,12,424,12,25.8 ± 0.6,0/150 (0.00%),N/A (0/150),1.0,28.53 ± 1.72,410,Custom
+custom_unfolded_ap,Custom unfolded AP + learned proximal,True,32.63 ± 1.63,0.092 ± 0.036,12,424,12,25.0 ± 0.6,0/150 (0.00%),N/A (0/150),1.0,30.97 ± 1.91,410,Custom
+tuned_diffusion_raar_off,Paired RAAR control,True,26.03 ± 0.94,0.113 ± 0.038,75,426,0,7.2 ± 0.1,0/60 (0.00%),N/A (0/60),1.0,26.02 ± 0.94,410,Adapted control
+tuned_diffusion_raar_on,Tuned local diffusion-regularized RAAR adaptation,True,26.01 ± 0.94,0.159 ± 0.097,75,426,1,628.6 ± 0.1,0/60 (0.00%),N/A (0/60),1.0,26.01 ± 0.94,410,Local adaptation; not DiffFPR
+red_cdp_prior_off,"Original-project Online-RED-style CDP, prior-disabled",True,26.89 ± 0.72,0.104 ± 0.045,25,450,0,8.2 ± 0.2,0/60 (0.00%),N/A (0/60),1.0,26.97 ± 0.74,410,Original-project ablation
+red_cdp_prior_on,Original-project Online-RED-style CDP adaptation,True,27.30 ± 1.48,0.467 ± 0.068,25,450,25,226.6 ± 0.1,0/60 (0.00%),N/A (0/60),1.0,27.40 ± 0.87,410,Original-project local adaptation

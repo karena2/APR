@@ -1,0 +1,43 @@
+{
+  "checkpoint_sha256": {
+    "red_cdp": "4e6aacd09e41ae50551efc61da3c7e07844ca8d3795e4cf3bc031d797fc81d08"
+  },
+  "created_utc": "2026-07-27T00:11:08.179826+00:00",
+  "manifest_sha256": "4454f772df872507d3888e7a5ddbbae28370d4180686772246b130f5b5f220a2",
+  "schema_version": 1,
+  "selection_rule": {
+    "primary": "fewest failed seed-image instances",
+    "secondary": "highest mean phase-aligned PSNR across the three measurement seeds",
+    "test_access": "selection is frozen before generating any command for validation[600:650]",
+    "tie_break_1": "lower mean runtime",
+    "tie_break_2": "lower red_tau"
+  },
+  "source_sha256": {
+    "baselines/B7A_on_red.py": "24c21e42783d3569ec7611219efdb0112aa18c8c3946727b31b4900fa33681aa",
+    "blocks/priors/drunet_legacy.py": "484476e14714c2ebff141656bcc2de63aacf7047d4e80158aadfd02c4d1a28f3",
+    "blocks/solvers/red_cdp.py": "624d4e4823ac5fae217fcaf186db9e955b71e7ee8c1b29deea44cf283c81cd40",
+    "rebuttal_baselines/run_isolated_baseline.py": "7f19ea5e36e4fc1cfb7adc7ff8c26715463854724277fdb9bbdbfe41b29db190",
+    "rebuttal_baselines/run_prior_fairness.py": "c674b54a4fa6d836171d6c89f748c634eb6a55527073f8e2050688246ecd30e4",
+    "rebuttal_baselines/urgent_rebuttal_manifest.json": "4454f772df872507d3888e7a5ddbbae28370d4180686772246b130f5b5f220a2"
+  },
+  "tuning_bank_sha256": "873013a281c32bd35b9d5a6f7f17c1c596b06926a1fd71fd7bc26e3a9eff0067",
+  "winners": {
+    "red_cdp": {
+      "failures": 0,
+      "per_sample_sha256": [
+        "5bcf7320f9cda106afb971a721c544c168a2fdedb66de92d0ef1155050dc734e",
+        "c60cdd87726c55871e8fb410e8f7bfd09226d19d8010c1d581d59eb867b86e7b",
+        "b5843f9b5deb39684ccaf6ece5cc1507dcc9a3027c9618569ffa4575ac106722"
+      ],
+      "phase_psnr_db_mean": 33.06565567016602,
+      "red_tau": 0.1,
+      "report_sha256": [
+        "a24dc8856d355e28c0e2117ed1b9400a93c9c24402575235503a689f18632f25",
+        "f20d2a1670f69269c1e8267636dca252f56b7a115611b47f10311d9acb2be402",
+        "cb5ea329582749d731f15262e07c12cc06244d926e83c5bf7d338dfc27306e38"
+      ],
+      "runtime_sec_mean": 9.348141308523093,
+      "successful_instances": 75
+    }
+  }
+}

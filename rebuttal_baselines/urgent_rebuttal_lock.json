@@ -1,0 +1,50 @@
+{
+  "banks": {
+    "tuning_bank": {
+      "count": 25,
+      "first": "data/ffhq256/validation/00500.png",
+      "last": "data/ffhq256/validation/00524.png",
+      "sha256": "873013a281c32bd35b9d5a6f7f17c1c596b06926a1fd71fd7bc26e3a9eff0067",
+      "start_index": 500
+    },
+    "untouched_holdout_bank": {
+      "count": 50,
+      "first": "data/ffhq256/validation/00600.png",
+      "last": "data/ffhq256/validation/00649.png",
+      "sha256": "cf03a5e6f9c5f165dd91e8622f394ea33fc4620c9b73c3c72c7ac4312d5b2868",
+      "start_index": 600
+    }
+  },
+  "checkpoints": {
+    "difffpr": {
+      "exists": true,
+      "expected_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+      "path": "weights/rebuttal/ffhq_10m.pt",
+      "sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa"
+    },
+    "red_cdp": {
+      "exists": true,
+      "path": "weights/rebuttal/drunet_deepinv_gray_finetune_26k.pth",
+      "sha256": "4e6aacd09e41ae50551efc61da3c7e07844ca8d3795e4cf3bc031d797fc81d08",
+      "source": "https://huggingface.co/deepinv/drunet/resolve/main/drunet_deepinv_gray_finetune_26k.pth"
+    }
+  },
+  "created_utc": "2026-07-27T00:11:55.137792+00:00",
+  "git_head": "a6abc2882da45c507dc294574fb03cf69951b982",
+  "manifest_sha256": "49850ca03ff53d0dac0559761fcdef9e2db3de278db35a28ad6c81b91157dd54",
+  "schema_version": 1,
+  "source_sha256": {
+    "baselines/B7A_on_red.py": "24c21e42783d3569ec7611219efdb0112aa18c8c3946727b31b4900fa33681aa",
+    "blocks/priors/drunet_legacy.py": "484476e14714c2ebff141656bcc2de63aacf7047d4e80158aadfd02c4d1a28f3",
+    "blocks/solvers/red_cdp.py": "624d4e4823ac5fae217fcaf186db9e955b71e7ee8c1b29deea44cf283c81cd40",
+    "rebuttal_baselines/run_isolated_baseline.py": "7f19ea5e36e4fc1cfb7adc7ff8c26715463854724277fdb9bbdbfe41b29db190",
+    "rebuttal_baselines/run_prior_fairness.py": "c674b54a4fa6d836171d6c89f748c634eb6a55527073f8e2050688246ecd30e4",
+    "rebuttal_baselines/urgent_rebuttal_manifest.json": "49850ca03ff53d0dac0559761fcdef9e2db3de278db35a28ad6c81b91157dd54"
+  },
+  "tfpnp_quarantine": {
+    "active": true,
+    "reason": "Saved artifact cannot be matched to the active generating source.",
+    "release_condition": "Exact source restoration and clean reproduction."
+  },
+  "urgent_runner_sha256": "4bc5914dfbd5947650d49526fd8e7637f72c6fec36e1cf6363da9c20f7a64c0d"
+}

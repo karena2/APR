@@ -1,0 +1,99 @@
+{
+  "checkpoint": {
+    "exists": true,
+    "expected_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "matches": true,
+    "observed_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "path": "weights/rebuttal/ffhq_10m.pt"
+  },
+  "disclosure": "The frozen pretrained diffusion prior/checkpoint is the official external DiffFPR FFHQ checkpoint. No local training, fine-tuning, or hyperparameter tuning was performed. The upstream training protocol documents training on the 49,000-image FFHQ training split while holding out the 1,000-image validation split used here, so the splits are documented as disjoint; however, upstream does not provide its training-image manifest or hashes, and image-level disjointness could not be independently or cryptographically verified. Each image/seed uses one prescribed trajectory; no oracle restarts or ground-truth-based trajectory selection are used.",
+  "evaluation_bank": {
+    "num_images": 20,
+    "range": [
+      600,
+      620
+    ],
+    "relative_paths": [
+      "data/ffhq256/validation/00600.png",
+      "data/ffhq256/validation/00601.png",
+      "data/ffhq256/validation/00602.png",
+      "data/ffhq256/validation/00603.png",
+      "data/ffhq256/validation/00604.png",
+      "data/ffhq256/validation/00605.png",
+      "data/ffhq256/validation/00606.png",
+      "data/ffhq256/validation/00607.png",
+      "data/ffhq256/validation/00608.png",
+      "data/ffhq256/validation/00609.png",
+      "data/ffhq256/validation/00610.png",
+      "data/ffhq256/validation/00611.png",
+      "data/ffhq256/validation/00612.png",
+      "data/ffhq256/validation/00613.png",
+      "data/ffhq256/validation/00614.png",
+      "data/ffhq256/validation/00615.png",
+      "data/ffhq256/validation/00616.png",
+      "data/ffhq256/validation/00617.png",
+      "data/ffhq256/validation/00618.png",
+      "data/ffhq256/validation/00619.png"
+    ],
+    "sha256": "9589f5b156bc9e0573867e51f72350e93e61d5422462a78fd24108e5ce13a58b"
+  },
+  "manifest_path": "rebuttal_baselines/difffpr_cdp_20x3_manifest.json",
+  "manifest_sha256": "c1970a7723e7031da1741a4db09a6e9958e36a43769023d02e29f9b20a1912b7",
+  "protocol_id": "difffpr_cdp_holdout_20x3_v1",
+  "schema_version": 1,
+  "source_sha256": {
+    "baselines/B6F_difffpr_cdp.py": "95ded8bf30c946c7c7eace93bb58d4f35a1ebb06f72009427231242bc95b87fa",
+    "baselines/common.py": "18d9973cd81e4cda413eeb408fe982b8b4ef20630c599798aa7b27e89128e393",
+    "blocks/difffpr_guided_diffusion/__init__.py": "ec30483aa641d5c1b9cc8910554324949f2288eadd085310d4c312cdda294c73",
+    "blocks/difffpr_guided_diffusion/dist_util.py": "6464852e108f7b3426c3a95ac77708f814801d5b8fb18fe70eadb4058d888532",
+    "blocks/difffpr_guided_diffusion/fp16_util.py": "31ce6b36be7a2a09606687a4935eca6b093f645c7ecd2111f43fca54aff3dc2a",
+    "blocks/difffpr_guided_diffusion/gaussian_diffusion.py": "08796cd4a7ea8671a868f6f967fd064a6fa31d61c97de054f07203fb3c2b9efa",
+    "blocks/difffpr_guided_diffusion/image_datasets.py": "220d6699f1c201989209f1bd64f5a7d3beef41e84098607aa521ab21cf6700d5",
+    "blocks/difffpr_guided_diffusion/logger.py": "615d9cb63dd2cfe017ac424bcc64340257c83eb9cb8e6b6913df4bd55831c1c0",
+    "blocks/difffpr_guided_diffusion/losses.py": "0b0f5a5532910fbc7f16d30f2b891d8f1e20aa88881589ce4eacc2cc6ce06026",
+    "blocks/difffpr_guided_diffusion/nn.py": "d9547fb22b421a16dc079cb82a9d98630100b5e1b2a710d343f4d3f90b8661f3",
+    "blocks/difffpr_guided_diffusion/resample.py": "13a06f67e655dc145833896389576b0f8e68b2f677dc9eed60ed8839aa6a9c62",
+    "blocks/difffpr_guided_diffusion/respace.py": "b9a509b28c10a52ca3ee8cc48f40205b1d70aecfc95356b540dc88415368c2de",
+    "blocks/difffpr_guided_diffusion/script_util.py": "d47bb38ea450bf6e7c57c494a43947f6664f45b58a487f6315f5ec83365b80b8",
+    "blocks/difffpr_guided_diffusion/train_util.py": "272e3b66baa081b2fdb2e4e6d792e575e713438bee9adf1e1fd8504c75925140",
+    "blocks/difffpr_guided_diffusion/unet.py": "ab3ad40d70a551069f3e2d14698f7c6712e5738d0be1365def6cad78ca15eeda",
+    "blocks/reconstructors/__init__.py": "3b7dc6cbe0bfbc526b9e124e6bc965e03725baba00c117da2e6465f436a2e2ba",
+    "blocks/reconstructors/base.py": "1c6ccc9e7560c71e4aca80d4b5ae93d95c58c3fe074f336b1baa38d8658954e8",
+    "blocks/reconstructors/difffpr_cdp/__init__.py": "0c388c06dc68916b1414a346bd8503297bff26fe7df62b4f3f317eeea994c9c7",
+    "blocks/reconstructors/difffpr_cdp/config.py": "983f158173e8c2edc527f2cf7cdcd2593eb58c3a8de04d04f103abe30fcf0c82",
+    "blocks/reconstructors/difffpr_cdp/model.py": "31b2244306a04943458ef5bb50b3f1dd59c372aea907546ab62799c7007768b2",
+    "blocks/reconstructors/difffpr_cdp/projector.py": "7bb50783aeee7573a7d72541917dc506800455e932cc677fda9575b260839ef7",
+    "blocks/reconstructors/difffpr_cdp/reconstructor.py": "64d227a0d0f19e078e37665de17306f37f54bddd0aa95d620398b37bb278f8a2",
+    "blocks/reconstructors/difffpr_cdp/representation.py": "319b2f7bbe7efde622ead1ff4ccea9efc0429e8d93b201b9a3a905b964b387cc",
+    "blocks/reconstructors/difffpr_cdp/sampler.py": "ee47ad6e022ea50b54c96741bf8c5537df679875d13cb3ca54beae4bc5ec7c20",
+    "blocks/solvers/common.py": "dbd0bb3b4f7760a7298238b2ec30dbf21402d19eedafb2e1fa64a19d899ec5af",
+    "core/operator_cdp.py": "b5c954c2abf6569f51eef85db4205e0bb72dda1ae9c3bd02bc1379af15be33f0",
+    "core/registry.py": "3e4b25d2a330ef2c3a40317887900be2ef868a09e5a439dd57023c32fa87d576",
+    "rebuttal_baselines/run_difffpr_cdp_20x3.py": "f1be31094469938e3ace486b6a5e81c1b16d33247d056552da50a288e36759ea",
+    "rebuttal_baselines/run_difffpr_cdp_20x3.sh": "61cb9dbc9e2be2b2eb439202eeb2de31e89fc35a59d5ce687ddec44f011ce3d4",
+    "utils/baseline_instrumentation.py": "c621332be682feb5dde3a725e8f7f2a1d0e7c4255809a344b6fb7ca68dc0ea07",
+    "utils/common.py": "47e89bd6e826748c422d9d0c5e80dfdde80fe5a045256b8b5ab14ad276c65d87",
+    "utils/io.py": "5a8cbbfe6abf377c5d4441c38e7fcbd2cabe3095f0cb364ee48c7ef84b9b3496",
+    "utils/metrics.py": "692a8af4ce73cbd43aad085accbd1c994d8e2927c16ff48962898544dcb9d7fc"
+  },
+  "training_provenance": {
+    "dataset": "FFHQ",
+    "evaluation_validation_range": [
+      600,
+      620
+    ],
+    "independently_cryptographically_verified": false,
+    "reported_split_disjoint": true,
+    "reported_training_split_images": 49000,
+    "reported_validation_split_images": 1000,
+    "upstream_training_manifest_or_image_hashes_available": false
+  },
+  "upstream": {
+    "commit": "a45ffe58f18fed8a63d3446600424e2b08733524",
+    "repository": "https://github.com/Chilie/DiffFPR"
+  },
+  "validation_bank": {
+    "num_images": 1000,
+    "sha256": "30cce5fc705f00954ee6c50155891dc5b42f74ac3802b0d084872a2eb67f40ad"
+  }
+}

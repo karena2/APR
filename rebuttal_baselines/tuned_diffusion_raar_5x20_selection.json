@@ -1,0 +1,1199 @@
+{
+  "schema_version": 1,
+  "manifest_sha256": "7707aa33d806ff31236ca2cf81006fe0b242b838d694f3f82870f5318230fbaa",
+  "source_sha256": {
+    "rebuttal_baselines/run_tuned_diffusion_raar_5x20.py": "93bcd38c1cac40a5c69729d9d47b0f1f45a745733f38fb395d4de2aa3b5481e1",
+    "baselines/B6_difffpr.py": "47ae864d7bab46e3c84282a228b9ffacf278bf789632f59e6c53e1182d7042c5",
+    "blocks/solvers/raar.py": "5fe0404dcf9ecae3974df072daa81d7f65c1c5c2c9d1aae50df8233a75da0af0",
+    "blocks/priors/difffpr.py": "3845788a0c12fa343f488fbef98126e3bdaf521ea340edc92d2dc5ce595c9f39",
+    "core/operator_cdp.py": "b5c954c2abf6569f51eef85db4205e0bb72dda1ae9c3bd02bc1379af15be33f0",
+    "utils/baseline_instrumentation.py": "c621332be682feb5dde3a725e8f7f2a1d0e7c4255809a344b6fb7ca68dc0ea07"
+  },
+  "selection_bank_sha256": "a227d4592fd1410f1c3076e9abbd3f8df39381acf5907e60366af536fba2c007",
+  "holdout_bank_sha256_at_selection": "9589f5b156bc9e0573867e51f72350e93e61d5422462a78fd24108e5ce13a58b",
+  "selection_rule": {
+    "primary": "fewest failed seed-image instances",
+    "secondary": "highest absolute mean phase-aligned PSNR of the active adaptation across 15 training seed-image instances",
+    "tie_break_1": "fewer mean A/A^H evaluations",
+    "tie_break_2": "lower mean runtime",
+    "anti_cherrypicking": "the paired on-minus-off delta is not used for selection"
+  },
+  "winner": {
+    "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75",
+    "args": {
+      "--raar-beta": 0.75,
+      "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+      "--no-auto-download-pretrained": true,
+      "--max-iters": 75,
+      "--prior-strength": 0.005,
+      "--prior-every": 50
+    },
+    "failures": 0,
+    "successful_instances": 15,
+    "phase_psnr_db_mean": 24.94348742167155,
+    "operator_evaluations_mean": 426.0,
+    "runtime_sec_mean": 0.21878428990021348,
+    "artifact_sha256": {
+      "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "00d539920e89142896b0758578d94aeec791be177e35980d04485ed2d98bb802",
+      "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "fa4eb373047b774b97b0e3fc2e4141cdac1d64e750446f7aece71a7b01a1aca7",
+      "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "0b0d711238557d9870e18ae6b960bc37e349007ce3acede1d582be04f5910d7d",
+      "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "4c6a8aa2a9d15f4ed28ccf59bd8d42d9fc156b2f2828a2d07de5510e02a9c02a",
+      "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "025592d598d2f8f6c64b64809b6cdb6f327063549f7c5ac1c79b6186dd2fa4cb",
+      "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "41412d5a114e448f2e1b926395a19de437c17a41ae9f290281b004523fe20b5e"
+    }
+  },
+  "candidates": [
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.005,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.596303431193032,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.20780022329029937,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "cc3558841234cb4b940efa9d77bc71f200e19f80a1991823c676235463df35f3",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "43e2556c4a34065671e93b158a907dd3e69a34aa3d66554c82e2aedb2da235ca",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "73b79c77587a2cd213dd7cf86c1217ea39fdd8f877877f133f51d694fa6feb54",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "fa5294f2b3d6b750f3c733ab0d270aa659d09d156cb08cdf521e55b20df8da59",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "d8218b8515679c7408943aaa79de98493c1c879618f330dd0a7ddbb143954297",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "d1016b7fe5bc9c0b087bc8af0d9668ea44e96ee9258fbc4ffe90f7ff571d4d40"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.005,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.59981371561686,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.19317476144060491,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "5488675211a8522c2a2e79a12d9cc93f6c8e3c30d04561cf91cc8575f17fe499",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "ef68a02dbe0841389672a7b8db6a1b63e6a0bc12b5c29aff87954ad8901a82ff",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "642727619300586548b8c0eb05d563c331a4039b25690d0a4cae3c124400f522",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "38131bcdcf6f92e8133fe68d1471cab508d0638030114327de2793b9455252a2",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "fef228fa45375a4a47fc2e70312bfb7dcafc35fb324c1bb5fcaa816b5ecc193d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "d0aace9dcc754286c8113bc520c4ab7b649deca8dd7db85f05be89f935e77eeb"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.005,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.627116521199543,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.08804826306489606,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "b7e35fe7d8314ec825ebd31d7b24ccd06c39d09f33fbbcf575a85df7e8417317",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "c6d8481a976b540d40c87c860dc40a8fde687bbba46e520a984858be4e9679ae",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "14a05ada3748bcd239e04548a71d67ad457449ad829d676ba765e384c7810311",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "f836c883709f360688a7fd629d80e8b03e91db862a84e7f2dc8a9c42d24cd95a",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "22f15064b62e36220e88bccb2db9a4d049dd9758083ab1a6f16d162a2e66f908",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "d2644b352eb49470b0dd3dec9d1b8a94a5faf29e4cfad43dcceebe836f702423"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.01,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.54399045308431,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.20872905049473048,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "4c2dd5e70b58b77bc37e61b3e1937c5c375d97e1f01a85583350aae8da158bc6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "f12d911795277fefe678111b9e5d630dab8cf13dae2887b25b8a1d1153134f6b",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "587daafd584a354cb71dd62289b575af2cd2e7362c8cf40fe8c33a88accb9fd5",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "430998fd6d6aeb156297084304a8fce48828447a6de3d2af824780886da569ee",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "9c9b6841edc70cbe6a76f7e59f0555e30cdbc95ca473151a3d0c0adb2f5d0be0",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "86f87cb39201b967987433b3e9be2a8b4cad07d3d5d58634e6a5031b05c6f84a"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.01,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.545143381754556,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.17775799923886856,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "d68350190e9ae0cf83bb7198ec2371cb48dabc8d6262e3940cb3614fdc344c2d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "d1f948bc05846d45c546de6dc7db307c3643b112699756ac460baabc9de5ca4e",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "ddd9b530e667b1fef06401cc0cf6965fc07baa476b4bbc51a0cd3dbde188c74d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "76ea05a8aedadad1ac87f0e7912c3d05d982f4ac27d30cd6946cc1fbaddc6745",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "44e4c6167ea2e6ec9793a369658a67504c24c1135cf9f312aee14b4bab73ecdd",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "fd4747c8e78404dc7749fd7defc315cb49814f85b8fa946f1cad1fe6055466eb"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.01,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.627116521199543,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.08839820972643793,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "aa5dc3608e607374794dab7c5535991e25b7dadae963c41931be321985f88720",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "9f877351936fbe43f305eaee7113248bc39f01c96be649b28be8d405d966e6eb",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "15cbe8a1ec697def152335446dd49930b712127ae1140da1da2e962115d3abc3",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "5a63deb3d12c4d638c0a2b4f5551194acb3f42735c1da9d61c63502fedb8da85",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "5d7070ea43cf8158864fef5385d86decc26ad0743c29656f5ed6b4138b678776",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "0c954f64101ae1f40e04bb410511eea9e3a7bfecf2d43596c80a64da279ee6d2"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.05,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 23.50305035909017,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.22149800563541552,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "db091f3b1ea35edff2ea11666e84b393a9a5bddd809b6cb37078b9a9dfa81fa0",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "d574a460c977dc36d5510a65e007c0581e3e000497ad9349ae4e993bf3512078",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "0f3f8c17fc1ceeb246bb2723661f63278e4ea245233cc495491f5c07ef50c611",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "15539ca6e04170ba66ab57c205dd8404845d7a8b645e4c50856de1409f71470d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "ae1807fbcf8dd58d38ab5e7c6a785880d1e0fe444ececd8ac915bf5679a68f3e",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "a3add42378503138c31e5cfc814fbf95219d5faad1bea85e6c24ddc69b6a69a3"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.05,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 23.349927393595376,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.1957371291394035,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "c16b9c9ef76017b8aeb7e5673435e541f12d6c1e7279530e070533a58daa3d2b",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "6c4b6043558c4a41e2742fa2425b29e928d2047d91630c0ed0b228844a731ce8",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "5922161e3c14451bcb729d56a8fef195b2d64028f3612bbd3ef61e136cb32658",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "89f4d0e3d185c65b3e29212a2a80834c149b60b4d37771fbf273d9e3e195f925",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "cd84ad533a1a33f807d549f7d2f36169e48696d450190931ef513174dbe6cd6f",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "84d3b1c6c7fc578dfd5c2cd50a1c4ce7a6b5b918e2d8e327892490237eea11ad"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.05,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.627116521199543,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.0855266342094789,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "ede9b3617e1514a508498fa661c37236b62968017f11ad2dd48ff4bfd8dc114b",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "bf27be0d707df508218654f0b14dc9fd3dd41d84367b8aca6e0b57eab3d571bc",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "cfe7096e5dcfab39665b95812a9fc9a0177c37e0811f3ca72474d50d195976df",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "0821f94d8342c2c781f8d33b66c04b2103a8ac079a584debe23be2327d257a64",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "24f0349e82af13c7bec2566ebc263995f56dd3a10615aff80fbf2705a99cac5a",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "efd0048c9ff51a0f3114de9c7d2e42c886eade2357d8ccd19887b01f0daec76d"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.1,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 21.358777236938476,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.22317374586127697,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "d31443b115b996587e22e07209f90c16e73630b35ebd99e9d31e1ef00c7c3cd5",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "397fd5ec38d44e35051433379e45629335e41f202638e0027f4351d34cd89f94",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "b2c25d91fa73cf6e4cc97de1649d71ab73cfe26fe3bca03c8bd27767d0609a1c",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "2f39d163387ef16bf72b817666113d5ce76b8d6ed72ebd8843d3ecec22e78586",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "d606b1abdc22b9b0600dc4a98141f0736378bc0431b7d57a978fc3b4d5e89b26",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "8a48af7308400b094cf9edc8c214baad06f69f588c48ee3922cf3cc5777f0dff"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.1,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 21.056391779581705,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.18159742212543886,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "17a5e9e6a8f99ca184379775712166f07a2e3a7c1e9e2e1a1ef8e527f2e4ccb6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "8ea52483f805a89902cb333d033017368817b0ab117e2ae5c7d140f3301a34e7",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "648706bd51e2e815e777915f314eeb56856d70a3f0be278cf2bdd50bf85e71f8",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "797616f8e7d912f03339da23547be6ab3f6a685ca8a70d6c3e32fecd6fe58139",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "38d97868ea16e3431eeefe96d47cb522031b90629bf1bd9cf5301a5d43e59f2c",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "ac0f5c47b5b7da83fa1ef5eece2f0287207f1d5f37b2c49e60a4bf197a022643"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 25,
+        "--prior-strength": 0.1,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.627116521199543,
+      "operator_evaluations_mean": 276.0,
+      "runtime_sec_mean": 0.08926909666818877,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "04c72dfd27ac52b45a822a740ef04e0eda7b081ad7839f45120f5c6d213ac567",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "4369dd4ef95add62e10816b2e38f158039afc2af2700bf799b25fb5ce7b19ea0",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "7ec37ff2bdf60c3bf50917d50bc9015cdd43b46ca852323d74e4d3be044734c0",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "c93dce3fe4077e143aed5bc5b85b832f7372679f5a25b9050364fb7bd9aa532c",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "2357c70300eea347141aaa03ec70d2da40cc2c47c91daafaa52b5b5b561a80c0",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_25__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "5ac2810ad9b3659543718571c43bdb602f29f1731932cf93248a53077955f75d"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.005,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.783974583943685,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.3215599377639592,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "d0b6776b9625f81086398988937827b1512df214e4f98fab8a2622cfde76f480",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "761999741e8d75dcb99cc7b2bba8dc32d054a22becd34b6c59ffdfd9490aebf6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "e9428455cd3e1c6e3a2c46c687dfcadb7a92117d1e851a3099b116a9b2c25bda",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "4c45cc55f1ae55404233e24ae7867f33eda94a18f242420e6c2b1445f3f42b4f",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "560065538647063b9d10a2d70ecdefc03ab3f00614fac81be17952ce5ad01440",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "9deb6b93ad567ca0a367dad503f49f93b84c30444114dbc59f3f09fb0d643442"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.005,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.85369936625163,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.24038978988925616,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "8bcebf268c7ae9286a6059199e6373a3c1417b5993478b91d1af6d978dd34329",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "642e043715f3010c714b3396a67a741cea31fe9c8b85ec3c68384f3c77802719",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "4dfb72f108033605ed5bb21d1c8df554797a7cb8b347c29e172bf5a4814a54fc",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "7972b816d63c90b4094dde9dbbf9c1f65889c1772ca754d5c7c5aa4d7e3c3ac5",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "233befbcc5d4e2295a52b58b3168ffb601f97defccfd88a9e71f220fe7eb2bbb",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "47ec873629f5d19349c12833a71c52c20401848b855b1b5b21897ba277e27a78"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.005,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.869237645467123,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.20400739242322743,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "136f7ae6211a4be1f24f84b495d66c56d6dc3a7f5aa3ebccd4a846089fb48ea4",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "c242f08e9c9b9cdd46257aee3a6949d3d7add9216a59337e74031ec231560755",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "4cf90e7825b0be2d3b080bf58fc3cc5fa9fb7925bbf03be5e65b0ca64ae2313b",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "886167ee262fa3619becb809307c271b0e0f350be01043a500c3d7cbd8cf5114",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "3fbd86025df513bda81f32ee54e70eda9bcd9956a09727b34653e9c3d5cfd6b8",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "a4cbc5c8968e8eb6e666a7312ebf8058c9a938988c4373d3254dda2c454f16df"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.01,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.551740900675455,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.34150053512615464,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "ddf60a83e2dfe1617c408b0b920984f8c4df8dd13c579f3edb94b1feb5c033ea",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "fde5e2a19578d391eaaa5abc77fc15f4d436c9cc5c5ceeb1cc1589fa53d5d21b",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "29402cbef9a51abb1c0a68f80d9be21c9a03541ecba11e5626d18c57f3bd56ee",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "2e6793831fd92cd686b63afa2c663411eadf6db794c0dad7de2587586ddbde52",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "bbf786a19c380d8b44ba508c7bc70927fb4f3503fc3a594738149a52faf8833f",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "dd14fc2f9f918f22045a057236c1f0986e4d2b488fd1d60458bd220cc67eca70"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.01,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.768048604329426,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.23122690292075276,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "7c09b9388c40ae37fe7850712fccfcf8cab0d30b823aea8c88c4bb5b27b247b6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "92593a6dada41b06a21a234097ea73c0f925fbe264e3456e7a4d4287ae28d9e6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "b6f98188e249d9c2c2c7bf7dba8a74d519779ab2d386c51e820a761eb0b093e2",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "c21f5db681b7f62b350d49c9eb1b7991749b9e868a3cb60b7ae957ae2c8b23fb",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "54342449191ac63044a3562fc92a184b652ec575255c303b8a3c998a89a5ca31",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "2fc3f32b12a7061af333b9407409f75e9f1b78eee44e375e2bb8c99d8782be4f"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.01,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.811380513509114,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.19774373279263577,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "d163c0ee7a07f5ef9300530fdd8cc1ea3be0fc9287ae675baa506c83e337f413",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "9cce377736a648a2f5dab4904c5d73781b12161db2b1a4f1c8930cbe623cd586",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "1578a65e59e7d26ce07b46c2ba7342e3e5a638b6bb241cda6e04f77d915a998d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "8bf0c8aa4c06bdc32c75dd89ab30d024c8f5bf6d18282a72c6e0e2f8873acdc2",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "dbd193ccc9f4391a9cab3d9e3a7648b59d9db8765e0ba5bf4a2348f9be7fb9ac",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "5e426e638bd094604244f689d607e89075bd2daaaadf5ef99829d27fa41c2420"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.05,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 20.79301732381185,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.3305575487824778,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "5c41a0877d5d720eb325c1ac3fb81c426fdfbb672e1f47bc4f92b59d41053ac7",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "10f217882becc2a632a50fe3cb274c9704ad91b5132e34b15a45dc194532ea2e",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "aa1e91431423be3acb08708256eb5dc1906e609a87da8e51169b6e9295eee1a7",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "3e78168d49e046a494feae9f9611d1d218338ab303ed567a6d191d67a41ef684",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "3897c2f749b139d5a5d079ef0d558e359c2c62eacf5ccacd8fe4bb339142b1dc",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "8a67c4fa1ae558b04e186947a8d8d5688fa75522a9f709862e6826801c752f96"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.05,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 23.051784006754556,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.22748423935845494,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "f75f24ee85ae2e6aff3c833fd2cfedd43eab7bfe0ca96bce70201c8b3da11593",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "7602485a320d68118995d04729111f08876cbf74e1f5c32019ea6258f8acfc86",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "b595554b4942131760e644c71e68af2fd2bd0c3e22873237942549159084e8d1",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "45aaedf264419fefc265fc88a791a958be70a9d10e6c9f56f80a33499fd9e5a9",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "f40bd4f6a3dd15a04fc508b2c1b6c0741b201ba3836e972f317831ae978d497b",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "ee0d1d8001cf90c0d638aeeac8eddadc09c830ed6a49d164bcbaa1b2b6a73234"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.05,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 23.550147120157877,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.20305753843858837,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "48bf393a406b60e821acf453b8fc2463113b2353b4f930e6023241855dd68e53",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "c81faf0f468184c22bea521d527017ae1cbe0d44117ba935a16ea454ac9cd744",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "9b4edd75f639502f1f6ecb5783ed7431551cf938e44ae090c480413a6edfff82",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "2ddb9280a62d1baf75cda8122cf5d9bbfda89c4e0cfaa7aa34983a16728f0cba",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "8e3180d06b13413e0bdc35973f35486f20dba9b1b74a715a9705f0b5abe9e8b5",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "0639349905e85569fc57822e0188bc6474175a4b5a2bc0f52719adec81df592f"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.1,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 16.116515159606934,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.326857281383127,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "19c367d55478a5b3b06c25a8a7d49c01ea1b8a1055c067e42cd32c76817678f1",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "988caf7e8137df5e2092feaff9eb0020e403b8c0effeee7b4b3152053a4faa98",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "c9c575d30415d5d33192c268fa149946314b95c6b20403ce2148d4b41cfd25a4",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "1061ad71e50732bc4133ff8f7ff11e7cc9e86a7044f50465167b735633de9f52",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "babb8bdcb3ffbeb4c2f20390287e8156808895133d7bf4dd42193665fbc6ea17",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "9dab768f643fa7520bfed394edc57330d05f0d6b5492c9a84b035e2458a0e7b5"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.1,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 20.075384648640952,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.23386726158981522,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "0346361ce5720abc3d47816f8c561dbad67f62656c0ef9b0a8af12bec1aa8882",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "8adb683c725afd989a3b7606b3dc53c11a1bd7929d5734facbd207e12676cc78",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "2567f27e3020ffd3d6e2a973dacfbfa1a79514af332d1d956c26a390f0a83c7d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "c29b2c3d35e81dae254085035915e71af628a94ca38602e934c2181dee399acb",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "39afbe1e42c055645ed24088b310b6043ae4d92401aea8f248cf0ccad6a4a343",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "11cae29108fd2338615bce2ae9758a99440a9af52a57fdd11d25f357c68a8c43"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 50,
+        "--prior-strength": 0.1,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 21.168315505981447,
+      "operator_evaluations_mean": 351.0,
+      "runtime_sec_mean": 0.19962843532363575,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "76e7fc33589de7094de95ced0d5eabff65de1841344598094d5f28bc1607473c",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "f4dca1f24e3870626b1e356290a81a0fd6203156e521977a8c48225d0821ca8c",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "b7049efa96ef0edcee4aacbc3c2c760b54f3e44186a61e740d12dab1fcb1a53c",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "a65cf976ff9af208688760d7c61b3b87fce13712ef88e1819df58f01afdde66a",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "ff60496099a552b6912c3c5b15e52d0d3d59222ebb701345990c91ccad858386",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_50__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "0ffc04b2bf66e0068df79eb8bb77894b60a9c42d7a0cffbcb43580f8699ab8ce"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.005,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.817672220865884,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.4139999941922724,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "b82070ce74916512d9cd74b46e44a162339cff17c96275e1c613b2004907a24f",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "3f29851d85b97a226d6b7393e971b7a7d1ba9185d80b00cdb202b0249b77bf9a",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "233ae734d863a9764d98055fec7a6f293e1fee454caa7a0f81ae0d49931ca008",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "ff12bdc6753bfa5b8f4fea05f288c9d925272636db326d8a5c4d364e1ea08aae",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "1e16d5f2bbcd1cd09498093abe78fb1da684b84990cd8fe767e99cd033da2dc8",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "b21bd6df684577ee66948ce34009482a48a1cb0f37206cb1c4f6f718db00a820"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.005,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.894629033406577,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.2867457258825501,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "3ef51b8925c59ac92bb50041bdf86292d3b3901d193349458c733a2c0139654b",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "f2e3c4dab1e9048f6771113b41c7251033ba957d310bb00344ec2e703bc1de3d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "d49370683af4f9ce3079b572a0d2b74c1cd10f43fed07a0f10d04261a3b9f698",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "5819a4b93cd3590656668ce40b9a21ff14c2dba5dc485cc6f7d7787ea6a5c1a2",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "8fcd584af8cb82bd44bcff8b8cb98aa1f5b3f1c3a24a6cca3b1315a30093ca93",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "d205775352470d4166f0bcd98365f7a38f70c78e2e3ba8cc6d79bbb7a2a1f6d3"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.005,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.94348742167155,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.21878428990021348,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "00d539920e89142896b0758578d94aeec791be177e35980d04485ed2d98bb802",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "fa4eb373047b774b97b0e3fc2e4141cdac1d64e750446f7aece71a7b01a1aca7",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "0b0d711238557d9870e18ae6b960bc37e349007ce3acede1d582be04f5910d7d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "4c6a8aa2a9d15f4ed28ccf59bd8d42d9fc156b2f2828a2d07de5510e02a9c02a",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "025592d598d2f8f6c64b64809b6cdb6f327063549f7c5ac1c79b6186dd2fa4cb",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "41412d5a114e448f2e1b926395a19de437c17a41ae9f290281b004523fe20b5e"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.01,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.543400065104166,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.4097836451139301,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "a6b078811d9256bc263bf53f5b51595b14b41c3d28b0a35b9e34b35e01a4f9c8",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "9e9f989cc392758c1db301857401024728f116d150e825c727f5a10e1656abab",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "347ea2fb6c7e6072cf818871b001aec3a9d70673e0be66da42a6530974a3c30a",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "9a89fafcaecca0f4ffb9660a370068d15fdb6c3a7c490fa7c45b12dcc3351277",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "b2e337de4d5163d9cf4f6477219dc802e20b85d1d493e77d10b0d257b2061280",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "41a09e84f420c6f1e6c3ef139b4019566d5b140e205ba3334b15af871fb8fe1e"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.01,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.779889424641926,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.2861658895077805,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "a17994a01d040fe2615ac55976a1df24e0ef1e2d85bd43026ff8473eaa73f646",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "9f85e3fcf882397500833f188b1d4af4cc170d58f347424ee7d86651959d7ec6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "10ca9701492598668b4525c00dfbd55eae08fac00d873aca7bb438d436a70dc9",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "d4a3502eec789078d03f35001356d690e5f0553b8cde039c26699974c89d544e",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "2629602dfd1065d1a34c5c97f9d3c0dc6ef7a4c3109f159de5c89c0f45719974",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "32a9d07d6b243b75f4d10f79a60025dd0f70be7d73afe59d2b16248083f22cc9"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.01,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.930074183146157,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.22023380566388367,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "691f3aa6d1423c052d3bb5936405944a31151e4cfa9063fdab0a633155a33f43",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "43503e89ebcdf760e37c1fcba54ca7a7b896637e539237a3cbe93c52bd9dfb4a",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "1864c1582897d1dfd892da18969d9e096a0e1e731ac29f9ef3a1cce70f8a99c8",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "e8482cc488888b588172c654b6162b2def20aedb3a5d6d8edf05341182db0b85",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "1c643159f2bf9cb23fb389c3b086da6e303922df53b21f9301e754f6fcb84be2",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "cb15de816559cde152c554b4ff14175e3d5e2b9b1e7ace9515397903aea58f39"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.05,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 20.419871012369793,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.4144231838018944,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "6641d798a45592cefc466a785d756b01cc261934aa7d9d65dc720c0d77126cef",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "a7465f3b4e8def623e2b06fc749e96cb69ef95b127e5c4b50c2ffc7e14ed6670",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "84905be7629c50dfb3baac4eb2f12c344973ad4a1a6871327434e7156fe91af5",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "083a7eaaaafadc6a4c10582ba18d8739a37981f730da163291952d0ac159520d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "ea2973ba7722ffc338ddb88705f95f375fdef8015d8b9fb1a088d0ef23975ada",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "891eee4f8a91f830a97a2b75ef562fdf3a277cfb28cd6300d531b1e248384b6b"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.05,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 22.599463144938152,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.28192523835847777,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "5859bc516593f3a21282da0033ab7d6570312b048dc3c0d85a44c5527a070aa6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "276653422a2badabe9675b257bb08131d7e7aac2028416879020cf26cb77f597",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "8a2ea49ede56d462e91bc6e74c8f07eda8ab08acd9738a88a63087b7d8473b7e",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "ce5d745632c11e60b793748048662620d1983021bef85c2bcc7256f5820657ae",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "ba838d208c740fd0f974cb0b2a0dcfd25f066b7416b3c301fcf5d97dffd07161",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "77e5513ac5ba72bb13188412de6ecb2607b09c35a81862726c5bd476bbb152fb"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.05,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.710054270426433,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.2194768722479542,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "bca68eba05921b51c7ed2d1756ac3a3aeae40f249af825438e80dfc87bd091fd",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "94fce53ac63e4fdfcc198d7d0d5f15f1db204ee7d48ccf83083cffa94d7259de",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "ec1b770d0ad9d0f649dc8dc906e86dd42a860a3437b7c4db9439ff4e520705d5",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "3c7a57492909637a1cd2ccf72fe5fbfb310144e20c4fea6b97166faa85120a60",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "4a13be2ec64da63a7716f48d31cdc3410f6c6377375c7e6a59297ae7c09c09f6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "c0514e946c14f5f83988a55ebbc4c18d77d202471527a96af3af78110b0f8c95"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.1,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 15.377961667378743,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.4131515686089794,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "c18af97b98e83578406985305edafef32c08dbe86cc8a7adfc4bbea5f1d36713",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "7fb8b10a4fcb2b0f6e7751cff5530298cc497b00042f41236578bd86ee42b35e",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "41ac7f980589b424b9679c7d3aeb2270e8967abcb23276308551683708b6854c",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "64499570328904aba26b7ecf9c445dd36f77a1698d358a940df7f12c12099c63",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "c78c41a82d8954e9b24ee4d6ca34b50c8fd37c2a039a8a376467dd574f2cb849",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "ae3ffa95da2bd3ad8a2274b34039db565b9f002e4d9c56fba5bfa0b1df42adad"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.1,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 19.090815862019856,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.2798329099081457,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "b6dabb6d1c3860481584a4afa7bf8219c3023993e55ac573f54f16a97cdfa7e1",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "9afa2bb7f05092c6086bbfbdfb177948008ffb9f3df6f0c63bb3191519aabaa3",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "4ef06adb27e9b5eb355c266bdb3c2ccfef00e1846e70105d1320d1367e33739a",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "12c08713bcdf12165756d2dc8b54dc51d91511edc30b4899fb8c9e75cdae55d6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "c3cce52635a5343f92a65609c36670185979a755744d284d92481a431dc3c2df",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "d6beeddfebd531a083d2fa07eb21c48639830b1518556fe781cefd9bb3b42233"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 75,
+        "--prior-strength": 0.1,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.08985799153646,
+      "operator_evaluations_mean": 426.0,
+      "runtime_sec_mean": 0.23749315054155887,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "641e5deefc56b474fd9e37e2e937fdbb6912c32c7871ba0b0dd8ce6b33bd85de",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "75feff5f440aea9cc962b39ef06af47c4e38933cd36bf8043fa3ef849d4bc72f",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "22f0d815bdf321b1b83dbc6d82b6a6679243a9d9877fc5eba203c4cec6d88b30",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "928e42bde510709c93357c3e8f9a7f02d8d73f03f86749ff2ac9324766199006",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "691190849dbf28245b216a02e108f3457a48c77a77220c35fd18b661b824a172",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_75__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "92907052b9947eef6729a54923f688cc6ee56e5555410fb825911075535cb5ce"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.005,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.711589177449543,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.5333375663030893,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "fa87bad3a9446dabf48a8960bf81633d607c7fa8d81ae587ac74ae55f439ee60",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "56ef2f1119609b7c2a6d2944b2b1d9e4185f2d4718e068e2c428c2fdfda690f7",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "b34fa6e07f96e785c7a009bb594af33270ad3b56d74349e9c25c0231c945bb5b",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "abe806f3b1ad359d1d969306334801f620b7d183e395319dc75a2319aafbafc6",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "214dadf640a9ae3048b775c52b296982ac1887d5ce2b5d855d7f001ccf15c447",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "5f2e3257ac4dc35ba94a1acb411e9c6cad66b254f71b895f1002bebac95a5281"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.005,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.871216328938804,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.33887526074734825,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "bbad11035afabd163382aca435c60fc5b5222b80a17f3f5852da982f521fdbf0",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "8c36a94f5f11f419e6f1916b5e444480b56b680161a12bc714c32cab989316da",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "94aceb3c92308b7642b7377ec0ab7ee43d20340014d7c9528ee55d87f22739b9",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "266cf760451bcb9ffa296c5ed21d82f7296fe26d593391f591f99a696f0708d0",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "73aeb8c1185314453a4185ff7da5965435eaaab016257cb804984783301e0b00",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "9f854cc3f42befaf835ba8af8ea9c9d7b0cebff59e9473a8670c73d6cd2f390a"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.005,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.904366302490235,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.2697026247779528,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/per_sample.csv": "5efc89e0169d8c2ed8d3c0e033840f5dec8b98fc4bd069e1f6dca9cd6569db70",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_101/report.json": "8a3413de32cea20039a4542c630ed68ee775ce5536980f8eb7bdc7c183b61674",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/per_sample.csv": "83a3cd733b49393ea6af9ba79650b2d279c28080187aabdf9d99e938ee25fb71",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_202/report.json": "9de420e9e09cc3a7a7a677095f62c619cb20d4fbf604c849d80199b8d0d123aa",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/per_sample.csv": "dfd1ab5f3ba027faa32de3945e25f09013f81e3f3ef872ebf14411c9eb9a562c",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p005__raar_beta_0p75/seed_303/report.json": "bf99487042e222b1acf5a0596294a11db719a82cd78691fe0d729f62624b7dc0"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.01,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.22659797668457,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.5349377008310209,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "df30707b805f28846ac6aad5c7d372e2f6ca6e65580048ae13f895d0567e5a1d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "5912a00b8b9cbb36caee854145debd1989489d47c67bae164c1d75ebf52412fd",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "39f4cc91b877a7736797a53e12253f5467b5fde81b1615c26ec19f6925a00052",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "49b8bbcd5cd697bb3974e13a8bbc4f37c8027aaf7106fe0299dd08ff8d6c428e",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "cca01608f239d46f230a7bc2a6be8799eed74bd03c8351c15962973db85514f4",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "04daae6ee694fff5b21e32b601a7ee7f695b9ca194c618c8e0efbc41c1901517"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.01,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.727865346272786,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.3560801581324389,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "82f652e327452c5914da04f4397f4471fa48ecc2720ecff493c5cf16294efa87",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "0239c10e6a54bf189efc8c177dbbe68e359f09b42f45192c3dc6abe670dc6d0e",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "16f9d688f702bc009bf12400c3e90d15d86304d8312b39603efba197e5c2960f",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "e3302e8bd366169293f80ef8f0cf22fd49c08ad409869aba0c5deb8ff608b057",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "96edc04764935f36246b4a8392acd705bd225204aa0d60f7247633d520935cb8",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "8dc333268b9492ca7aa2a487733f55594e169ded5f2aef1c05a5029abcaffa95"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.01,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 24.825683720906575,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.2904498805757612,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_101/per_sample.csv": "1147163b7ff4bf52947150e07038737779fd898e8d7936f31abdcccaf516bef8",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_101/report.json": "85d38cf2b84e2f2e86442813217f1872cdcfef92271267366c80c586c4fa7388",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_202/per_sample.csv": "cf0c6953df2ccc98a360c692964c8cc7a47df5e12fddd1da966089e3229593fc",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_202/report.json": "1e8aa2cab341b4ac3926afe9abb846cd7661bda91349179edcf26365715297ed",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_303/per_sample.csv": "f8dc80eacc39cd9b34b29853c576d1e553198061422e6e3a9ecb0b3577ea5bff",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p01__raar_beta_0p75/seed_303/report.json": "436c19d873d282d78e3ddba3e1f162b4195913140ed401c7ee9cd78248ac1f23"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.05,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 18.134497133890786,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.5452485848373423,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "f69196758b2025a23ce49358245d2d35f0cbdee331aea9cc442c62a2e68f3e0d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "020cda94759dfce6c104be1a14a5f96ed081857ea7f8ba781a382f62a1346a01",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "dd517822fea4ab00b6ff72aa4a1a10a052718978ad6507aae2aba6985ae39662",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "f2acfc53ae45012c823cbae5889128db210af4cd44307e3ef3ddda843e1bbaab",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "082a302ef621b3ea11344339fe1b881f0c430f5925060c5813676ff4ddaca724",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "5d85ec0b6d16eab93b1b83a011de8c70280237c7a224a8f7d244ad0e8c147215"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.05,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 22.110910924275718,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.3586122284488132,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "cd776ae16b1716ae2d4ec08fc3958cdc485ffd9a975fc7928f8aa811c56e3e39",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "b5165784559c195acf83e2a714fb3fa5e249bcb4102cb6a362e5c5993e7152ac",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "05aaebf2df87df2d8d416ae4821fefe466aedb90276edfa51c541e37c72d1034",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "45b62ea27b53c2c23fcdb0e01b4ad9e6343333484810a031d7ded3a081bac533",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "a91927178dbb185cfdf288294b890abd0e84a9af9a325644b561b56432adf749",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "912ea14d79c543f846ea7b0d1fdafac6d7b2a086a63b23009df4913e7e2cb62f"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.05,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 23.22275530497233,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.2830060913072278,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_101/per_sample.csv": "dccd8949b948580f59e035695fc0142ee99d62da91770b37bdc3caf328c4b65f",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_101/report.json": "4e3ac01860e247edc31ff29438eb24ff83abbc1c96c5ad39e01e32c5095c4a17",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_202/per_sample.csv": "a9635e08c62f804f904636406add129f9c60009143d2a406f27d897950700049",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_202/report.json": "e4b9dcc0f2369eebf4095be3d28333d5904db346b9b179d3a020563e8e72f087",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_303/per_sample.csv": "5fa45f7598e3dd103cd3aafc9700a71c5562d9173baaf045bf699968a7b8cf88",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p05__raar_beta_0p75/seed_303/report.json": "62e1c67e6478d850ba81e69210f3dd769bd6a791604a416c18a4de0eeb48bb86"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.1,
+        "--prior-every": 10
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 12.0334410349528,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.5332906113782276,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "110a169b0eb67c3c92cc400032e2c719027b05e240645fd143d22921fd7e72da",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "ca14276edfa94280e0b8477eb4329ca884cbdeb74ff509ea59bfebef3f79b5d1",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "c2b03e063e03288ff3fe25f5de78b2feabd9962162b89a79ee792b17457adc86",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "6b1c19aeab4f8fb55565f39f0ccf1af14fcc340a061e1386854cae630eebe68d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "bc86172ef8ef5a9bcb1e679ffacce97ddbf352dac4338c87c433afedf7837309",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_10__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "1d462658693b5f148d8e2a6d9855711f2412ad22c7168d3aef2845278c70b6cb"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.1,
+        "--prior-every": 25
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 18.220390955607098,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.34824722406143943,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "5bb5bfc0318dce90a07eb0aa708372e7f20a5f61a757db9abdf7afcc9afe5aca",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "d189aa5db3142e54870943dcff41cb33bc6bae622411f8de5cf5581143517157",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "4cc07e2564c946bd39cb9c805adade9e2bce74b21fcea10c3fc37b9bef14012d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "2fc9b8e8850ce6ddfa178ee02ac9ebba4e2ca45d532d7f97fc7cd855238238b9",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "79741ff25e1097140a8732d14610c24ea2bfdd78d971322538234d9d92ce2ff0",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_25__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "3e412191b85b3c0d55a4b9c515ced784b5ac7158cf8cfc498110f2e75229c169"
+      }
+    },
+    {
+      "candidate_id": "deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75",
+      "args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true,
+        "--max-iters": 100,
+        "--prior-strength": 0.1,
+        "--prior-every": 50
+      },
+      "failures": 0,
+      "successful_instances": 15,
+      "phase_psnr_db_mean": 20.369152959187826,
+      "operator_evaluations_mean": 501.0,
+      "runtime_sec_mean": 0.2813220395085712,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_101/per_sample.csv": "5b9687f0732cd30768d2fcd02f27c08ffec98429df89d13ab27470d94ae492fc",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_101/report.json": "99ee28a6274646972c774c31404f10fe6c52d4d4640043f288b1da6403dd694d",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_202/per_sample.csv": "c00562c565356ad63ee532a42cd3ec9e1db607e3c0e9d70574f377a80a4f06b0",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_202/report.json": "6f8c2a95cacf1561ec305f9bdcdfa30572ebd3b4c3148ebff81fe7b537742f57",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_303/per_sample.csv": "31a1f4081ca09a8b3d67965a90f8b6ee915582604a21363aef5de7a8e54b9c01",
+        "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/selection/deep_prior_pretrained_weightsprebuttalpffhqp10mppt__max_iters_100__no_auto_download_pretrained_true__prior_every_50__prior_strength_0p1__raar_beta_0p75/seed_303/report.json": "9d0ce019a79f7f407327278873726a3114487d7f02d30f76a069d2f954143e5a"
+      }
+    }
+  ]
+}

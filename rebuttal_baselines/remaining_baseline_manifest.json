@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "objective": "Frozen validation and holdout commands for remaining NeurIPS APR baselines",
+  "data": {
+    "root": "data/ffhq256",
+    "split": "validation",
+    "selection_start_index": 500,
+    "selection_num_samples": 25,
+    "holdout_start_index": 600,
+    "holdout_num_samples": 50
+  },
+  "measurement": {
+    "image_size": 256,
+    "num_masks": 1,
+    "mask_design": "uniform_phase",
+    "snr_db": 30.0,
+    "seeds": [101, 202, 303],
+    "precision": 32,
+    "device": "cuda"
+  },
+  "selection_rule": {
+    "primary": "fewest failed seed-image instances",
+    "secondary": "highest pooled mean phase_psnr_db with equal observations per seed",
+    "tie_break_1": "lower mean operator_evaluations",
+    "tie_break_2": "lower mean runtime_sec",
+    "tie_break_3": "lexicographic candidate id"
+  },
+  "classical_methods": [
+    {
+      "id": "null_pap",
+      "script": "baselines/B1A_null_ap.py",
+      "fixed_args": {
+        "--init": "null_init",
+        "--init-power-iters": 100,
+        "--init-project": true
+      },
+      "grid": {
+        "--max-iters": [300, 600],
+        "--init-null-frac": [0.75, 0.9]
+      }
+    },
+    {
+      "id": "twf_inspired",
+      "script": "baselines/B2A_twf.py",
+      "fixed_args": {
+        "--init": "truncated_spectral",
+        "--init-power-iters": 100,
+        "--init-project": true
+      },
+      "grid": {
+        "--max-iters": [100, 300],
+        "--step-size": [0.002, 0.02, 0.2],
+        "--amplitude-flow-gamma": [0.1, 0.7, 1.0]
+      },
+      "validation_grid_amendment": {
+        "trigger": "All 300 seed-image runs in the initial gamma=0.01 grid returned the spectral initializer exactly, so the iterative TWF-style update was empirically inactive.",
+        "scope": "Classical holdout remains unopened. After the amended grid also returned the initializer exactly in all 1,350 runs, a one-line residual-sign correction was applied to the TWF solver; no other baseline solver was changed.",
+        "rationale": "The amended grid brackets the original CDPConfig gamma default of 0.7, spans two orders of magnitude in step size, and tests 100/300-iteration horizons.",
+        "implementation_correction": {
+          "historical_source_sha256": "db576024f35b58814d14e312cfe01796e57a3d02ce11b2a47880a3d088802200",
+          "historical_update": "x + step * intensity_vjp(x, prediction - observation)",
+          "corrected_update": "x - step * intensity_vjp(x, prediction - observation)",
+          "paper_equivalence": "The TWF paper writes an additive direction using the opposite observation-minus-prediction residual convention.",
+          "regression_test": "A synthetic one-step test requires both a changed iterate and a strictly reduced Gaussian intensity loss."
+        },
+        "initial_grid": {
+          "--max-iters": [300, 600],
+          "--step-size": [0.001, 0.005],
+          "--amplitude-flow-gamma": [0.01]
+        }
+      }
+    },
+    {
+      "id": "raf_adapted",
+      "script": "baselines/B3A_spectral_raf.py",
+      "fixed_args": {
+        "--init": "truncated_spectral",
+        "--init-power-iters": 100,
+        "--init-project": true
+      },
+      "grid": {
+        "--max-iters": [250, 600],
+        "--step-size": [0.1, 0.25]
+      }
+    },
+    {
+      "id": "robust_admm",
+      "script": "baselines/B4A_robust_tv.py",
+      "fixed_args": {
+        "--init": "truncated_spectral",
+        "--init-power-iters": 100,
+        "--init-project": true,
+        "--step-size": 1.0,
+        "--robust-delta": 0.05
+      },
+      "grid": {
+        "--max-iters": [100, 300],
+        "--admm-rho": [0.05, 0.1],
+        "--robust-loss": ["lad", "huber"]
+      },
+      "disclosure": "step_size is fixed because the active ADMM update does not consume it"
+    },
+    {
+      "id": "phasemax_style",
+      "script": "baselines/B5A_phasemax.py",
+      "fixed_args": {
+        "--init": "truncated_spectral",
+        "--init-power-iters": 100,
+        "--init-project": true
+      },
+      "grid": {
+        "--max-iters": [100, 300],
+        "--step-size": [0.05, 0.1],
+        "--phasemax-step": [0.05, 0.1]
+      },
+      "constraints": [
+        "--step-size == --phasemax-step"
+      ]
+    }
+  ],
+  "frozen_controls": [
+    {
+      "id": "difffpr_prior_off",
+      "script": "baselines/B6_difffpr.py",
+      "args": {
+        "--max-iters": 1,
+        "--raar-beta": 0.75,
+        "--prior-strength": 0.0,
+        "--deep-prior-pretrained": "none",
+        "--no-auto-download-pretrained": true
+      }
+    },
+    {
+      "id": "difffpr_prior_on",
+      "script": "baselines/B6_difffpr.py",
+      "args": {
+        "--max-iters": 1,
+        "--raar-beta": 0.75,
+        "--prior-strength": 0.01,
+        "--prior-every": 1,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true
+      },
+      "checkpoint_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa"
+    }
+  ],
+  "red_runner": {
+    "script": "rebuttal_baselines/run_prior_fairness.py",
+    "stages": ["audit --write-lock", "validate --execute", "select", "test --execute"]
+  }
+}

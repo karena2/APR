@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "manifest_path": "rebuttal_baselines/remaining_baseline_manifest.json",
+  "manifest_sha256": "720eecc1b51b9a7e06e145f98cd83e320bd6b08d3bb3d470e8e1d527c482c177",
+  "source_sha256": {
+    "baselines/B1A_null_ap.py": "386a8b0ee6dc7b2c6776d9a0558e1718aed21f30149f1f6f3ab028c4cba70939",
+    "baselines/B2A_twf.py": "cef7aa38d06043c9f0224daeb7158322937962a9cfe450711ce1b2f92ab18120",
+    "baselines/B3A_spectral_raf.py": "f9bb214728ee63de955b8698672b276b8e1b81ec225a16c7c3c90a6590123dc4",
+    "baselines/B4A_robust_tv.py": "0dd1f03c8470a367c15a0bd7af7e204d0d9ee4c908bd6498971b46a77a0479ea",
+    "baselines/B5A_phasemax.py": "5b8f4308e7025c5d345ced0575c9112c0a9a4603da79567360eba7fd610cc507",
+    "baselines/B6_difffpr.py": "47ae864d7bab46e3c84282a228b9ffacf278bf789632f59e6c53e1182d7042c5",
+    "baselines/_paired_baseline_common.py": "bf5f8e6d6e75f5fbaf46a2d54ab3ffc0d824891deb3a98b73eebf4ce3f0d1812",
+    "baselines/common.py": "18d9973cd81e4cda413eeb408fe982b8b4ef20630c599798aa7b27e89128e393",
+    "blocks/init/base.py": "11463c8b51437b58cec994ebc9c955c13a796c5cb8d8f8200640ea2d44d131e1",
+    "blocks/init/null.py": "eb9d0bf4711935744d703ce82ea0864315032340aad510431a7836a424e90ece",
+    "blocks/init/truncated_spectral.py": "7506f41b5bc383aad6d35780b42a10a94facfab137d9fbefba59e8055696454f",
+    "blocks/likelihoods/amplitude.py": "df05c86d3e92efb8292d755bcef8bafbb6135505414470b56a4ae7a0bcd70365",
+    "blocks/likelihoods/gaussian.py": "fa5225c41a4dc9f0dfc9333639dc6b8256d0576e7eb51f8f1000008df0dcb8cd",
+    "blocks/likelihoods/phasemax.py": "648d6885098498f1c8ad1e58d6b6ae0c82a8f9c2d17997a324f43f9aabfe7a80",
+    "blocks/likelihoods/robust.py": "fa0d462831d973ac82203a2b93f836f44f8f749ee02e204faf75f450bab0e187",
+    "blocks/priors/difffpr.py": "3845788a0c12fa343f488fbef98126e3bdaf521ea340edc92d2dc5ce595c9f39",
+    "blocks/solvers/admm.py": "2fd5cae709523f6d76b5ef0a880b9a96e472eb76a23f109ad788e4fd790d585c",
+    "blocks/solvers/amplitude_flow.py": "44388b9083d8dfc2c51bce98fced4e3f6353ca943d54a990cebc9f0ce357552b",
+    "blocks/solvers/ap.py": "7ab01263455cdd1596677fb2ecac047a2bf173d6bf424948d9991eb3d075cace",
+    "blocks/solvers/phasemax_convex.py": "f3c9dadadd812cf06a0ae29c7f657f8df343d609f5a0e8bf4502bc8c9c0ac8f8",
+    "blocks/solvers/raar.py": "5fe0404dcf9ecae3974df072daa81d7f65c1c5c2c9d1aae50df8233a75da0af0",
+    "blocks/solvers/wirtinger_flow.py": "4e2e779f2b26566fa206428a778682f2e7df99caf81c331128f273da33217821",
+    "config/schema.py": "a1e38a3cdf8e11a987601353d8673a46472df47bb215ba24c901cab9136caf00",
+    "core/operator_cdp.py": "b5c954c2abf6569f51eef85db4205e0bb72dda1ae9c3bd02bc1379af15be33f0",
+    "rebuttal_baselines/run_isolated_baseline.py": "7f19ea5e36e4fc1cfb7adc7ff8c26715463854724277fdb9bbdbfe41b29db190",
+    "rebuttal_baselines/run_remaining_baselines.py": "0ccb73ee520d7916904e9edff49176e37354a5108b24a80408e19728783ffcca",
+    "utils/baseline_instrumentation.py": "c621332be682feb5dde3a725e8f7f2a1d0e7c4255809a344b6fb7ca68dc0ea07",
+    "utils/metrics.py": "692a8af4ce73cbd43aad085accbd1c994d8e2927c16ff48962898544dcb9d7fc"
+  },
+  "banks": {
+    "selection": {
+      "range": [
+        500,
+        525
+      ],
+      "sha256": "873013a281c32bd35b9d5a6f7f17c1c596b06926a1fd71fd7bc26e3a9eff0067"
+    },
+    "holdout": {
+      "range": [
+        600,
+        650
+      ],
+      "sha256": "cf03a5e6f9c5f165dd91e8622f394ea33fc4620c9b73c3c72c7ac4312d5b2868"
+    }
+  },
+  "checkpoints": {
+    "difffpr_prior_on": {
+      "path": "weights/rebuttal/ffhq_10m.pt",
+      "exists": true,
+      "expected_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+      "observed_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+      "matches": true
+    }
+  }
+}

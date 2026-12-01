@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "selection_files": {
+    "red_cdp": "rebuttal_baselines/urgent_original_baselines_selection.json"
+  },
+  "protocol": {
+    "seeds": [101, 202, 303],
+    "start_index": 600,
+    "num_samples_per_seed": 50,
+    "bootstrap_replicates": 10000,
+    "bootstrap_seed": 20260726,
+    "time_grid_sec": [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0],
+    "operator_grid": [12, 50, 100, 300, 600],
+    "table_common_time_sec": 1.0,
+    "table_common_operator_evals": 300,
+    "table_budget_status": "preregistered before urgent holdout",
+    "table_budget_rule": "No extrapolation; report N/A unless all 150 paired seed-image instances bracket the budget.",
+    "trajectory_interpolation": "linear_between_logged_points_no_extrapolation"
+  },
+  "methods": [
+    {
+      "id": "difffpr_prior_off",
+      "name": "One-step RAAR control",
+      "fidelity": "Original-project ablation",
+      "r3": true,
+      "r2_prior": "Off",
+      "r2_selected_setting": "strength=0; one RAAR iteration; beta=0.75",
+      "path_template": "runs/rebuttal_baselines/urgent_original/compute_matched/difffpr_prior_off/seed_{seed}"
+    },
+    {
+      "id": "difffpr_prior_on",
+      "name": "One-step diffusion-regularized RAAR (local CDP ablation)",
+      "fidelity": "Local ablation; not DiffFPR",
+      "r3": true,
+      "r2_prior": "Diffusion",
+      "r2_selected_setting": "strength=0.01; one RAAR+prior iteration; beta=0.75; fixed checkpoint",
+      "path_template": "runs/rebuttal_baselines/urgent_original/compute_matched/difffpr_prior_on/seed_{seed}"
+    },
+    {
+      "id": "red_cdp_prior_off",
+      "name": "Original-project Online-RED-style CDP, prior-disabled",
+      "fidelity": "Original-project ablation",
+      "r3": true,
+      "r2_prior": "Off",
+      "r2_selected_setting": "strength=0; same step and iterations",
+      "path_template": "runs/rebuttal_baselines/urgent_original/prior_fairness/holdout/red_cdp/prior_off/seed_{seed}"
+    },
+    {
+      "id": "red_cdp_prior_on",
+      "name": "Original-project Online-RED-style CDP, prior-enabled",
+      "fidelity": "Original-project local adaptation",
+      "r3": true,
+      "r2_prior": "DRUNet",
+      "r2_selected_setting": "step=0.2; strength={prior_strength}; prior every iteration",
+      "path_template": "runs/rebuttal_baselines/urgent_original/prior_fairness/holdout/red_cdp/prior_on/seed_{seed}"
+    }
+  ],
+  "r2_pairs": [
+    {
+      "id": "difffpr",
+      "off_method": "difffpr_prior_off",
+      "on_method": "difffpr_prior_on",
+      "label": "One-step local diffusion intervention minus paired RAAR control"
+    },
+    {
+      "id": "red_cdp",
+      "off_method": "red_cdp_prior_off",
+      "on_method": "red_cdp_prior_on",
+      "label": "Original-project Online-RED-style prior-on minus prior-off"
+    }
+  ],
+  "external_reference_rows": [
+    "APR without learned prior",
+    "Full APR"
+  ]
+}

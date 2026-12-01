@@ -1,0 +1,1446 @@
+{
+  "null_pap": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": {
+          "mean": 4.796763588587443,
+          "sd": 0.014704265580173324,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 4.79676362101237,
+          "sd": 0.014704268464396854,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": {
+          "mean": 4.796763610839844,
+          "sd": 0.01470427468159755,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      }
+    ]
+  },
+  "twf_inspired": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": {
+          "mean": 26.69894619015758,
+          "sd": 1.5045668459059316,
+          "n": 149
+        },
+        "coverage": 149,
+        "expected": 150,
+        "coverage_fraction": 0.9933333333333333,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": {
+          "mean": 26.95586254567625,
+          "sd": 1.3512964108151402,
+          "n": 37
+        },
+        "coverage": 37,
+        "expected": 150,
+        "coverage_fraction": 0.24666666666666667,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 26.684666121588812,
+          "sd": 1.4992702288392281,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": {
+          "mean": 26.695929710591635,
+          "sd": 1.5014891590436599,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      }
+    ]
+  },
+  "raf_adapted": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": {
+          "mean": 26.675928218164742,
+          "sd": 1.5051305854013173,
+          "n": 149
+        },
+        "coverage": 149,
+        "expected": 150,
+        "coverage_fraction": 0.9933333333333333,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": {
+          "mean": 27.12700621394843,
+          "sd": 0.5417405849931441,
+          "n": 4
+        },
+        "coverage": 4,
+        "expected": 150,
+        "coverage_fraction": 0.02666666666666667,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 26.68432993253072,
+          "sd": 1.4993013271843743,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": {
+          "mean": 26.687807350158693,
+          "sd": 1.5012620528423732,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      }
+    ]
+  },
+  "robust_admm": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 26.601019020080564,
+          "sd": 1.4877770205784093,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": {
+          "mean": 24.90893036397298,
+          "sd": 1.2290790557446774,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      }
+    ]
+  },
+  "phasemax_style": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": {
+          "mean": 27.67268587344641,
+          "sd": 0.7991129296192278,
+          "n": 3
+        },
+        "coverage": 3,
+        "expected": 150,
+        "coverage_fraction": 0.02,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 26.683959611256917,
+          "sd": 1.4949837648040214,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": {
+          "mean": 26.68275978088379,
+          "sd": 1.4959511372037104,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      }
+    ]
+  },
+  "custom_unrolled_af": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 29.508114725748698,
+          "sd": 1.9373427829903533,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ]
+  },
+  "fixed_mask_unrolled": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 28.532288309733072,
+          "sd": 1.7194685749203504,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ]
+  },
+  "custom_unfolded_ap": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": {
+          "mean": 33.367662634261215,
+          "sd": 0.0,
+          "n": 1
+        },
+        "coverage": 1,
+        "expected": 150,
+        "coverage_fraction": 0.006666666666666667,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 30.967397867838542,
+          "sd": 1.9149579518254631,
+          "n": 150
+        },
+        "coverage": 150,
+        "expected": 150,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 150,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ]
+  },
+  "tuned_diffusion_raar_off": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": {
+          "mean": 27.015896640615864,
+          "sd": 0.0,
+          "n": 1
+        },
+        "coverage": 1,
+        "expected": 60,
+        "coverage_fraction": 0.016666666666666666,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": {
+          "mean": 25.78882490793864,
+          "sd": 0.942437597970227,
+          "n": 60
+        },
+        "coverage": 60,
+        "expected": 60,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 26.0247345161438,
+          "sd": 0.9412832378557568,
+          "n": 60
+        },
+        "coverage": 60,
+        "expected": 60,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ]
+  },
+  "tuned_diffusion_raar_on": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": {
+          "mean": 27.175112409826564,
+          "sd": 0.2772223441935763,
+          "n": 3
+        },
+        "coverage": 3,
+        "expected": 60,
+        "coverage_fraction": 0.05,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": {
+          "mean": 27.358382486564103,
+          "sd": 0.05439529706442274,
+          "n": 3
+        },
+        "coverage": 3,
+        "expected": 60,
+        "coverage_fraction": 0.05,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": {
+          "mean": 25.78882490793864,
+          "sd": 0.942437597970227,
+          "n": 60
+        },
+        "coverage": 60,
+        "expected": 60,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 26.006702942318388,
+          "sd": 0.9415428025658978,
+          "n": 60
+        },
+        "coverage": 60,
+        "expected": 60,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ]
+  },
+  "red_cdp_prior_off": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 26.97179791132609,
+          "sd": 0.7404777361262,
+          "n": 60
+        },
+        "coverage": 60,
+        "expected": 60,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ]
+  },
+  "red_cdp_prior_on": {
+    "time_sec": [
+      {
+        "budget": 0.25,
+        "phase_psnr_db": {
+          "mean": 27.42401976594462,
+          "sd": 1.025552789587864,
+          "n": 57
+        },
+        "coverage": 57,
+        "expected": 60,
+        "coverage_fraction": 0.95,
+        "table_eligible": false
+      },
+      {
+        "budget": 0.5,
+        "phase_psnr_db": {
+          "mean": 27.965518339271068,
+          "sd": 1.4229392199593405,
+          "n": 13
+        },
+        "coverage": 13,
+        "expected": 60,
+        "coverage_fraction": 0.21666666666666667,
+        "table_eligible": false
+      },
+      {
+        "budget": 1.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 2.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 4.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 8.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 16.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ],
+    "operator_evaluations": [
+      {
+        "budget": 12.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 50.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 100.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 300.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      },
+      {
+        "budget": 410.0,
+        "phase_psnr_db": {
+          "mean": 27.398228963216145,
+          "sd": 0.8708965593269108,
+          "n": 60
+        },
+        "coverage": 60,
+        "expected": 60,
+        "coverage_fraction": 1.0,
+        "table_eligible": true
+      },
+      {
+        "budget": 600.0,
+        "phase_psnr_db": null,
+        "coverage": 0,
+        "expected": 60,
+        "coverage_fraction": 0.0,
+        "table_eligible": false
+      }
+    ]
+  }
+}

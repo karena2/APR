@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "purpose": "Validation-selected, converged local diffusion-regularized RAAR comparison. This is not a DiffFPR reproduction.",
+  "data": {
+    "root": "data/ffhq256",
+    "split": "validation",
+    "selection_start_index": 500,
+    "selection_num_samples": 25,
+    "holdout_start_index": 600,
+    "holdout_num_samples": 50
+  },
+  "measurement": {
+    "image_size": 256,
+    "num_masks": 1,
+    "mask_design": "uniform_phase",
+    "snr_db": 30.0,
+    "precision": 32,
+    "device": "cuda",
+    "seeds": [101, 202, 303]
+  },
+  "selection_rule": {
+    "primary": "fewest failed seed-image instances",
+    "secondary": "highest mean phase-aligned PSNR across all 75 validation instances",
+    "tie_break_1": "fewer mean A/A^H evaluations",
+    "tie_break_2": "lower mean runtime",
+    "holdout_access": "the winner and paired off-control are frozen before evaluation[600:650]"
+  },
+  "classical_methods": [
+    {
+      "id": "raar_control",
+      "script": "baselines/B6_difffpr.py",
+      "fixed_args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "none"
+      },
+      "grid": {
+        "--max-iters": [600],
+        "--prior-strength": [0.0],
+        "--prior-every": [1]
+      }
+    },
+    {
+      "id": "local_diffusion_raar",
+      "script": "baselines/B6_difffpr.py",
+      "fixed_args": {
+        "--raar-beta": 0.75,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true
+      },
+      "grid": {
+        "--max-iters": [600],
+        "--prior-strength": [0.01],
+        "--prior-every": [1]
+      }
+    }
+  ],
+  "frozen_controls": [
+    {
+      "id": "checkpoint_provenance_only",
+      "script": "baselines/B6_difffpr.py",
+      "args": {
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt"
+      },
+      "checkpoint_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa"
+    }
+  ],
+  "reporting": {
+    "method_on": "Fixed-setting diffusion-regularized RAAR (local CDP adaptation)",
+    "method_off": "Paired RAAR control",
+    "claim_boundary": "The experiment evaluates the repository's local diffusion intervention to convergence under validation-selected settings; it is not full DiffFPR.",
+    "trajectory_log_every": 25,
+    "convergence_gate": "Inspect the validation trajectory from iteration 500 to 600. Holdout execution remains blocked until the curve is audited."
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "manifest_sha256": "7707aa33d806ff31236ca2cf81006fe0b242b838d694f3f82870f5318230fbaa",
+  "source_sha256": {
+    "rebuttal_baselines/run_tuned_diffusion_raar_5x20.py": "93bcd38c1cac40a5c69729d9d47b0f1f45a745733f38fb395d4de2aa3b5481e1",
+    "baselines/B6_difffpr.py": "47ae864d7bab46e3c84282a228b9ffacf278bf789632f59e6c53e1182d7042c5",
+    "blocks/solvers/raar.py": "5fe0404dcf9ecae3974df072daa81d7f65c1c5c2c9d1aae50df8233a75da0af0",
+    "blocks/priors/difffpr.py": "3845788a0c12fa343f488fbef98126e3bdaf521ea340edc92d2dc5ce595c9f39",
+    "core/operator_cdp.py": "b5c954c2abf6569f51eef85db4205e0bb72dda1ae9c3bd02bc1379af15be33f0",
+    "utils/baseline_instrumentation.py": "c621332be682feb5dde3a725e8f7f2a1d0e7c4255809a344b6fb7ca68dc0ea07"
+  },
+  "checkpoint": {
+    "path": "weights/rebuttal/ffhq_10m.pt",
+    "expected_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "observed_sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "matches": true
+  },
+  "banks": {
+    "selection": {
+      "split": "train",
+      "range": [
+        0,
+        5
+      ],
+      "sha256": "a227d4592fd1410f1c3076e9abbd3f8df39381acf5907e60366af536fba2c007"
+    },
+    "holdout": {
+      "split": "validation",
+      "range": [
+        600,
+        620
+      ],
+      "sha256": "9589f5b156bc9e0573867e51f72350e93e61d5422462a78fd24108e5ce13a58b"
+    }
+  }
+}

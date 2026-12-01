@@ -1,0 +1,1097 @@
+{
+  "schema_version": 1,
+  "manifest_sha256": "720eecc1b51b9a7e06e145f98cd83e320bd6b08d3bb3d470e8e1d527c482c177",
+  "source_sha256": {
+    "baselines/B1A_null_ap.py": "386a8b0ee6dc7b2c6776d9a0558e1718aed21f30149f1f6f3ab028c4cba70939",
+    "baselines/B2A_twf.py": "cef7aa38d06043c9f0224daeb7158322937962a9cfe450711ce1b2f92ab18120",
+    "baselines/B3A_spectral_raf.py": "f9bb214728ee63de955b8698672b276b8e1b81ec225a16c7c3c90a6590123dc4",
+    "baselines/B4A_robust_tv.py": "0dd1f03c8470a367c15a0bd7af7e204d0d9ee4c908bd6498971b46a77a0479ea",
+    "baselines/B5A_phasemax.py": "5b8f4308e7025c5d345ced0575c9112c0a9a4603da79567360eba7fd610cc507",
+    "baselines/B6_difffpr.py": "47ae864d7bab46e3c84282a228b9ffacf278bf789632f59e6c53e1182d7042c5",
+    "baselines/_paired_baseline_common.py": "bf5f8e6d6e75f5fbaf46a2d54ab3ffc0d824891deb3a98b73eebf4ce3f0d1812",
+    "baselines/common.py": "18d9973cd81e4cda413eeb408fe982b8b4ef20630c599798aa7b27e89128e393",
+    "blocks/init/base.py": "11463c8b51437b58cec994ebc9c955c13a796c5cb8d8f8200640ea2d44d131e1",
+    "blocks/init/null.py": "eb9d0bf4711935744d703ce82ea0864315032340aad510431a7836a424e90ece",
+    "blocks/init/truncated_spectral.py": "7506f41b5bc383aad6d35780b42a10a94facfab137d9fbefba59e8055696454f",
+    "blocks/likelihoods/amplitude.py": "df05c86d3e92efb8292d755bcef8bafbb6135505414470b56a4ae7a0bcd70365",
+    "blocks/likelihoods/gaussian.py": "fa5225c41a4dc9f0dfc9333639dc6b8256d0576e7eb51f8f1000008df0dcb8cd",
+    "blocks/likelihoods/phasemax.py": "648d6885098498f1c8ad1e58d6b6ae0c82a8f9c2d17997a324f43f9aabfe7a80",
+    "blocks/likelihoods/robust.py": "fa0d462831d973ac82203a2b93f836f44f8f749ee02e204faf75f450bab0e187",
+    "blocks/priors/difffpr.py": "3845788a0c12fa343f488fbef98126e3bdaf521ea340edc92d2dc5ce595c9f39",
+    "blocks/solvers/admm.py": "2fd5cae709523f6d76b5ef0a880b9a96e472eb76a23f109ad788e4fd790d585c",
+    "blocks/solvers/amplitude_flow.py": "44388b9083d8dfc2c51bce98fced4e3f6353ca943d54a990cebc9f0ce357552b",
+    "blocks/solvers/ap.py": "7ab01263455cdd1596677fb2ecac047a2bf173d6bf424948d9991eb3d075cace",
+    "blocks/solvers/phasemax_convex.py": "f3c9dadadd812cf06a0ae29c7f657f8df343d609f5a0e8bf4502bc8c9c0ac8f8",
+    "blocks/solvers/raar.py": "5fe0404dcf9ecae3974df072daa81d7f65c1c5c2c9d1aae50df8233a75da0af0",
+    "blocks/solvers/wirtinger_flow.py": "4e2e779f2b26566fa206428a778682f2e7df99caf81c331128f273da33217821",
+    "config/schema.py": "a1e38a3cdf8e11a987601353d8673a46472df47bb215ba24c901cab9136caf00",
+    "core/operator_cdp.py": "b5c954c2abf6569f51eef85db4205e0bb72dda1ae9c3bd02bc1379af15be33f0",
+    "rebuttal_baselines/run_isolated_baseline.py": "7f19ea5e36e4fc1cfb7adc7ff8c26715463854724277fdb9bbdbfe41b29db190",
+    "rebuttal_baselines/run_remaining_baselines.py": "0ccb73ee520d7916904e9edff49176e37354a5108b24a80408e19728783ffcca",
+    "utils/baseline_instrumentation.py": "c621332be682feb5dde3a725e8f7f2a1d0e7c4255809a344b6fb7ca68dc0ea07",
+    "utils/metrics.py": "692a8af4ce73cbd43aad085accbd1c994d8e2927c16ff48962898544dcb9d7fc"
+  },
+  "selection_bank_sha256": "873013a281c32bd35b9d5a6f7f17c1c596b06926a1fd71fd7bc26e3a9eff0067",
+  "holdout_bank_sha256_at_selection": "cf03a5e6f9c5f165dd91e8622f394ea33fc4620c9b73c3c72c7ac4312d5b2868",
+  "selection_rule": {
+    "primary": "fewest failed seed-image instances",
+    "secondary": "highest pooled mean phase_psnr_db with equal observations per seed",
+    "tie_break_1": "lower mean operator_evaluations",
+    "tie_break_2": "lower mean runtime_sec",
+    "tie_break_3": "lexicographic candidate id"
+  },
+  "winners": {
+    "null_pap": {
+      "candidate_id": "init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300",
+      "args": {
+        "--init": "null_init",
+        "--init-power-iters": 100,
+        "--init-project": true,
+        "--max-iters": 300,
+        "--init-null-frac": 0.75
+      },
+      "failures": 0,
+      "successful_instances": 75,
+      "phase_psnr_db_mean": 4.795755615234375,
+      "operator_evaluations_mean": 800.0,
+      "runtime_sec_mean": 0.12566587095769743,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_101/per_sample.csv": "47c71bce68a762f6d58c825be6a72406d9f350e176013222a0583326e8afde8d",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_101/report.json": "c86f8ffd0d4c137fe76766423b2689c01c400ee1ac1d834cdda195c20ec4d207",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_202/per_sample.csv": "d7f046ac2f49ca7188b4f614d0b46f505ad87481a3a19af89f3c9551b85c3216",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_202/report.json": "ac1d84142b941f605fc6a540d29e71e0636e5abd1a07bc33cf0894b83855183c",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_303/per_sample.csv": "1102043e993fd582caff6dc9165f64abfd01dbb8f3ad0f277dfe1bee5a222918",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_303/report.json": "1f9da8dccc6a15e7795b57e888b8492556c645626913c8305b747c641d1c926a"
+      }
+    },
+    "twf_inspired": {
+      "candidate_id": "amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002",
+      "args": {
+        "--init": "truncated_spectral",
+        "--init-power-iters": 100,
+        "--init-project": true,
+        "--max-iters": 300,
+        "--step-size": 0.002,
+        "--amplitude-flow-gamma": 1.0
+      },
+      "failures": 0,
+      "successful_instances": 75,
+      "phase_psnr_db_mean": 26.430003763834634,
+      "operator_evaluations_mean": 1901.0,
+      "runtime_sec_mean": 0.4058109260133157,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_101/per_sample.csv": "b31656cba2b7f51618ca0581ab1cbd8c4b1762cb72b0616fca89a9c44e31592f",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_101/report.json": "7dae5142de31f6e28e862576e8fc1f43420e7dcd8e52df9a20762cfba09a50c2",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_202/per_sample.csv": "30bf50371d8858750c1a32e3e83e8c1c9d5ed212dde9b667333d767e34ec8bcf",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_202/report.json": "ef4f48a6bd8add2a762401247014aa09590160962b1f2d0683151055a9ce9397",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_303/per_sample.csv": "946baa9b408670056686ae35fed1ee482f5af2cafd986b02061477d1cc8c6bf2",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_303/report.json": "75f5fa1dd98c8f24e2a259173cd4b5a0b5b51a6caeacfda7c8875fff7efd4cef"
+      }
+    },
+    "raf_adapted": {
+      "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1",
+      "args": {
+        "--init": "truncated_spectral",
+        "--init-power-iters": 100,
+        "--init-project": true,
+        "--max-iters": 250,
+        "--step-size": 0.1
+      },
+      "failures": 0,
+      "successful_instances": 75,
+      "phase_psnr_db_mean": 26.374829940795898,
+      "operator_evaluations_mean": 1400.0,
+      "runtime_sec_mean": 0.33087920292901496,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_101/per_sample.csv": "71bdb72daa97ac22c3bc4a42411b3a8f150ca097e1dee6400d79c27bc04f0a3f",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_101/report.json": "10d0d6232e32c420744fd6e1286d62f38a4ba7f17a80531fc4fc9494257e85a8",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_202/per_sample.csv": "ee40ad2f2ee1b7ef2f5547d69de110536e90b7104223fc5ca04c1d0fd687cbe6",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_202/report.json": "33c55335904279438c845e2f016384b3f44f03defee876f10541f9c10c9e0ab5",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_303/per_sample.csv": "1108ca7808df0dc834499dc19e8fe4fc1e17f5ef4fd127055992cf0f8550a73f",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_303/report.json": "31748e723c19bad0d33f6774fc28090ed2eeab7dc5427b2f2e95505f51a4bfe4"
+      }
+    },
+    "robust_admm": {
+      "candidate_id": "admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0",
+      "args": {
+        "--init": "truncated_spectral",
+        "--init-power-iters": 100,
+        "--init-project": true,
+        "--step-size": 1.0,
+        "--robust-delta": 0.05,
+        "--max-iters": 100,
+        "--admm-rho": 0.1,
+        "--robust-loss": "huber"
+      },
+      "failures": 0,
+      "successful_instances": 75,
+      "phase_psnr_db_mean": 24.392367045084637,
+      "operator_evaluations_mean": 701.0,
+      "runtime_sec_mean": 0.1651541105378419,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/per_sample.csv": "3a0535797144abf40d387a41b6b184e78d7f4febed342c2bd2e40a6fe10eff9a",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/report.json": "1e737ba3c7a17a508ed055767f86186014a4f10b82fd7698f43780810cfc6820",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/per_sample.csv": "65e63900fa61a8ce7a6242caa0ac5f949e25660fc8787c7471bca4db582e11bd",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/report.json": "225b4781056fc0fd2d7f2ad1b2d94800edef5fd3a0d0b0b93832adb2286a7c54",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/per_sample.csv": "ead9121d13e4e6ba7bf0b91c05c4cdad9ce3447c40916b419b6e20e8e942b42e",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/report.json": "d5af4b8d7683200dabbe531251999f97cbbd1c2edf95bcc1b1d7026f10c12c1e"
+      }
+    },
+    "phasemax_style": {
+      "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05",
+      "args": {
+        "--init": "truncated_spectral",
+        "--init-power-iters": 100,
+        "--init-project": true,
+        "--max-iters": 100,
+        "--step-size": 0.05,
+        "--phasemax-step": 0.05
+      },
+      "failures": 0,
+      "successful_instances": 75,
+      "phase_psnr_db_mean": 26.396055653889974,
+      "operator_evaluations_mean": 600.0,
+      "runtime_sec_mean": 0.10515233513588707,
+      "artifact_sha256": {
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_101/per_sample.csv": "eed50397bb10f585e42a49ad896e467e17a2af7352ad922a54257020af110075",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_101/report.json": "c4d486755b48aac8a154df0906eff878d1b54831c29a525c4f5368bc731aecdf",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_202/per_sample.csv": "6e5d2af7413bcbf911eb02a6b23909bfdb2c1cf164eeb6a4a164f4c2a7bb7568",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_202/report.json": "313a78c9d965e0b3be510aefc801a83d58d7fe4a25d63feb44114e8fcd9d6e97",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_303/per_sample.csv": "ed9d3b119b40221124f7a3479e943ad9fca7b80b22038d167c4ae740415cf62f",
+        "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_303/report.json": "a2ed7021138d5c38eb2d16e21acb251658e5ccb132116c4a653faf72f034edd6"
+      }
+    }
+  },
+  "candidates": {
+    "null_pap": [
+      {
+        "candidate_id": "init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300",
+        "args": {
+          "--init": "null_init",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--init-null-frac": 0.75
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 4.795755615234375,
+        "operator_evaluations_mean": 800.0,
+        "runtime_sec_mean": 0.12566587095769743,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_101/per_sample.csv": "47c71bce68a762f6d58c825be6a72406d9f350e176013222a0583326e8afde8d",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_101/report.json": "c86f8ffd0d4c137fe76766423b2689c01c400ee1ac1d834cdda195c20ec4d207",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_202/per_sample.csv": "d7f046ac2f49ca7188b4f614d0b46f505ad87481a3a19af89f3c9551b85c3216",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_202/report.json": "ac1d84142b941f605fc6a540d29e71e0636e5abd1a07bc33cf0894b83855183c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_303/per_sample.csv": "1102043e993fd582caff6dc9165f64abfd01dbb8f3ad0f277dfe1bee5a222918",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_300/seed_303/report.json": "1f9da8dccc6a15e7795b57e888b8492556c645626913c8305b747c641d1c926a"
+        }
+      },
+      {
+        "candidate_id": "init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_300",
+        "args": {
+          "--init": "null_init",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--init-null-frac": 0.9
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 4.794167308807373,
+        "operator_evaluations_mean": 800.0,
+        "runtime_sec_mean": 0.12446435885193448,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_300/seed_101/per_sample.csv": "aa1e5f3639fc67d356900197c09dfb80fef672e809f2e0ea6edbe1c87eb8c201",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_300/seed_101/report.json": "c33d086f7cf47e6dbdc7a625c05c2af6b735b4efc8a94ed0d930cdb10e65996b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_300/seed_202/per_sample.csv": "3072663ded6578d2bff675c8d1e45c43b7d1d7ab93858e98c7dc04014ababdc8",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_300/seed_202/report.json": "63eea2dddb85ce824f43bbe37e7b551727c4e7f4d33daf1733c802a6f9111a8a",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_300/seed_303/per_sample.csv": "fa8586777fd0fcc4acaf3498cc08a6d6459557c1eff4d2a464cbd6315683fc60",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_300/seed_303/report.json": "cc2bae0f41e13b0ab40a6efe0cd2996cdf7992199201f8afe201f43a85c10864"
+        }
+      },
+      {
+        "candidate_id": "init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_600",
+        "args": {
+          "--init": "null_init",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 600,
+          "--init-null-frac": 0.75
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 4.795755596160888,
+        "operator_evaluations_mean": 1400.0,
+        "runtime_sec_mean": 0.21819251070109508,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_600/seed_101/per_sample.csv": "a89bcdad555be69ae2441c615a677eae6057ba9cbcdc4033c379330ece35886a",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_600/seed_101/report.json": "5d96f99152b38897643af61321edd2eabd053972fec64e2c45fd6edbad655dd4",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_600/seed_202/per_sample.csv": "a65281b3e8789dc3f3678afebf630670ad30e85d88bf75784e4e05ae7ce43a1f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_600/seed_202/report.json": "597ff37f00166d40ca10e4a5049df747c767bb2272a8d16825e2ebbc846b4d8d",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_600/seed_303/per_sample.csv": "4fae4d02badcf968f5c0789c9671830712b5f8ec1dfc56d78eb9d7b29ebf3f6f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p75__init_power_iters_100__init_project_true__max_iters_600/seed_303/report.json": "82f59bb757a1a922f655191d187bd634c6dced1ae6c6a9bdb89ace6b945e06e2"
+        }
+      },
+      {
+        "candidate_id": "init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_600",
+        "args": {
+          "--init": "null_init",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 600,
+          "--init-null-frac": 0.9
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 4.794167270660401,
+        "operator_evaluations_mean": 1400.0,
+        "runtime_sec_mean": 0.21948171136900782,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_600/seed_101/per_sample.csv": "89d4f2cec26b99ac5e7820aaee099057ff03077493f36cd415c21bdd26f1d585",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_600/seed_101/report.json": "ee6bf248048bc92ed5f0b00cb2bb4e6f1130d7436c2cfc18c8dcee37657d073d",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_600/seed_202/per_sample.csv": "785bb8577c64d63a5bda8fbc5295dab2efd7693b7780d92c262bbaccc4abc3f3",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_600/seed_202/report.json": "a57180548b8908caaed22516dd6adb4b6c9c36344f4a8344add4056d269faf0b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_600/seed_303/per_sample.csv": "4d2b46ba15bfd018aa94cf729b5b7e9e5a944e11d908fc914ab6974dbebbe7b6",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/null_pap/init_nullpinit__init_null_frac_0p9__init_power_iters_100__init_project_true__max_iters_600/seed_303/report.json": "d372ddd6b99d57a534ffcd8b813c44a5cd76705a6d6003ccad44141451c7100c"
+        }
+      }
+    ],
+    "twf_inspired": [
+      {
+        "candidate_id": "amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.002,
+          "--amplitude-flow-gamma": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.41222974141439,
+        "operator_evaluations_mean": 901.0,
+        "runtime_sec_mean": 0.18274016402040918,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_101/per_sample.csv": "9cf482868e74abd09a1dd7b426bc08df1d664f812f64a024de3aa9c95e7465da",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_101/report.json": "a5cfd122fe6f1f883df46905f587a3ced097192535bbe38c421300976772a6e8",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_202/per_sample.csv": "0cda0d478c171b74591e01938ec88a9a239014184aa953455511686144302744",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_202/report.json": "0c63c442419788529827dafce67f8deca454ae3ce741cee34e5b717418050589",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_303/per_sample.csv": "219bc871fca374b6eff2665b1deed22f8ad6be9bfb3a56f3da4d81cef426a4ad",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_303/report.json": "2da2931ade8593f5bbb4a8534d49e5dc9d46b3ddf899760a624d9fc9f347fbe9"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.002,
+          "--amplitude-flow-gamma": 0.7
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.41646858215332,
+        "operator_evaluations_mean": 901.0,
+        "runtime_sec_mean": 0.18702365230148038,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_101/per_sample.csv": "a25fc15ab0debacbe2b53b8618d69d5692cfae62059ed330654c33e5393dc892",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_101/report.json": "6686368aef887c51b82582e14ac6295b343a53b247136c6bf7c66383a29d6c73",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_202/per_sample.csv": "8297ba0be34e585469da50fdaa385136a7433ec5dc08c5e8157686bd548fcf3c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_202/report.json": "eb828113c30600396c2ebf45a76389836f10c5bddb37f9449bffdf149f0acd18",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_303/per_sample.csv": "8a2da8f337fff960d4686fef3772734e694334ccb1aac700718da64d558f8cc2",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_303/report.json": "0d8d7e45fcc4547827841e930ee6809c113ec36e0b45d3263f755114c022e52a"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.002,
+          "--amplitude-flow-gamma": 1.0
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.417489751180014,
+        "operator_evaluations_mean": 901.0,
+        "runtime_sec_mean": 0.18135322244216998,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_101/per_sample.csv": "1685162e914296b11dc02fd66b68ead84e138293e6fc8619f6a2eccf961892b2",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_101/report.json": "c0401cab4f2dcf1f1b45e230c432d964381fa576a7bd0836c6c523052cfbe8e2",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_202/per_sample.csv": "bfc87168110ea5e8acb43715c28184b9bcfb8e20e43debc1eb2aa545b57922bb",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_202/report.json": "dea6320f8f7b38e8a6897c99aad3337ade6c822588397e6f5342431118724ced",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_303/per_sample.csv": "10722c4928f72cd0d8b297a0370cabd1d1123078b30f2dd2e064653712c60eff",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p002/seed_303/report.json": "4a3f04f778aae27a056833d2e4350057aaf8f8fb0f7a996e4d293456929f14fd"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.02,
+          "--amplitude-flow-gamma": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.41346954345703,
+        "operator_evaluations_mean": 901.0,
+        "runtime_sec_mean": 0.18354494874055186,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_101/per_sample.csv": "c58053d35e164f6d30a9ce20e84f6785b201447767b1941ad7dd65213fa3278a",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_101/report.json": "2971732784c339e1f1b01d34409c9a8308c1da45138517c46f9fa686b9a59aea",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_202/per_sample.csv": "4a17d2a2851f3a14359054604e28e92380aec5c8f1b900c37d5dfe6f16e5f3af",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_202/report.json": "349ae8a4bc8362af508f410cab544a7ec3751a0dd0a62af836e6c5401d74ac00",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_303/per_sample.csv": "715fa2e7b480b458ff57327bddda30711e2a655f85e1d3afbbf1dad5b29ed56d",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_303/report.json": "e5cbea1fdb0f9dfd2c293bc64bb3e49ec8664589ab5dcc2f74a277a1de9247e1"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.02,
+          "--amplitude-flow-gamma": 0.7
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.424808959960938,
+        "operator_evaluations_mean": 901.0,
+        "runtime_sec_mean": 0.1807921341340989,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_101/per_sample.csv": "8943747531551e99df117f5d78157946334beedd745a5e684c62bcf0a095bc60",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_101/report.json": "4c9a28cfc22d6b0c77603d58110c824baf2eb0a7bf06e532d4707e1a60669fd9",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_202/per_sample.csv": "716712fbc98f550d84980b43d307ea951059d012bb96f0b0f21c58447206daff",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_202/report.json": "85435055e7a7906260e2ac849f2775603f6256eecb0bccab17216f7bcb96702b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_303/per_sample.csv": "e4a6c7a06c680610b633105187b42b0eac48e78a4ccf3ea38bb1d227824f4685",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_303/report.json": "d7efce9f5508f4731303f1398993784c0603f80ea6e162fea8303aa5621b11a9"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.02,
+          "--amplitude-flow-gamma": 1.0
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.429933751424155,
+        "operator_evaluations_mean": 901.0,
+        "runtime_sec_mean": 0.18162285338776807,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_101/per_sample.csv": "b0ce1eee15d88736b32def181ccc1c8de094759201f2d4ce29c781bbbaacb314",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_101/report.json": "b287fb6aef9884d66508b477a31d337c4027813bc9481f87759c9a17875666c0",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_202/per_sample.csv": "f0dad91b74df7546b3ff0e314f399567ab445c01f9ccb0ef1ec50619829c9c0a",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_202/report.json": "42cbc23972a40b62e7008c8b98c6363c77ef574a079e3ecadbfa4bb36b978959",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_303/per_sample.csv": "82e265ddaae4cb6a324da19b086fa4ebf64ee611f4f3f7f141e9e0a3cbf9c999",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p02/seed_303/report.json": "a57e3c0520c68c58fe54a299b3145e54abc674cf79c70bafd20a305146fa6006"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.2,
+          "--amplitude-flow-gamma": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.396234079996745,
+        "operator_evaluations_mean": 901.0,
+        "runtime_sec_mean": 0.17915127185173332,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_101/per_sample.csv": "a6eda14c265293e40172eb3eb697041550fc1760dee0ed67065aee0097f9ba90",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_101/report.json": "2ed173623da6caeb727e0ef8bc6d382f6d97b6b30ffc798651685a26525cb1a3",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_202/per_sample.csv": "ccc09098e91891e52d55cad7f0c84c95901c06f899d65d1f3ec8774ea3c03e53",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_202/report.json": "0427b550f264713fc1f7f0601ca8804d844c647eef2bc1b6a636ad3c2e2974e7",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_303/per_sample.csv": "207ed3047fbe36623dfdde0443cda9e050c4817a6dd82fb78b630298a935d213",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_303/report.json": "a05a2712a2b0b67abbf6f36bf505f43d2b5e43da2d981a1203a01d2c87c40d64"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.2,
+          "--amplitude-flow-gamma": 0.7
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.396234079996745,
+        "operator_evaluations_mean": 901.0,
+        "runtime_sec_mean": 0.17868740856957932,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_101/per_sample.csv": "0515ca11cf823ce24778b95b73bb6e9e383c6ee8d20be875255bb92be16e3789",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_101/report.json": "18af6cc2579ca3cf4ede753b4e485508b769800f99426bd5a2fdf5d59304cf13",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_202/per_sample.csv": "838232a1dab6e2455def55eb271e0389827fb6213c75c31e56546853d09853b5",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_202/report.json": "fe9be0b85b113abc52efd2525811154c16799d303f7ed8722d01cca0f08e55ed",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_303/per_sample.csv": "9967b6b8944e21b4cf7bda05140a5379e6926f7b3e42fe4a8c91ac68c75bb7bb",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_303/report.json": "93e5c50ca4fee2a70e5f026d889884db53bc1631b2c91f470ea6aabd0667e97a"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.2,
+          "--amplitude-flow-gamma": 1.0
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.396234079996745,
+        "operator_evaluations_mean": 901.0,
+        "runtime_sec_mean": 0.1799310805927962,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_101/per_sample.csv": "17e8ad91755663c2b61e5d461c6c7416ef11b9acaf7364f9300cce00055cb1c0",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_101/report.json": "96ef29891be7e39278ad05776416435ce1374d547a2288daa0670ccbbe70cfe4",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_202/per_sample.csv": "016c114540e61541f8e6fcac068d9b2d7fc6de12fd942b1b6840dbc3fb3aa3c9",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_202/report.json": "204c33bb994bc7cc71bd99446d7b844ab82b02536ef3b640fe93cf14e551fa47",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_303/per_sample.csv": "25f2c0267e107068cf03888940ef5acebd2cc43c601c0bc11bd2352ad9aa7fd5",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__step_size_0p2/seed_303/report.json": "063954e5b35fcac626feff300746af95b41bba4753fe16da6ff5c95b7abef0fb"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.002,
+          "--amplitude-flow-gamma": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.413678538004557,
+        "operator_evaluations_mean": 1901.0,
+        "runtime_sec_mean": 0.39740992088181276,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_101/per_sample.csv": "34bf6c604e16ef3a36d705cc141b95dbc32640d2a5d489f941ae5b13068f0a7b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_101/report.json": "354bf1eadd8276fcc40f8c49d6ddc1c37b3db950d5ef4fa036f167911091ea9b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_202/per_sample.csv": "525458c48cfd425866bea7de7dca203fc37111717dc918b8a20d790f90b9d9d5",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_202/report.json": "c54de0764686854984c3c7b6684e934edc46b5ede7621b7a98648d10544b7379",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_303/per_sample.csv": "6f8d780cf0eb2c44104d04088ec4ae2976caa55e10bee3fe11152d2ff3556ee5",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_303/report.json": "cad2125ce0d0267bceb1f578c4a18a20c27e49c913ad106358c13e7403ae93e3"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.002,
+          "--amplitude-flow-gamma": 0.7
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.42492685953776,
+        "operator_evaluations_mean": 1901.0,
+        "runtime_sec_mean": 0.3917734767155101,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_101/per_sample.csv": "4c510cc90e3d0e05e0a48dd816b8bb36de75d8994e18b80600dd935430cdb2d9",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_101/report.json": "211f847676388fae8f452a01d865c6aeadfafdd6877db100ff15807d62c4ae4c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_202/per_sample.csv": "fbaaf91d398b1fc520a8e140747166761a068492a977e8e7ff1a8f2381788df6",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_202/report.json": "140407a9eccfeae15415e10241aae1b528e111b71156d90e5e0e5c0a1a8f1f69",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_303/per_sample.csv": "8332343fa3d363c28011276b29eef53e141ddc3fc6588563cc3a213d17486756",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_303/report.json": "cc0d21022eefa2b0e9edcb0d0a8249eb86e2272df0d1d7b715027f8d06846026"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.002,
+          "--amplitude-flow-gamma": 1.0
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.430003763834634,
+        "operator_evaluations_mean": 1901.0,
+        "runtime_sec_mean": 0.4058109260133157,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_101/per_sample.csv": "b31656cba2b7f51618ca0581ab1cbd8c4b1762cb72b0616fca89a9c44e31592f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_101/report.json": "7dae5142de31f6e28e862576e8fc1f43420e7dcd8e52df9a20762cfba09a50c2",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_202/per_sample.csv": "30bf50371d8858750c1a32e3e83e8c1c9d5ed212dde9b667333d767e34ec8bcf",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_202/report.json": "ef4f48a6bd8add2a762401247014aa09590160962b1f2d0683151055a9ce9397",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_303/per_sample.csv": "946baa9b408670056686ae35fed1ee482f5af2cafd986b02061477d1cc8c6bf2",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p002/seed_303/report.json": "75f5fa1dd98c8f24e2a259173cd4b5a0b5b51a6caeacfda7c8875fff7efd4cef"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.02,
+          "--amplitude-flow-gamma": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.41346954345703,
+        "operator_evaluations_mean": 1901.0,
+        "runtime_sec_mean": 0.3993279213272035,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_101/per_sample.csv": "c5c65bb542e1ed73d3721fa7348f34a584903f65a0e3ab3824587fd969dd2c21",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_101/report.json": "964276af9985d7045dcadf9efd694b5875aba671bbb53634f1f35faeb6d1b5da",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_202/per_sample.csv": "688f2efe7e5863699ebf326603ec050169e3b05ad6dd96bc2a65fd6aeea81e9a",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_202/report.json": "78d1ac5c7adff69c54775594ed717f37310c7ca13e9068eaadb9ecd8c76ea659",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_303/per_sample.csv": "0d654394ceb18bc0a6956ce8268421d9d0b45b44cca9ef266783b193238f415a",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_303/report.json": "b751af54176d4074371f66f6211fdec15864687a4779bb6c0ca4f4313ffd6221"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.02,
+          "--amplitude-flow-gamma": 0.7
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.424808959960938,
+        "operator_evaluations_mean": 1901.0,
+        "runtime_sec_mean": 0.39050987201121945,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_101/per_sample.csv": "0fe7407232cff587f204129750a0672531eba1b8252ac469e86e0f76e08d6bb6",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_101/report.json": "9f6e667679d5cd301fb3afcc5fee925c94598e5f742304193535beb94c69cc88",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_202/per_sample.csv": "7c421e01387dde8074c206f7cb7131b0941b9e8d5b4843f1968d782239826c9c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_202/report.json": "968f2ecbc34985a909df6113b3e9595bd40318450289851dc3eacc879fabcee6",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_303/per_sample.csv": "6357cdaf73394325df11d43dbb19a15a648751730c655d7e66d70e5c9d88ebd1",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_303/report.json": "4e182cdd7aa509970fbc90168c314c251ba13064d92f930485f829bb8d83d831"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.02,
+          "--amplitude-flow-gamma": 1.0
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.429933751424155,
+        "operator_evaluations_mean": 1901.0,
+        "runtime_sec_mean": 0.39334982621793946,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_101/per_sample.csv": "a52d96e8101945eead6b9cf5bd363f0db2b5154a071d66b7d518f6af447852a9",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_101/report.json": "516fc7859354063a9bf209dccd256d830f915dfb07f5d73b2f119bdf5187c688",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_202/per_sample.csv": "065a0b7cea638b4188711b18c7b46fbcedab14b927f4db55fd496aea1dd9f75c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_202/report.json": "f0b615aff611449e33735b30810d32db71cb29d24539d456bf8d4dd288552332",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_303/per_sample.csv": "656e83b58be8f407b4d907435fb68fb56892f28de9af2b4e9f96e445fd4b786b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p02/seed_303/report.json": "1d3c09016352ffddf2dc1370559098b36870417717fb3a755ec6f983053c4b95"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.2,
+          "--amplitude-flow-gamma": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.396234079996745,
+        "operator_evaluations_mean": 1901.0,
+        "runtime_sec_mean": 0.3980294438699881,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_101/per_sample.csv": "552f3e919960f1f95c86bd29a0fc4b87414c5edbffb598d155a9c92d04e13503",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_101/report.json": "c5c493d58b2147e104c099c7f14146d9bc17543ff3351950164833475b754e81",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_202/per_sample.csv": "8437fc5edcc870119164b28609b069905d1ef2f322bdad06b1f827c5bcece40e",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_202/report.json": "828cf5c5a0edd22e31d523d6030b9f44f6aa95dac4e83f5759a8ee8f56432db3",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_303/per_sample.csv": "4dc87109ea88ff25308b106e0f9ba46233b30c109e1d93218e1b76b1b6c09d9f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_303/report.json": "1e2a8315c6e87e9322f558c2d28ff710967cfdf1805008d910317be6e6faff94"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.2,
+          "--amplitude-flow-gamma": 0.7
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.396234079996745,
+        "operator_evaluations_mean": 1901.0,
+        "runtime_sec_mean": 0.4011303132058432,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_101/per_sample.csv": "9cc9eeee1559ad64a91ca9fea9c7a90ae7029ae7bb7502437d911cbd1232444f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_101/report.json": "a6182794a1afd6aee46e35ae826b20f82ea0177e81c054200eb06059035d4c1b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_202/per_sample.csv": "773ae7d9960052cc6ebfb58894f0dfec31cb3442c2c11ac74e14cb6bf2c19ce2",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_202/report.json": "f55b39a3a51cf228576361a21f726c5831b4178469a8290fc1d5adfe688a640c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_303/per_sample.csv": "79430d91b34cad17f09fe0579a954645a581f124d94a4ac9ae2093a7067d66ed",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_0p7__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_303/report.json": "d22f35dad733e9416fdc3e6df51703db3137c0d3dd58730f27739db0fb224de7"
+        }
+      },
+      {
+        "candidate_id": "amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.2,
+          "--amplitude-flow-gamma": 1.0
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.396234079996745,
+        "operator_evaluations_mean": 1901.0,
+        "runtime_sec_mean": 0.39622408074947696,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_101/per_sample.csv": "75c846e2976415910a1451fe5e081b9b667ad67859e7cfd8c3bfecf135af536f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_101/report.json": "3c8afdcc09dce440264b25cdd0b612fe84f44a738da779da3a8f13211aa8c3ec",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_202/per_sample.csv": "9fce234169ae44b4d01adcbc9b53416eb3dc07ac7a21be9aa43120ecc46b9b84",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_202/report.json": "74eab1551c384f294deb5ababb1da1ad911ab5a2cdf57a81fe705cda5e629f3e",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_303/per_sample.csv": "c9ded953ac39d4a360247dd712ace1b2cc89726d12d72b634465dc890b86f340",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/twf_inspired/amplitude_flow_gamma_1p0__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__step_size_0p2/seed_303/report.json": "cbccda67bcdbaee77234cac11edffaa29e548edd0e4e7b545fccbb30943103b5"
+        }
+      }
+    ],
+    "raf_adapted": [
+      {
+        "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 250,
+          "--step-size": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.374829940795898,
+        "operator_evaluations_mean": 1400.0,
+        "runtime_sec_mean": 0.33087920292901496,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_101/per_sample.csv": "71bdb72daa97ac22c3bc4a42411b3a8f150ca097e1dee6400d79c27bc04f0a3f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_101/report.json": "10d0d6232e32c420744fd6e1286d62f38a4ba7f17a80531fc4fc9494257e85a8",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_202/per_sample.csv": "ee40ad2f2ee1b7ef2f5547d69de110536e90b7104223fc5ca04c1d0fd687cbe6",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_202/report.json": "33c55335904279438c845e2f016384b3f44f03defee876f10541f9c10c9e0ab5",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_303/per_sample.csv": "1108ca7808df0dc834499dc19e8fe4fc1e17f5ef4fd127055992cf0f8550a73f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p1/seed_303/report.json": "31748e723c19bad0d33f6774fc28090ed2eeab7dc5427b2f2e95505f51a4bfe4"
+        }
+      },
+      {
+        "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p25",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 250,
+          "--step-size": 0.25
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.285208969116212,
+        "operator_evaluations_mean": 1400.0,
+        "runtime_sec_mean": 0.3239592613466084,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p25/seed_101/per_sample.csv": "890c4d3ef600c74215b07533475b3cc7c567c3a8200bebfd0b8e7b6c84fc55b4",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p25/seed_101/report.json": "d6732d94bc898f83e21f17605ee1a1e26d27bdd1af4e5b991bcc6f7c60766502",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p25/seed_202/per_sample.csv": "67efdaeca026e1521157c38144896e20cfd2700409a15ea20a971970b75f3d5d",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p25/seed_202/report.json": "4609aa0aa10b736826104605efcf6b5ff1be6a48f26d655af425c88c4bbee82f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p25/seed_303/per_sample.csv": "f528417f97dc41202081e3955ed637121a38b5ce4406e15ba2ec8394c12413c4",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_250__step_size_0p25/seed_303/report.json": "f3a11e48ed89583c12e54889d4b797c27cd791ac28b74321b46a06717b1bdde9"
+        }
+      },
+      {
+        "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p1",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 600,
+          "--step-size": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.29191146850586,
+        "operator_evaluations_mean": 2800.0,
+        "runtime_sec_mean": 0.6840251738298684,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p1/seed_101/per_sample.csv": "330d588702bf2c70ec1a6ce4d19c23e24d7434c394c91635b4e3511677cd5824",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p1/seed_101/report.json": "c741b391d0813145648d56c809143d349ea034e9716c2b892adf5d95a2e1e817",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p1/seed_202/per_sample.csv": "94dc5defaae1c2075d3ac4ed809a5489cd6fe79e0a3edb059075d3d542f49dd8",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p1/seed_202/report.json": "e10caddf12f0ce5134eca0bbcdd05fbc682287952a9a66512b8eb6ff8a32998b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p1/seed_303/per_sample.csv": "aa77bb9b9d634671d24a856c2167e5f1fa83c76b6087e0b9e395c875b00eac90",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p1/seed_303/report.json": "0fb6950fb343b447d619a281175235aef86a12fad2620641830468e663c770f9"
+        }
+      },
+      {
+        "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p25",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 600,
+          "--step-size": 0.25
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.036137924194335,
+        "operator_evaluations_mean": 2800.0,
+        "runtime_sec_mean": 0.6849079371523112,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p25/seed_101/per_sample.csv": "b959bd0f654ca32f6be55ec24f63cd95b2b6418c88b653ed29b0957f1861625c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p25/seed_101/report.json": "ff49a79b0b3bf84ca934304392af18788bbb7b5872e129fc230412198eadfe05",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p25/seed_202/per_sample.csv": "e38bcaea7ece4675c82fa18688fec45713d70a600d1df1ccbbc7f52807b8e100",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p25/seed_202/report.json": "fbc6362ddd000a0c42756844a3888b68939c07af51daa7a35fa7d792cbf41718",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p25/seed_303/per_sample.csv": "5947a8d34423c9ba013dea9a4826551e600dc5aa1a9b5eee561047a0c85450ab",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/raf_adapted/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_600__step_size_0p25/seed_303/report.json": "0feac4ed5584de3c78831a41f3d292ec8c761b438159c9419214a9dadaeffd12"
+        }
+      }
+    ],
+    "robust_admm": [
+      {
+        "candidate_id": "admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--step-size": 1.0,
+          "--robust-delta": 0.05,
+          "--max-iters": 100,
+          "--admm-rho": 0.05,
+          "--robust-loss": "lad"
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 18.906755701700845,
+        "operator_evaluations_mean": 701.0,
+        "runtime_sec_mean": 0.1432321977087607,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_101/per_sample.csv": "3c99f1f07e6bc788873962181071e542c16086a0f9add0d76c2e9ec25b85ec98",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_101/report.json": "d5db743b7d96ad734b2fd91b5ea92f35455093006eafdc3c585324f957994f10",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_202/per_sample.csv": "23655640567c7bd399863bba66d831670c5d613ef9fa430afe9af6a5492f656a",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_202/report.json": "0956ecfda80ec49b4c075666d511527b7d9c7df7c1df58b59e55c4964335c917",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_303/per_sample.csv": "9c018457f7235c9a1d095f73843cf529beb1f0b4128f276c8d91479987f437eb",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_303/report.json": "6655807fdb22631f115feed0862dab22e4e2e5f40001e897d1fbe4772e433556"
+        }
+      },
+      {
+        "candidate_id": "admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--step-size": 1.0,
+          "--robust-delta": 0.05,
+          "--max-iters": 100,
+          "--admm-rho": 0.05,
+          "--robust-loss": "huber"
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 23.506473973592122,
+        "operator_evaluations_mean": 701.0,
+        "runtime_sec_mean": 0.1638193234646072,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/per_sample.csv": "f3cefe0ccbf098a325ebaf3499e11385047dd8655bd0b8b2ae1c28fa7427f32b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/report.json": "09f02b8581087515df2bb6e8141f07314182eed8b0b8e1b72375a1b1b4269da8",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/per_sample.csv": "069394209e3d44fba22b999a96e74b23e238e61b347f9eed32a85dc597f356e5",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/report.json": "079a59f77a1306b7a7aa081aceb71cfd068fffbbfe9a99d574bb67453c1e9bdc",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/per_sample.csv": "d203666d74dce78be34cc05687f226ecf987cb8305b17f87a4f88f666bd32031",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/report.json": "fb1dc40ee64dfad6c03090956211e0ad4f3255541bb1a5c49e50da7beb7e7fed"
+        }
+      },
+      {
+        "candidate_id": "admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--step-size": 1.0,
+          "--robust-delta": 0.05,
+          "--max-iters": 100,
+          "--admm-rho": 0.1,
+          "--robust-loss": "lad"
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 18.920261027018228,
+        "operator_evaluations_mean": 701.0,
+        "runtime_sec_mean": 0.1430571534112096,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_101/per_sample.csv": "ae6c0e930b0f0170ed7d6ebc9b670fe84b235499f6af85c4ec5f22078b0feaf9",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_101/report.json": "45448be140cf6f99765b16b9453acbfd4cad4f47326ee2cbb0998cd589cd61e7",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_202/per_sample.csv": "32fa895300e3794b0abc02be3b047eba580bf9b0821b3634f1aa311121b9c5ff",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_202/report.json": "69ab7899c4aad1a28c5d302d45ae0740d493da4376042bc1a101b31a845f28c6",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_303/per_sample.csv": "ab844fb1030a042cd8443d12fe912e5bd8bef0ea70e267f7fae267859f99ea35",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_303/report.json": "0d8d9e2ff4f77e07d5121598e71cd0a86b6bfcd7d0be81fec5d272f8c9e49578"
+        }
+      },
+      {
+        "candidate_id": "admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--step-size": 1.0,
+          "--robust-delta": 0.05,
+          "--max-iters": 100,
+          "--admm-rho": 0.1,
+          "--robust-loss": "huber"
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 24.392367045084637,
+        "operator_evaluations_mean": 701.0,
+        "runtime_sec_mean": 0.1651541105378419,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/per_sample.csv": "3a0535797144abf40d387a41b6b184e78d7f4febed342c2bd2e40a6fe10eff9a",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/report.json": "1e737ba3c7a17a508ed055767f86186014a4f10b82fd7698f43780810cfc6820",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/per_sample.csv": "65e63900fa61a8ce7a6242caa0ac5f949e25660fc8787c7471bca4db582e11bd",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/report.json": "225b4781056fc0fd2d7f2ad1b2d94800edef5fd3a0d0b0b93832adb2286a7c54",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/per_sample.csv": "ead9121d13e4e6ba7bf0b91c05c4cdad9ce3447c40916b419b6e20e8e942b42e",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/report.json": "d5af4b8d7683200dabbe531251999f97cbbd1c2edf95bcc1b1d7026f10c12c1e"
+        }
+      },
+      {
+        "candidate_id": "admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--step-size": 1.0,
+          "--robust-delta": 0.05,
+          "--max-iters": 300,
+          "--admm-rho": 0.05,
+          "--robust-loss": "lad"
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 17.396299171447755,
+        "operator_evaluations_mean": 1301.0,
+        "runtime_sec_mean": 0.28275092006040115,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_101/per_sample.csv": "934bad98262db576254d61a8693b8376175daed978808e6c5c7d9ac6292ad97c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_101/report.json": "dc1f760bc7b32f3b5e4d68d4c6a84ca876fa77a0c0fb3dcd64fb2f3ac11c158b",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_202/per_sample.csv": "7436ebb441309c6b1c9bb1dd316d2a983e3388ed863b9823afee3eaa9fed6f58",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_202/report.json": "dc93023bb0c90ea37311324a48659a889ff8002c6b5d26088d067688449701aa",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_303/per_sample.csv": "4e942a9713369df0a07b1df5e5c200455cbe69f2ba4117c156cc928868282b28",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_303/report.json": "9dafe9e4861ccec78d976d7082daaff04fbbb38ed47203f377b52239ab412688"
+        }
+      },
+      {
+        "candidate_id": "admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--step-size": 1.0,
+          "--robust-delta": 0.05,
+          "--max-iters": 300,
+          "--admm-rho": 0.05,
+          "--robust-loss": "huber"
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 22.782912267049152,
+        "operator_evaluations_mean": 1301.0,
+        "runtime_sec_mean": 0.3440994055507084,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/per_sample.csv": "62230c3ec98e18a0cfaa01befe9d5a71b93c9128f69deaff8299e888bcbe89e5",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/report.json": "340b1a7148df3b2e102c7c14e638867ed6e1452bea839c0221670c403b837ec8",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/per_sample.csv": "7fbeebbe59b0837e2ffd170587c7fa5f1e017ed9f3b035abd2ba516c2fa273fc",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/report.json": "01f0295868d5f0af3ac4b6e34b612805292944f26a97c92396279d62eb42b09c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/per_sample.csv": "7da746607d23c80840587e83761d10b9d5a2cb3090a7cc8369e9e3f3c4939be0",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p05__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/report.json": "5348f0bc1049844be5b37c792dd27ce1d1eb3c413ac1df93a790eabe98c04388"
+        }
+      },
+      {
+        "candidate_id": "admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--step-size": 1.0,
+          "--robust-delta": 0.05,
+          "--max-iters": 300,
+          "--admm-rho": 0.1,
+          "--robust-loss": "lad"
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 17.38695280710856,
+        "operator_evaluations_mean": 1301.0,
+        "runtime_sec_mean": 0.28063576721275846,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_101/per_sample.csv": "c128d2859cdfbcd01cf64c791169cc8ddd8aaa06e3c470177b5bca7c92819ed3",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_101/report.json": "ddbd8e7e26ca20d3ed00b0809fe30cfc4a2a2f466969ef96231835347baad99e",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_202/per_sample.csv": "9707b71aa1fcb9c214a123e8b5a8c0594229699c59a7065799c630bb546cd036",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_202/report.json": "9b1342c04365244f8ecab54072bf36fc86a983e0249de08b454441d32eacb747",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_303/per_sample.csv": "608acb874d06be306bfb9d1b1d465b2598243ab4c55039727d56f6aa573e9eb6",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_lad__step_size_1p0/seed_303/report.json": "b995fd41f46278d5ca83dc19261881e53638adf7ff5558d9234eea64ab5cb38f"
+        }
+      },
+      {
+        "candidate_id": "admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--step-size": 1.0,
+          "--robust-delta": 0.05,
+          "--max-iters": 300,
+          "--admm-rho": 0.1,
+          "--robust-loss": "huber"
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 23.598669662475587,
+        "operator_evaluations_mean": 1301.0,
+        "runtime_sec_mean": 0.3413499378537138,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/per_sample.csv": "744e548ad1e438e01b66257d9b02b29ac387e0eaba62015b4dc245fbda8c992c",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_101/report.json": "10c2bb2dc5b0a5e1ff60b54a314a0d4d381a9b7821a85db39684344717615d16",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/per_sample.csv": "a5e067e4487421b7a586a54f821cf3f624bc623fd8994b6be8d4f28a964736c7",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_202/report.json": "a43a0843812e993db62eb73ddb59f4c9a06c2a20980a81ebc17c098ef8019049",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/per_sample.csv": "3abae48f538ceddb462c87b8bd2662f948beda7aa9dbf9e64256f8eb39dcc333",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/robust_admm/admm_rho_0p1__init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__robust_delta_0p05__robust_loss_huber__step_size_1p0/seed_303/report.json": "c828e340eaba157c18e7ce3403ce21d4721dd34453f93e6176da871704afb1f1"
+        }
+      }
+    ],
+    "phasemax_style": [
+      {
+        "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.05,
+          "--phasemax-step": 0.05
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.396055653889974,
+        "operator_evaluations_mean": 600.0,
+        "runtime_sec_mean": 0.10515233513588707,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_101/per_sample.csv": "eed50397bb10f585e42a49ad896e467e17a2af7352ad922a54257020af110075",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_101/report.json": "c4d486755b48aac8a154df0906eff878d1b54831c29a525c4f5368bc731aecdf",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_202/per_sample.csv": "6e5d2af7413bcbf911eb02a6b23909bfdb2c1cf164eeb6a4a164f4c2a7bb7568",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_202/report.json": "313a78c9d965e0b3be510aefc801a83d58d7fe4a25d63feb44114e8fcd9d6e97",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_303/per_sample.csv": "ed9d3b119b40221124f7a3479e943ad9fca7b80b22038d167c4ae740415cf62f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p05__step_size_0p05/seed_303/report.json": "a2ed7021138d5c38eb2d16e21acb251658e5ccb132116c4a653faf72f034edd6"
+        }
+      },
+      {
+        "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p1__step_size_0p1",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 100,
+          "--step-size": 0.1,
+          "--phasemax-step": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.390671106974285,
+        "operator_evaluations_mean": 600.0,
+        "runtime_sec_mean": 0.10533362328695754,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p1__step_size_0p1/seed_101/per_sample.csv": "da08cfff021360dd99fcd2127127e921b234b58bb74b3a2840cb9c5666de9e56",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p1__step_size_0p1/seed_101/report.json": "36c3c906cce0c16e438e128449299746956b42acfaade835e0f3c528c71d3e03",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p1__step_size_0p1/seed_202/per_sample.csv": "ae4ad2571b8cccfae43a39bbc8281269d88ec3736d12b882e316a62f59c44cf5",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p1__step_size_0p1/seed_202/report.json": "3b0dba1e397f2d2c9507c11f1614c15f2d9bd3b3185afd0b77cfd279c4d3bbb0",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p1__step_size_0p1/seed_303/per_sample.csv": "374f5407c474d8c034c4cd17ac1d4b52ea2d6cdf0796796eace436c185d811b1",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_100__phasemax_step_0p1__step_size_0p1/seed_303/report.json": "5776ef4a7c2cadaf0b0005d4dcb25fcf50669ba95f606af709001545ae10c3ba"
+        }
+      },
+      {
+        "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p05__step_size_0p05",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.05,
+          "--phasemax-step": 0.05
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.38819534301758,
+        "operator_evaluations_mean": 1000.0,
+        "runtime_sec_mean": 0.16694227324798702,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p05__step_size_0p05/seed_101/per_sample.csv": "a78b118a70bab759197b44c84826eae7f4c33d05315198dd5cfca533011fbf83",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p05__step_size_0p05/seed_101/report.json": "490460efbc150759e8a198c03f245fd608d40f1daee0c007f581f2fbc4e3ce4f",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p05__step_size_0p05/seed_202/per_sample.csv": "e00c847bd4ce6f4d96964e82814b49555367d892570745022197faa0b8a9775a",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p05__step_size_0p05/seed_202/report.json": "e2bf6d9292578614de196025bdeb0f1e2fd423fdc6d3985d971cd0de9d3de0ef",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p05__step_size_0p05/seed_303/per_sample.csv": "45b062b41839f2a646d4259d30ed18d34d4fb651fd4c6ec360b1afeb96ae1150",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p05__step_size_0p05/seed_303/report.json": "ff049282bdd6ffd7a30470d589cdc433d7ea0d2e6cd667542bf6bb2c9c73d0b6"
+        }
+      },
+      {
+        "candidate_id": "init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p1__step_size_0p1",
+        "args": {
+          "--init": "truncated_spectral",
+          "--init-power-iters": 100,
+          "--init-project": true,
+          "--max-iters": 300,
+          "--step-size": 0.1,
+          "--phasemax-step": 0.1
+        },
+        "failures": 0,
+        "successful_instances": 75,
+        "phase_psnr_db_mean": 26.38661959330241,
+        "operator_evaluations_mean": 1000.0,
+        "runtime_sec_mean": 0.16814298598095775,
+        "artifact_sha256": {
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p1__step_size_0p1/seed_101/per_sample.csv": "f0f13f68e18472072572d069e66548bee890bb560af99a4ae45551b3cbf459de",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p1__step_size_0p1/seed_101/report.json": "6bcacddd2404cfd5446022b9f1f76d7d598f48f805e6382ccfe83e324dca1917",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p1__step_size_0p1/seed_202/per_sample.csv": "3c1682facabb75520cb75bfcc4d09c496f1d3719fa72784aaeb9ab8472cb2b33",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p1__step_size_0p1/seed_202/report.json": "e884ffcefb2e2c033824f5cf14fddb81af55c37e2689a25065a0599c19ae4b72",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p1__step_size_0p1/seed_303/per_sample.csv": "698d4ccc73435265bb8db361956cb5aaa139d7b916890b32c5e79052d3f558a1",
+          "runs/rebuttal_baselines/original_baselines/remaining_selection/phasemax_style/init_truncatedpspectral__init_power_iters_100__init_project_true__max_iters_300__phasemax_step_0p1__step_size_0p1/seed_303/report.json": "5f45825b811b98265693ad1c85ad76b952af36ba130f68927f408baa4b1e1e26"
+        }
+      }
+    ]
+  }
+}

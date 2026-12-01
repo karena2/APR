@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "purpose": "Focused tuning of the repository local diffusion-regularized RAAR adaptation; not a DiffFPR reproduction.",
+  "data": {
+    "root": "data/ffhq256",
+    "selection_split": "train",
+    "selection_start_index": 0,
+    "selection_num_samples": 5,
+    "holdout_split": "validation",
+    "holdout_start_index": 600,
+    "holdout_num_samples": 20
+  },
+  "measurement": {
+    "image_size": 256,
+    "num_masks": 1,
+    "mask_design": "uniform_phase",
+    "snr_db": 30.0,
+    "precision": 32,
+    "device": "cuda",
+    "seeds": [101, 202, 303]
+  },
+  "fixed_args": {
+    "--raar-beta": 0.75,
+    "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+    "--no-auto-download-pretrained": true
+  },
+  "grid": {
+    "--max-iters": [25, 50, 75, 100],
+    "--prior-strength": [0.005, 0.01, 0.05, 0.1],
+    "--prior-every": [10, 25, 50]
+  },
+  "checkpoint": {
+    "path": "weights/rebuttal/ffhq_10m.pt",
+    "sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa"
+  },
+  "selection_rule": {
+    "primary": "fewest failed seed-image instances",
+    "secondary": "highest absolute mean phase-aligned PSNR of the active adaptation across 15 training seed-image instances",
+    "tie_break_1": "fewer mean A/A^H evaluations",
+    "tie_break_2": "lower mean runtime",
+    "anti_cherrypicking": "the paired on-minus-off delta is not used for selection"
+  },
+  "reporting": {
+    "on_label": "Tuned local diffusion-regularized RAAR adaptation",
+    "off_label": "Paired RAAR control",
+    "claim_boundary": "This evaluates the repository local one-step diffusion hook under sparse validated application; it is not full DiffFPR."
+  }
+}

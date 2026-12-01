@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "protocol_id": "difffpr_cdp_released_ddpm_table2_column1_v1",
+  "purpose": "Replace the historically mislabeled prior-disabled DiffFPR row under the exact first experimental condition of paper Table 2.",
+  "method": {
+    "id": "B6F",
+    "display_name": "DiffFPR-CDP adaptation (released-code DDPM)",
+    "script": "baselines/B6F_difffpr_cdp.py"
+  },
+  "data": {
+    "root": "data/ffhq256",
+    "split": "validation",
+    "start_index": 0,
+    "num_samples": 500,
+    "chunk_size": 25,
+    "paper_role": "FFHQ-256 500-image test split"
+  },
+  "measurement": {
+    "image_size": 256,
+    "num_masks": 1,
+    "mask_design": "uniform_phase",
+    "snr_db": 30.0,
+    "base_seed": 0,
+    "precision": 32,
+    "device": "cuda"
+  },
+  "inference": {
+    "diffusion_steps": 1000,
+    "sampling_mode": "released_code_ddpm",
+    "inner_raar_steps": 1,
+    "raar_beta": 0.75,
+    "eps": 1e-08,
+    "log_every": 100,
+    "diffusion_restarts_per_image": 1,
+    "oracle_restart_selection": false
+  },
+  "selection_provenance": {
+    "selection_split": "train",
+    "selection_range": [0, 5],
+    "selection_seed": 101,
+    "selected_candidate": "DDPM_T1000_R1",
+    "manifest": "rebuttal_baselines/difffpr_cdp_ddpm_tuning_5x1_manifest.json"
+  },
+  "checkpoint": {
+    "path": "weights/rebuttal/ffhq_10m.pt",
+    "sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "frozen": true
+  },
+  "paper_reference": {
+    "pdf": "files/_NeurIPS____AgentPhaseRetrieval_.pdf",
+    "table": 2,
+    "column": 1,
+    "historical_mislabeled_value_db": "24.69 +/- 1.27",
+    "historical_apr_value_db": "37.38 +/- 1.42"
+  },
+  "output_root": "runs/rebuttal_baselines/difffpr_cdp_ddpm_table2_col1",
+  "disclosure": "The dataset, image bank, CDP condition, metric, and base measurement seed reproduce Table 2 column 1. The historical DiffFPR-labelled row used a prior-disabled local RAAR adaptation; this run instead evaluates the full DiffFPR sampling framework with the released-code DDPM transition and frozen official FFHQ checkpoint. The DDPM/RAAR setting was selected once on five FFHQ training images and is fixed for all 500 test images. Each image uses one trajectory, with no oracle restart or ground-truth-based selection."
+}

@@ -1,0 +1,2786 @@
+{
+  "schema_version": 1,
+  "manifest": "rebuttal_baselines/reviewer_postprocess_manifest.json",
+  "protocol": {
+    "seeds": [
+      101,
+      202,
+      303
+    ],
+    "start_index": 600,
+    "num_samples_per_seed": 50,
+    "bootstrap_replicates": 10000,
+    "bootstrap_seed": 20260726,
+    "time_grid_sec": [
+      0.25,
+      0.5,
+      1.0,
+      2.0,
+      4.0,
+      8.0,
+      16.0
+    ],
+    "operator_grid": [
+      12,
+      50,
+      100,
+      300,
+      410,
+      600
+    ],
+    "table_common_time_sec": 1.0,
+    "common_time_policy": "report_na_no_all_instance_support_intersection",
+    "table_common_operator_evals": 410,
+    "table_budget_status": "operator_budget_support_corrected_posthoc",
+    "table_budget_rule": "The preregistered 300-evaluation target was outside the logged support of most methods. The corrected target, 410, follows a quality-independent support rule: it lies inside the all-instance support intersection [406, 424] of every baseline. A cell is admissible only with interpolation between logged points for every expected seed-image instance; otherwise report N/A.",
+    "trajectory_interpolation": "linear_between_logged_points_no_extrapolation"
+  },
+  "complete": true,
+  "methods_complete": true,
+  "pairs_complete": true,
+  "r2_numerical_cells_complete": true,
+  "r3_numerical_cells_complete": true,
+  "statistical_unit": {
+    "descriptive_mean_sd": "all successful seed-image instances pooled",
+    "confidence_intervals": "paired image-cluster bootstrap; all seeds retained within each image",
+    "failure_handling": "failures reported in the denominator and excluded from numerical means; paired CI uses only images complete for every seed in both rows"
+  },
+  "methods": {
+    "null_pap": {
+      "id": "null_pap",
+      "name": "Null-init PAP, CDP port",
+      "fidelity": "Ported",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/null_pap/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 4.796763645807902,
+          "sd": 0.014704239762730572,
+          "n": 150
+        },
+        "measurement_residual": {
+          "mean": 0.0033969228932013112,
+          "sd": 9.089189976566602e-05,
+          "n": 150
+        },
+        "runtime_sec": {
+          "mean": 0.1421522978398328,
+          "sd": 0.02713170564483267,
+          "n": 150
+        },
+        "iterations": {
+          "mean": 300.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "operator_evaluations": {
+          "mean": 800.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "prior_calls": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "peak_memory_mb": {
+          "mean": 8.66048828125,
+          "sd": 0.4423852370802819,
+          "n": 150
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 4.796763645807902,
+        "ci95_low": 4.7946290080547325,
+        "ci95_high": 4.798986754973729,
+        "num_image_clusters": 50,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 50,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 150,
+      "num_observed": 150,
+      "num_successes": 150,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "twf_inspired": {
+      "id": "twf_inspired",
+      "name": "TWF-inspired truncated intensity flow (CDP)",
+      "fidelity": "Adapted",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/twf_inspired/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 26.718826713562013,
+          "sd": 1.5074275044347138,
+          "n": 150
+        },
+        "measurement_residual": {
+          "mean": 0.010641665272414684,
+          "sd": 0.0014603373631383774,
+          "n": 150
+        },
+        "runtime_sec": {
+          "mean": 0.4616131875912348,
+          "sd": 0.054862525625498475,
+          "n": 150
+        },
+        "iterations": {
+          "mean": 300.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "operator_evaluations": {
+          "mean": 1901.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "prior_calls": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "peak_memory_mb": {
+          "mean": 8.712421875,
+          "sd": 0.19671166466525553,
+          "n": 150
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 26.718826713562013,
+        "ci95_low": 26.274926209449767,
+        "ci95_high": 27.09257312552134,
+        "num_image_clusters": 50,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 50,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 150,
+      "num_observed": 150,
+      "num_successes": 150,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "raf_adapted": {
+      "id": "raf_adapted",
+      "name": "RAF-update CDP adaptation",
+      "fidelity": "Adapted",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/raf_adapted/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 26.66090971628825,
+          "sd": 1.4971726026780057,
+          "n": 150
+        },
+        "measurement_residual": {
+          "mean": 0.01229803885643681,
+          "sd": 0.0018930594588417251,
+          "n": 150
+        },
+        "runtime_sec": {
+          "mean": 0.35763040172091376,
+          "sd": 0.04772475190969244,
+          "n": 150
+        },
+        "iterations": {
+          "mean": 250.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "operator_evaluations": {
+          "mean": 1400.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "prior_calls": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "peak_memory_mb": {
+          "mean": 8.18146484375,
+          "sd": 0.344077406617997,
+          "n": 150
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 26.66090971628825,
+        "ci95_low": 26.21944108072917,
+        "ci95_high": 27.03184604581197,
+        "num_image_clusters": 50,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 50,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 150,
+      "num_observed": 150,
+      "num_successes": 150,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "robust_admm": {
+      "id": "robust_admm",
+      "name": "CDP-adapted robust ADMM",
+      "fidelity": "Adapted",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/robust_admm/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 24.576101112365723,
+          "sd": 1.1744681713336382,
+          "n": 150
+        },
+        "measurement_residual": {
+          "mean": 0.006422600609560808,
+          "sd": 0.0005100435882649654,
+          "n": 150
+        },
+        "runtime_sec": {
+          "mean": 0.16977685021236538,
+          "sd": 0.04142646307025156,
+          "n": 150
+        },
+        "iterations": {
+          "mean": 100.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "operator_evaluations": {
+          "mean": 701.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "prior_calls": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "peak_memory_mb": {
+          "mean": 9.50978515625,
+          "sd": 0.09830783046228486,
+          "n": 150
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 24.576101112365723,
+        "ci95_low": 24.225733128547667,
+        "ci95_high": 24.85960565503438,
+        "num_image_clusters": 50,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 50,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 150,
+      "num_observed": 150,
+      "num_successes": 150,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "phasemax_style": {
+      "id": "phasemax_style",
+      "name": "PhaseMax-style sanity control",
+      "fidelity": "Adapted control",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/phasemax_style/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 26.68275978088379,
+          "sd": 1.4959511372037104,
+          "n": 150
+        },
+        "measurement_residual": {
+          "mean": 0.0037748303404077886,
+          "sd": 0.0004315212452867182,
+          "n": 150
+        },
+        "runtime_sec": {
+          "mean": 0.11331578381825239,
+          "sd": 0.033446519577519596,
+          "n": 150
+        },
+        "iterations": {
+          "mean": 100.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "operator_evaluations": {
+          "mean": 600.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "prior_calls": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "peak_memory_mb": {
+          "mean": 8.66146484375,
+          "sd": 0.4423852370802819,
+          "n": 150
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 26.68275978088379,
+        "ci95_low": 26.241760939598084,
+        "ci95_high": 27.053429121017455,
+        "num_image_clusters": 50,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 50,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 150,
+      "num_observed": 150,
+      "num_successes": 150,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "custom_unrolled_af": {
+      "id": "custom_unrolled_af",
+      "name": "Custom unrolled amplitude-flow CDP",
+      "fidelity": "Custom",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unrolled_af/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 30.836160049438476,
+          "sd": 2.125712118195062,
+          "n": 150
+        },
+        "measurement_residual": {
+          "mean": 0.052750502228736874,
+          "sd": 0.009595876015527947,
+          "n": 150
+        },
+        "runtime_sec": {
+          "mean": 0.10376909261569381,
+          "sd": 0.050000563508464706,
+          "n": 150
+        },
+        "iterations": {
+          "mean": 12.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "operator_evaluations": {
+          "mean": 424.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "prior_calls": {
+          "mean": 12.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "peak_memory_mb": {
+          "mean": 25.0235546875,
+          "sd": 0.5898469827737092,
+          "n": 150
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 30.836160049438476,
+        "ci95_low": 30.216587870597838,
+        "ci95_high": 31.37478248691559,
+        "num_image_clusters": 50,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 50,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 150,
+      "num_observed": 150,
+      "num_successes": 150,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "fixed_mask_unrolled": {
+      "id": "fixed_mask_unrolled",
+      "name": "Custom fixed-mask unrolled CDP",
+      "fidelity": "Custom",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/fixed_mask_unrolled/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 29.676037419637044,
+          "sd": 1.8455823167558905,
+          "n": 150
+        },
+        "measurement_residual": {
+          "mean": 0.05465593198935191,
+          "sd": 0.013643370826625546,
+          "n": 150
+        },
+        "runtime_sec": {
+          "mean": 0.09680244330782443,
+          "sd": 0.038555227677036064,
+          "n": 150
+        },
+        "iterations": {
+          "mean": 12.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "operator_evaluations": {
+          "mean": 424.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "prior_calls": {
+          "mean": 12.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "peak_memory_mb": {
+          "mean": 25.7735546875,
+          "sd": 0.5898469827737092,
+          "n": 150
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 29.676037419637044,
+        "ci95_low": 29.136561447461446,
+        "ci95_high": 30.13995669555664,
+        "num_image_clusters": 50,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 50,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 150,
+      "num_observed": 150,
+      "num_successes": 150,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "custom_unfolded_ap": {
+      "id": "custom_unfolded_ap",
+      "name": "Custom unfolded AP + learned proximal",
+      "fidelity": "Custom",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/original_baselines/compute_matched/custom_unfolded_ap/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 32.63221608479818,
+          "sd": 1.6291746301734653,
+          "n": 150
+        },
+        "measurement_residual": {
+          "mean": 0.03988002188503742,
+          "sd": 0.003948253927983246,
+          "n": 150
+        },
+        "runtime_sec": {
+          "mean": 0.09246168506797403,
+          "sd": 0.036224093808458376,
+          "n": 150
+        },
+        "iterations": {
+          "mean": 12.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "operator_evaluations": {
+          "mean": 424.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "prior_calls": {
+          "mean": 12.0,
+          "sd": 0.0,
+          "n": 150
+        },
+        "peak_memory_mb": {
+          "mean": 25.0216015625,
+          "sd": 0.5898469827737092,
+          "n": 150
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 32.63221608479817,
+        "ci95_low": 32.15767997678121,
+        "ci95_high": 33.03717043495178,
+        "num_image_clusters": 50,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 50,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 150,
+      "num_observed": 150,
+      "num_successes": 150,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "tuned_diffusion_raar_off": {
+      "id": "tuned_diffusion_raar_off",
+      "name": "Paired RAAR control",
+      "fidelity": "Adapted control",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/raar_control/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 26.03116683959961,
+          "sd": 0.939219292819552,
+          "n": 60
+        },
+        "measurement_residual": {
+          "mean": 0.020820651669055223,
+          "sd": 0.0019729983752619657,
+          "n": 60
+        },
+        "runtime_sec": {
+          "mean": 0.11318716416911533,
+          "sd": 0.038320862636557845,
+          "n": 60
+        },
+        "iterations": {
+          "mean": 75.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "operator_evaluations": {
+          "mean": 426.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "prior_calls": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "peak_memory_mb": {
+          "mean": 7.225,
+          "sd": 0.10989208882554138,
+          "n": 60
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 26.03116683959961,
+        "ci95_low": 25.597966332435607,
+        "ci95_high": 26.417871437867483,
+        "num_image_clusters": 20,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 20,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 60,
+      "num_observed": 60,
+      "num_successes": 60,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "tuned_diffusion_raar_on": {
+      "id": "tuned_diffusion_raar_on",
+      "name": "Tuned local diffusion-regularized RAAR adaptation",
+      "fidelity": "Local adaptation; not DiffFPR",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/tuned_diffusion_raar_5x20/holdout/diffusion_raar_on/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 26.014024384816487,
+          "sd": 0.9395352823181136,
+          "n": 60
+        },
+        "measurement_residual": {
+          "mean": 0.020840734926362833,
+          "sd": 0.001970932028275481,
+          "n": 60
+        },
+        "runtime_sec": {
+          "mean": 0.15933261106256397,
+          "sd": 0.09698228752107749,
+          "n": 60
+        },
+        "iterations": {
+          "mean": 75.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "operator_evaluations": {
+          "mean": 426.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "prior_calls": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "peak_memory_mb": {
+          "mean": 628.5931640625,
+          "sd": 0.10989208882554138,
+          "n": 60
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 26.014024384816487,
+        "ci95_low": 25.57903208176295,
+        "ci95_high": 26.401951752503717,
+        "num_image_clusters": 20,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 20,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 60,
+      "num_observed": 60,
+      "num_successes": 60,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "red_cdp_prior_off": {
+      "id": "red_cdp_prior_off",
+      "name": "Original-project Online-RED-style CDP, prior-disabled",
+      "fidelity": "Original-project ablation",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_off/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 26.88817367553711,
+          "sd": 0.7244644244565897,
+          "n": 60
+        },
+        "measurement_residual": {
+          "mean": 0.012759527936577798,
+          "sd": 0.000655782860579184,
+          "n": 60
+        },
+        "runtime_sec": {
+          "mean": 0.10406252706501012,
+          "sd": 0.04471712003469342,
+          "n": 60
+        },
+        "iterations": {
+          "mean": 25.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "operator_evaluations": {
+          "mean": 450.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "prior_calls": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "peak_memory_mb": {
+          "mean": 8.213916015625,
+          "sd": 0.16505276622429946,
+          "n": 60
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 26.88817367553711,
+        "ci95_low": 26.557738746007285,
+        "ci95_high": 27.192377990086875,
+        "num_image_clusters": 20,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 20,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 60,
+      "num_observed": 60,
+      "num_successes": 60,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    },
+    "red_cdp_prior_on": {
+      "id": "red_cdp_prior_on",
+      "name": "Original-project Online-RED-style CDP adaptation",
+      "fidelity": "Original-project local adaptation",
+      "r3": true,
+      "complete": true,
+      "errors": [],
+      "warnings": [],
+      "seed_artifacts": [
+        {
+          "seed": 101,
+          "run_dir": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_101",
+          "per_sample_csv": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_101/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_101/report.json"
+        },
+        {
+          "seed": 202,
+          "run_dir": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_202",
+          "per_sample_csv": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_202/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_202/report.json"
+        },
+        {
+          "seed": 303,
+          "run_dir": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_303",
+          "per_sample_csv": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_303/per_sample.csv",
+          "report_json": "runs/rebuttal_baselines/converged_red/holdout/red_cdp_on/seed_303/report.json"
+        }
+      ],
+      "summary": {
+        "phase_psnr_db": {
+          "mean": 27.298912143707277,
+          "sd": 1.4794408911078554,
+          "n": 60
+        },
+        "measurement_residual": {
+          "mean": 0.035944032855331896,
+          "sd": 0.006849137555175185,
+          "n": 60
+        },
+        "runtime_sec": {
+          "mean": 0.46724041876150296,
+          "sd": 0.06804354736552418,
+          "n": 60
+        },
+        "iterations": {
+          "mean": 25.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "operator_evaluations": {
+          "mean": 450.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "prior_calls": {
+          "mean": 25.0,
+          "sd": 0.0,
+          "n": 60
+        },
+        "peak_memory_mb": {
+          "mean": 226.6244140625,
+          "sd": 0.10989208882554138,
+          "n": 60
+        }
+      },
+      "psnr_cluster_bootstrap_ci95": {
+        "mean": 27.298912143707277,
+        "ci95_low": 26.772340562343597,
+        "ci95_high": 27.801415712038676,
+        "num_image_clusters": 20,
+        "bootstrap_replicates": 10000
+      },
+      "psnr_ci_complete_image_clusters": 20,
+      "psnr_ci_incomplete_image_clusters": 0,
+      "num_expected": 60,
+      "num_observed": 60,
+      "num_successes": 60,
+      "num_failures": 0,
+      "failure_rate": 0.0,
+      "failure_types": {}
+    }
+  },
+  "r2_pairs": [
+    {
+      "id": "local_diffusion_raar",
+      "off_method": "tuned_diffusion_raar_off",
+      "on_method": "tuned_diffusion_raar_on",
+      "label": "Tuned local diffusion adaptation minus paired RAAR control",
+      "protocol_override": {
+        "num_samples_per_seed": 20
+      },
+      "result": {
+        "complete": true,
+        "all_image_clusters_complete": true,
+        "errors": [],
+        "usable_seed_image_pairs": 60,
+        "excluded_seed_image_pairs": 0,
+        "complete_image_clusters": 20,
+        "incomplete_image_clusters": 0,
+        "incomplete_image_indices": [],
+        "delta_psnr_db": {
+          "mean": -0.017142454783121746,
+          "ci95_low": -0.02723931550979614,
+          "ci95_high": -0.00825783888498942,
+          "num_image_clusters": 20,
+          "bootstrap_replicates": 10000
+        },
+        "analysis": "paired complete-image cluster bootstrap; each image is a cluster containing all measurement seeds",
+        "missingness_warning": ""
+      }
+    },
+    {
+      "id": "red_cdp",
+      "off_method": "red_cdp_prior_off",
+      "on_method": "red_cdp_prior_on",
+      "label": "Original-project Online-RED-style prior-on minus prior-off",
+      "protocol_override": {
+        "num_samples_per_seed": 20
+      },
+      "result": {
+        "complete": true,
+        "all_image_clusters_complete": true,
+        "errors": [],
+        "usable_seed_image_pairs": 60,
+        "excluded_seed_image_pairs": 0,
+        "complete_image_clusters": 20,
+        "incomplete_image_clusters": 0,
+        "incomplete_image_indices": [],
+        "delta_psnr_db": {
+          "mean": 0.410738468170166,
+          "ci95_low": 0.13490469853083295,
+          "ci95_high": 0.6783941435813903,
+          "num_image_clusters": 20,
+          "bootstrap_replicates": 10000
+        },
+        "analysis": "paired complete-image cluster bootstrap; each image is a cluster containing all measurement seeds",
+        "missingness_warning": ""
+      }
+    }
+  ],
+  "r2_records": [
+    {
+      "id": "tuned_diffusion_raar_off",
+      "method": "Paired RAAR control",
+      "prior": "Off",
+      "selected_prior_setting": "same selected horizon and beta=0.75; strength=0",
+      "psnr_db_mean_sd": "26.03 \u00b1 0.94",
+      "paired_delta_on_off_ci95": "Reference within pair",
+      "measurement_residual_mean_sd": "0.0208 \u00b1 0.0020",
+      "prior_calls": "0",
+      "time_sec_mean_sd": "0.113 \u00b1 0.038",
+      "failures": "0/60 (0.00%)"
+    },
+    {
+      "id": "tuned_diffusion_raar_on",
+      "method": "Tuned local diffusion-regularized RAAR adaptation",
+      "prior": "Diffusion",
+      "selected_prior_setting": "strength, frequency, and horizon selected on five training images; fixed checkpoint",
+      "psnr_db_mean_sd": "26.01 \u00b1 0.94",
+      "paired_delta_on_off_ci95": "-0.02 dB [-0.03, -0.01]",
+      "measurement_residual_mean_sd": "0.0208 \u00b1 0.0020",
+      "prior_calls": "1",
+      "time_sec_mean_sd": "0.159 \u00b1 0.097",
+      "failures": "0/60 (0.00%)"
+    },
+    {
+      "id": "red_cdp_prior_off",
+      "method": "Original-project Online-RED-style CDP, prior-disabled",
+      "prior": "Off",
+      "selected_prior_setting": "step=0.2; strength=0; shared validation-selected horizon=25",
+      "psnr_db_mean_sd": "26.89 \u00b1 0.72",
+      "paired_delta_on_off_ci95": "Reference within pair",
+      "measurement_residual_mean_sd": "0.0128 \u00b1 0.0007",
+      "prior_calls": "0",
+      "time_sec_mean_sd": "0.104 \u00b1 0.045",
+      "failures": "0/60 (0.00%)"
+    },
+    {
+      "id": "red_cdp_prior_on",
+      "method": "Original-project Online-RED-style CDP, prior-enabled",
+      "prior": "DRUNet",
+      "selected_prior_setting": "step=0.2; strength=0.2; prior every iteration; shared validation-selected horizon=25",
+      "psnr_db_mean_sd": "27.30 \u00b1 1.48",
+      "paired_delta_on_off_ci95": "+0.41 dB [+0.13, +0.68]",
+      "measurement_residual_mean_sd": "0.0359 \u00b1 0.0068",
+      "prior_calls": "25",
+      "time_sec_mean_sd": "0.467 \u00b1 0.068",
+      "failures": "0/60 (0.00%)"
+    }
+  ],
+  "r3_records": [
+    {
+      "id": "null_pap",
+      "method": "Null-init PAP, CDP port",
+      "complete": true,
+      "psnr_db_mean_sd": "4.80 \u00b1 0.01",
+      "time_sec_mean_sd": "0.142 \u00b1 0.027",
+      "iterations_layers": "300",
+      "operator_evaluations": "800",
+      "prior_calls": "0",
+      "peak_memory_mb": "8.7 \u00b1 0.4",
+      "failures": "0/150 (0.00%)",
+      "psnr_at_common_time": "N/A (0/150)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "4.80 \u00b1 0.01",
+      "common_operator_evals": 410,
+      "fidelity": "Ported"
+    },
+    {
+      "id": "twf_inspired",
+      "method": "TWF-inspired truncated intensity flow (CDP)",
+      "complete": true,
+      "psnr_db_mean_sd": "26.72 \u00b1 1.51",
+      "time_sec_mean_sd": "0.462 \u00b1 0.055",
+      "iterations_layers": "300",
+      "operator_evaluations": "1901",
+      "prior_calls": "0",
+      "peak_memory_mb": "8.7 \u00b1 0.2",
+      "failures": "0/150 (0.00%)",
+      "psnr_at_common_time": "N/A (0/150)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "26.68 \u00b1 1.50",
+      "common_operator_evals": 410,
+      "fidelity": "Adapted"
+    },
+    {
+      "id": "raf_adapted",
+      "method": "RAF-update CDP adaptation",
+      "complete": true,
+      "psnr_db_mean_sd": "26.66 \u00b1 1.50",
+      "time_sec_mean_sd": "0.358 \u00b1 0.048",
+      "iterations_layers": "250",
+      "operator_evaluations": "1400",
+      "prior_calls": "0",
+      "peak_memory_mb": "8.2 \u00b1 0.3",
+      "failures": "0/150 (0.00%)",
+      "psnr_at_common_time": "N/A (0/150)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "26.68 \u00b1 1.50",
+      "common_operator_evals": 410,
+      "fidelity": "Adapted"
+    },
+    {
+      "id": "robust_admm",
+      "method": "CDP-adapted robust ADMM",
+      "complete": true,
+      "psnr_db_mean_sd": "24.58 \u00b1 1.17",
+      "time_sec_mean_sd": "0.170 \u00b1 0.041",
+      "iterations_layers": "100",
+      "operator_evaluations": "701",
+      "prior_calls": "0",
+      "peak_memory_mb": "9.5 \u00b1 0.1",
+      "failures": "0/150 (0.00%)",
+      "psnr_at_common_time": "N/A (0/150)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "26.60 \u00b1 1.49",
+      "common_operator_evals": 410,
+      "fidelity": "Adapted"
+    },
+    {
+      "id": "phasemax_style",
+      "method": "PhaseMax-style sanity control",
+      "complete": true,
+      "psnr_db_mean_sd": "26.68 \u00b1 1.50",
+      "time_sec_mean_sd": "0.113 \u00b1 0.033",
+      "iterations_layers": "100",
+      "operator_evaluations": "600",
+      "prior_calls": "0",
+      "peak_memory_mb": "8.7 \u00b1 0.4",
+      "failures": "0/150 (0.00%)",
+      "psnr_at_common_time": "N/A (0/150)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "26.68 \u00b1 1.49",
+      "common_operator_evals": 410,
+      "fidelity": "Adapted control"
+    },
+    {
+      "id": "custom_unrolled_af",
+      "method": "Custom unrolled amplitude-flow CDP",
+      "complete": true,
+      "psnr_db_mean_sd": "30.84 \u00b1 2.13",
+      "time_sec_mean_sd": "0.104 \u00b1 0.050",
+      "iterations_layers": "12",
+      "operator_evaluations": "424",
+      "prior_calls": "12",
+      "peak_memory_mb": "25.0 \u00b1 0.6",
+      "failures": "0/150 (0.00%)",
+      "psnr_at_common_time": "N/A (0/150)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "29.51 \u00b1 1.94",
+      "common_operator_evals": 410,
+      "fidelity": "Custom"
+    },
+    {
+      "id": "fixed_mask_unrolled",
+      "method": "Custom fixed-mask unrolled CDP",
+      "complete": true,
+      "psnr_db_mean_sd": "29.68 \u00b1 1.85",
+      "time_sec_mean_sd": "0.097 \u00b1 0.039",
+      "iterations_layers": "12",
+      "operator_evaluations": "424",
+      "prior_calls": "12",
+      "peak_memory_mb": "25.8 \u00b1 0.6",
+      "failures": "0/150 (0.00%)",
+      "psnr_at_common_time": "N/A (0/150)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "28.53 \u00b1 1.72",
+      "common_operator_evals": 410,
+      "fidelity": "Custom"
+    },
+    {
+      "id": "custom_unfolded_ap",
+      "method": "Custom unfolded AP + learned proximal",
+      "complete": true,
+      "psnr_db_mean_sd": "32.63 \u00b1 1.63",
+      "time_sec_mean_sd": "0.092 \u00b1 0.036",
+      "iterations_layers": "12",
+      "operator_evaluations": "424",
+      "prior_calls": "12",
+      "peak_memory_mb": "25.0 \u00b1 0.6",
+      "failures": "0/150 (0.00%)",
+      "psnr_at_common_time": "N/A (0/150)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "30.97 \u00b1 1.91",
+      "common_operator_evals": 410,
+      "fidelity": "Custom"
+    },
+    {
+      "id": "tuned_diffusion_raar_off",
+      "method": "Paired RAAR control",
+      "complete": true,
+      "psnr_db_mean_sd": "26.03 \u00b1 0.94",
+      "time_sec_mean_sd": "0.113 \u00b1 0.038",
+      "iterations_layers": "75",
+      "operator_evaluations": "426",
+      "prior_calls": "0",
+      "peak_memory_mb": "7.2 \u00b1 0.1",
+      "failures": "0/60 (0.00%)",
+      "psnr_at_common_time": "N/A (0/60)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "26.02 \u00b1 0.94",
+      "common_operator_evals": 410,
+      "fidelity": "Adapted control"
+    },
+    {
+      "id": "tuned_diffusion_raar_on",
+      "method": "Tuned local diffusion-regularized RAAR adaptation",
+      "complete": true,
+      "psnr_db_mean_sd": "26.01 \u00b1 0.94",
+      "time_sec_mean_sd": "0.159 \u00b1 0.097",
+      "iterations_layers": "75",
+      "operator_evaluations": "426",
+      "prior_calls": "1",
+      "peak_memory_mb": "628.6 \u00b1 0.1",
+      "failures": "0/60 (0.00%)",
+      "psnr_at_common_time": "N/A (0/60)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "26.01 \u00b1 0.94",
+      "common_operator_evals": 410,
+      "fidelity": "Local adaptation; not DiffFPR"
+    },
+    {
+      "id": "red_cdp_prior_off",
+      "method": "Original-project Online-RED-style CDP, prior-disabled",
+      "complete": true,
+      "psnr_db_mean_sd": "26.89 \u00b1 0.72",
+      "time_sec_mean_sd": "0.104 \u00b1 0.045",
+      "iterations_layers": "25",
+      "operator_evaluations": "450",
+      "prior_calls": "0",
+      "peak_memory_mb": "8.2 \u00b1 0.2",
+      "failures": "0/60 (0.00%)",
+      "psnr_at_common_time": "N/A (0/60)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "26.97 \u00b1 0.74",
+      "common_operator_evals": 410,
+      "fidelity": "Original-project ablation"
+    },
+    {
+      "id": "red_cdp_prior_on",
+      "method": "Original-project Online-RED-style CDP adaptation",
+      "complete": true,
+      "psnr_db_mean_sd": "27.30 \u00b1 1.48",
+      "time_sec_mean_sd": "0.467 \u00b1 0.068",
+      "iterations_layers": "25",
+      "operator_evaluations": "450",
+      "prior_calls": "25",
+      "peak_memory_mb": "226.6 \u00b1 0.1",
+      "failures": "0/60 (0.00%)",
+      "psnr_at_common_time": "N/A (0/60)",
+      "common_time_sec": 1.0,
+      "psnr_at_common_operator_evals": "27.40 \u00b1 0.87",
+      "common_operator_evals": 410,
+      "fidelity": "Original-project local adaptation"
+    }
+  ],
+  "trajectories": {
+    "null_pap": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": {
+            "mean": 4.796763588587443,
+            "sd": 0.014704265580173324,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 4.79676362101237,
+            "sd": 0.014704268464396854,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": {
+            "mean": 4.796763610839844,
+            "sd": 0.01470427468159755,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        }
+      ]
+    },
+    "twf_inspired": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": {
+            "mean": 26.69894619015758,
+            "sd": 1.5045668459059316,
+            "n": 149
+          },
+          "coverage": 149,
+          "expected": 150,
+          "coverage_fraction": 0.9933333333333333,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": {
+            "mean": 26.95586254567625,
+            "sd": 1.3512964108151402,
+            "n": 37
+          },
+          "coverage": 37,
+          "expected": 150,
+          "coverage_fraction": 0.24666666666666667,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 26.684666121588812,
+            "sd": 1.4992702288392281,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": {
+            "mean": 26.695929710591635,
+            "sd": 1.5014891590436599,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        }
+      ]
+    },
+    "raf_adapted": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": {
+            "mean": 26.675928218164742,
+            "sd": 1.5051305854013173,
+            "n": 149
+          },
+          "coverage": 149,
+          "expected": 150,
+          "coverage_fraction": 0.9933333333333333,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": {
+            "mean": 27.12700621394843,
+            "sd": 0.5417405849931441,
+            "n": 4
+          },
+          "coverage": 4,
+          "expected": 150,
+          "coverage_fraction": 0.02666666666666667,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 26.68432993253072,
+            "sd": 1.4993013271843743,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": {
+            "mean": 26.687807350158693,
+            "sd": 1.5012620528423732,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        }
+      ]
+    },
+    "robust_admm": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 26.601019020080564,
+            "sd": 1.4877770205784093,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": {
+            "mean": 24.90893036397298,
+            "sd": 1.2290790557446774,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        }
+      ]
+    },
+    "phasemax_style": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": {
+            "mean": 27.67268587344641,
+            "sd": 0.7991129296192278,
+            "n": 3
+          },
+          "coverage": 3,
+          "expected": 150,
+          "coverage_fraction": 0.02,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 26.683959611256917,
+            "sd": 1.4949837648040214,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": {
+            "mean": 26.68275978088379,
+            "sd": 1.4959511372037104,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        }
+      ]
+    },
+    "custom_unrolled_af": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 29.508114725748698,
+            "sd": 1.9373427829903533,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ]
+    },
+    "fixed_mask_unrolled": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 28.532288309733072,
+            "sd": 1.7194685749203504,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ]
+    },
+    "custom_unfolded_ap": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": {
+            "mean": 33.367662634261215,
+            "sd": 0.0,
+            "n": 1
+          },
+          "coverage": 1,
+          "expected": 150,
+          "coverage_fraction": 0.006666666666666667,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 30.967397867838542,
+            "sd": 1.9149579518254631,
+            "n": 150
+          },
+          "coverage": 150,
+          "expected": 150,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 150,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ]
+    },
+    "tuned_diffusion_raar_off": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": {
+            "mean": 27.015896640615864,
+            "sd": 0.0,
+            "n": 1
+          },
+          "coverage": 1,
+          "expected": 60,
+          "coverage_fraction": 0.016666666666666666,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": {
+            "mean": 25.78882490793864,
+            "sd": 0.942437597970227,
+            "n": 60
+          },
+          "coverage": 60,
+          "expected": 60,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 26.0247345161438,
+            "sd": 0.9412832378557568,
+            "n": 60
+          },
+          "coverage": 60,
+          "expected": 60,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ]
+    },
+    "tuned_diffusion_raar_on": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": {
+            "mean": 27.175112409826564,
+            "sd": 0.2772223441935763,
+            "n": 3
+          },
+          "coverage": 3,
+          "expected": 60,
+          "coverage_fraction": 0.05,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": {
+            "mean": 27.358382486564103,
+            "sd": 0.05439529706442274,
+            "n": 3
+          },
+          "coverage": 3,
+          "expected": 60,
+          "coverage_fraction": 0.05,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": {
+            "mean": 25.78882490793864,
+            "sd": 0.942437597970227,
+            "n": 60
+          },
+          "coverage": 60,
+          "expected": 60,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 26.006702942318388,
+            "sd": 0.9415428025658978,
+            "n": 60
+          },
+          "coverage": 60,
+          "expected": 60,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ]
+    },
+    "red_cdp_prior_off": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 26.97179791132609,
+            "sd": 0.7404777361262,
+            "n": 60
+          },
+          "coverage": 60,
+          "expected": 60,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ]
+    },
+    "red_cdp_prior_on": {
+      "time_sec": [
+        {
+          "budget": 0.25,
+          "phase_psnr_db": {
+            "mean": 27.42401976594462,
+            "sd": 1.025552789587864,
+            "n": 57
+          },
+          "coverage": 57,
+          "expected": 60,
+          "coverage_fraction": 0.95,
+          "table_eligible": false
+        },
+        {
+          "budget": 0.5,
+          "phase_psnr_db": {
+            "mean": 27.965518339271068,
+            "sd": 1.4229392199593405,
+            "n": 13
+          },
+          "coverage": 13,
+          "expected": 60,
+          "coverage_fraction": 0.21666666666666667,
+          "table_eligible": false
+        },
+        {
+          "budget": 1.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 2.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 4.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 8.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 16.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ],
+      "operator_evaluations": [
+        {
+          "budget": 12.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 50.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 100.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 300.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        },
+        {
+          "budget": 410.0,
+          "phase_psnr_db": {
+            "mean": 27.398228963216145,
+            "sd": 0.8708965593269108,
+            "n": 60
+          },
+          "coverage": 60,
+          "expected": 60,
+          "coverage_fraction": 1.0,
+          "table_eligible": true
+        },
+        {
+          "budget": 600.0,
+          "phase_psnr_db": null,
+          "coverage": 0,
+          "expected": 60,
+          "coverage_fraction": 0.0,
+          "table_eligible": false
+        }
+      ]
+    }
+  },
+  "external_reference_rows_not_processed": [
+    "APR without learned prior",
+    "Full APR"
+  ]
+}

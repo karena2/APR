@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "objective": "Confirmatory NeurIPS rebuttal experiment using the original project baseline implementations for the two explicit learned-prior concerns",
+  "status": "preregistered before any evaluation under validation[600:650]",
+  "scope": {
+    "included": [
+      "One-step RAAR control versus one-step local diffusion-regularized RAAR diagnostic (not a DiffFPR reproduction)",
+      "Original-project Online-RED-style CDP adaptation, prior-off versus prior-on"
+    ],
+    "deferred": [
+      "full 400-image confirmation",
+      "remaining classical methods",
+      "nine one-mask unrolled checkpoints"
+    ]
+  },
+  "data": {
+    "root": "data/ffhq256",
+    "split": "validation",
+    "tuning_bank": {
+      "start_index": 500,
+      "count": 25
+    },
+    "untouched_holdout_bank": {
+      "start_index": 600,
+      "count": 50
+    }
+  },
+  "measurement": {
+    "image_size": 256,
+    "num_masks": 1,
+    "mask_design": "uniform_phase",
+    "snr_db": 30.0,
+    "measurement_seeds": [101, 202, 303],
+    "precision": 32,
+    "max_iterations": 5
+  },
+  "checkpoints": {
+    "difffpr": {
+      "path": "weights/rebuttal/ffhq_10m.pt",
+      "sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+      "training": "external pretrained checkpoint; no local training images used"
+    },
+    "red_cdp_drunet": {
+      "path": "weights/rebuttal/drunet_deepinv_gray_finetune_26k.pth",
+      "sha256": "4e6aacd09e41ae50551efc61da3c7e07844ca8d3795e4cf3bc031d797fc81d08",
+      "source": "https://huggingface.co/deepinv/drunet/resolve/main/drunet_deepinv_gray_finetune_26k.pth",
+      "training": "external pretrained checkpoint; no local training images used"
+    }
+  },
+  "fixed_nonprior_parameters": {
+    "red_cdp": {
+      "initializer": "truncated_spectral",
+      "step_size": 0.2,
+      "prior_every": 1,
+      "prior_domain": "phase",
+      "online_batch_frac": 0.5
+    }
+  },
+  "validation_grid": {
+    "red_cdp": {
+      "prior_strength": [0.001, 0.005, 0.01, 0.02]
+    }
+  },
+  "selection_rule": {
+    "primary": "fewest failed seed-image instances",
+    "secondary": "highest mean phase-aligned PSNR across the three measurement seeds",
+    "tie_break_1": "lower mean runtime",
+    "tie_break_2": "lower prior_strength",
+    "test_access": "selection is frozen before generating any command for validation[600:650]"
+  },
+  "controls": [
+    {
+      "id": "difffpr_prior_off",
+      "script": "baselines/B6_difffpr.py",
+      "args": {
+        "--max-iters": 1,
+        "--raar-beta": 0.75,
+        "--prior-strength": 0.0,
+        "--deep-prior-pretrained": "none",
+        "--no-auto-download-pretrained": true
+      }
+    },
+    {
+      "id": "difffpr_prior_on",
+      "script": "baselines/B6_difffpr.py",
+      "args": {
+        "--max-iters": 1,
+        "--raar-beta": 0.75,
+        "--prior-strength": 0.01,
+        "--prior-every": 1,
+        "--deep-prior-pretrained": "weights/rebuttal/ffhq_10m.pt",
+        "--no-auto-download-pretrained": true
+      }
+    }
+  ],
+  "reporting_disclosure": {
+    "local_training_images_for_external_denoisers": 0,
+    "online_red_tuning_images": 25,
+    "confirmatory_evaluation_images": 50,
+    "measurement_seeds": 3,
+    "paired_seed_image_instances_per_method": 150,
+    "claim_boundary": "confirmatory experiment on 50 untouched images using the original repository implementations; the frozen 400-image protocol is a higher-precision extension",
+    "difffpr_setting_disclosure": "prior_strength=0.01 and one original-project RAAR/prior iteration, inherited from the repository's historical sweep rather than selected on the holdout"
+  },
+  "tfpnp_quarantine": {
+    "active": true,
+    "reason": "Saved artifact cannot be matched to the active generating source.",
+    "release_condition": "Exact source restoration and clean reproduction."
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "protocol_id": "difffpr_cdp_holdout_20x3_v1",
+  "method": {
+    "id": "B6F",
+    "display_name": "DiffFPR-CDP adaptation",
+    "script": "baselines/B6F_difffpr_cdp.py"
+  },
+  "data": {
+    "root": "data/ffhq256",
+    "split": "validation",
+    "evaluation_role": "confirmatory_holdout_no_selection_or_tuning",
+    "start_index": 600,
+    "num_samples": 20
+  },
+  "measurement": {
+    "image_size": 256,
+    "num_masks": 1,
+    "mask_design": "uniform_phase",
+    "snr_db": 30.0,
+    "precision": 32,
+    "device": "cuda",
+    "seeds": [101, 202, 303]
+  },
+  "inference": {
+    "diffusion_steps": 1000,
+    "sampling_mode": "paper_ddim",
+    "inner_raar_steps": 1,
+    "raar_beta": 0.75,
+    "eps": 1e-08,
+    "log_every": 50,
+    "save_figures": false,
+    "diffusion_restarts_per_image": 1,
+    "oracle_restart_selection": false,
+    "local_training_images": 0,
+    "local_validation_images_for_tuning": 0,
+    "local_hyperparameter_tuning": false
+  },
+  "checkpoint": {
+    "path": "weights/rebuttal/ffhq_10m.pt",
+    "sha256": "81d535743156ec6be34d8668e6920da94f0614074d7793a16c8fa9e306237faa",
+    "origin": "official external DiffFPR FFHQ frozen pretrained diffusion prior/checkpoint",
+    "frozen": true
+  },
+  "upstream": {
+    "repository": "https://github.com/Chilie/DiffFPR",
+    "commit": "a45ffe58f18fed8a63d3446600424e2b08733524"
+  },
+  "training_provenance": {
+    "dataset": "FFHQ",
+    "reported_training_split_images": 49000,
+    "reported_validation_split_images": 1000,
+    "evaluation_validation_range": [600, 620],
+    "reported_split_disjoint": true,
+    "upstream_training_manifest_or_image_hashes_available": false,
+    "independently_cryptographically_verified": false
+  },
+  "output_root": "runs/rebuttal_baselines/difffpr_cdp_20x3",
+  "disclosure": "The frozen pretrained diffusion prior/checkpoint is the official external DiffFPR FFHQ checkpoint. No local training, fine-tuning, or hyperparameter tuning was performed. The upstream training protocol documents training on the 49,000-image FFHQ training split while holding out the 1,000-image validation split used here, so the splits are documented as disjoint; however, upstream does not provide its training-image manifest or hashes, and image-level disjointness could not be independently or cryptographically verified. Each image/seed uses one prescribed trajectory; no oracle restarts or ground-truth-based trajectory selection are used."
+}

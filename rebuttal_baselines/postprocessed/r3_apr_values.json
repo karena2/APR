@@ -1,0 +1,43 @@
+{
+  "protocol": {
+    "seeds": [
+      101,
+      202,
+      303
+    ],
+    "images_per_seed": 50,
+    "common_operator_evals": 410.0,
+    "ablation": "The frozen 30-epoch controller is retained; policy-selected drunet_legacy actions are replaced by none at inference. This is an intervention, not a retrained policy."
+  },
+  "rows": {
+    "apr_without_learned_prior": {
+      "label": "APR with DRUNet disabled at inference",
+      "n": 150,
+      "phase_psnr_db": "37.34 \u00b1 1.04",
+      "runtime_sec": "5.304 \u00b1 0.260",
+      "iterations": "600.0 \u00b1 0.0",
+      "operator_evaluations": "5965.5 \u00b1 18.5",
+      "learned_prior_calls": "0.0 \u00b1 0.0",
+      "peak_memory_mb": "34.5 \u00b1 0.4",
+      "psnr_at_common_operator_evals": "26.83 \u00b1 1.53"
+    },
+    "full": {
+      "label": "Full APR (30-epoch checkpoint)",
+      "n": 150,
+      "phase_psnr_db": "37.35 \u00b1 1.04",
+      "runtime_sec": "9.796 \u00b1 0.463",
+      "iterations": "600.0 \u00b1 0.0",
+      "operator_evaluations": "5965.1 \u00b1 18.3",
+      "learned_prior_calls": "308.6 \u00b1 12.3",
+      "peak_memory_mb": "236.3 \u00b1 0.4",
+      "psnr_at_common_operator_evals": "26.84 \u00b1 1.53"
+    }
+  },
+  "paired_full_minus_disabled_psnr_db": {
+    "mean": 0.0064349365234375,
+    "ci95_image_cluster_bootstrap": [
+      0.004534352620442709,
+      0.008458607991536459
+    ]
+  }
+}
