@@ -1,0 +1,115 @@
+{
+  "archive": "apr_weights_v1.zip",
+  "files": [
+    {
+      "path": "runs/baselines/B12_agentic_selector/controller.pt",
+      "bytes": 282357,
+      "sha256": "cda8ce1dcb02a7f7355bf5e711c398ad0f752bac2459167487d85be8ead231d9",
+      "description": "APR policy (PPO actor-critic), trained 30 epochs with L=4 uniform-phase snapshots at 30 dB on FFHQ-256"
+    },
+    {
+      "path": "runs/baselines/B12_agentic_selector/operator_masks.pt",
+      "bytes": 1052122,
+      "sha256": "3eca0c9afa8c366103818c30d16f88fc8e32e06bb124feeecf7b90902483c665",
+      "description": "Coded masks of the APR training run (used by the training-condition measurements of theory/)"
+    },
+    {
+      "path": "runs/baselines/B8A_unrolled_raf/checkpoint.pt",
+      "bytes": 50358,
+      "sha256": "1213ef4f839d499e3a97e31f26561b98a07892ce5c042bf9fdf0a4248eb5a2a2",
+      "description": "Unrolled RAF, 12 layers: baseline and learned update template of the APR library"
+    },
+    {
+      "path": "runs/baselines/B8B_bregman_unrolled_raf/checkpoint.pt",
+      "bytes": 50422,
+      "sha256": "114c4f92b31c157637299652ab7f375d3b62354734ca53cc709af6a11e3d8089",
+      "description": "Unrolled RAF with Bregman spectral initialization"
+    },
+    {
+      "path": "runs/baselines/B9A_fixed_mask_unrolled_pr/checkpoint.pt",
+      "bytes": 1098613,
+      "sha256": "e072150f14370f3efd49833ece2cf0867c9cd68b41c42f09454c0e59ed868ff8",
+      "description": "Fixed-mask unrolled PR, 10 layers"
+    },
+    {
+      "path": "runs/baselines/B9B_bregman_fixed_mask_unrolled_pr/checkpoint.pt",
+      "bytes": 1098613,
+      "sha256": "65ad0519ae860dffc6e8e3d0765c36683fd1b8cae8044a75872020ea4f71193b",
+      "description": "Fixed-mask unrolled PR with Bregman spectral initialization"
+    },
+    {
+      "path": "runs/baselines/B10A_hionet_ap/checkpoint.pt",
+      "bytes": 49207,
+      "sha256": "34a3749817277712ea3b1c87d905818d6280e2711bb793feeee2555539c5dcf3",
+      "description": "HIONet-style AP, 12 layers"
+    },
+    {
+      "path": "runs/baselines/B10B_bregman_hionet_ap/checkpoint.pt",
+      "bytes": 49207,
+      "sha256": "54dc4b5f29614eada09839d0ea6faacd64f3903557c8f3c95b4f0f9aba954081",
+      "description": "HIONet-style AP with Bregman spectral initialization"
+    },
+    {
+      "path": "runs/baselines/B11A_tfpnp/checkpoint.pt",
+      "bytes": 3372,
+      "sha256": "edd9e9b06482fedfce1d55166ca47988c8a22f482c367a6adb4e2c0073847762",
+      "description": "TFPnP proximal surrogate: settings of the parameter rule (no learned actor)"
+    },
+    {
+      "path": "runs/baselines/B14A_tfpnp_learned_L4/checkpoint.pt",
+      "bytes": 45707008,
+      "sha256": "3be26e1c779a924a411404215e39c4a624af4b17fbe68208c48c9805f1028488",
+      "description": "TFPnP with its learned actor (ResNet-18), trained with L=4 uniform-phase snapshots at 30 dB"
+    },
+    {
+      "path": "ablations/weights/B8A_unrolled_raf/checkpoint.pt",
+      "bytes": 49462,
+      "sha256": "567003491044cd07868f328b9f89e957d5bd19be0f1d7c3ccda73ffcee52b89d",
+      "description": "Unrolled RAF, second training run with the same settings: the learned update with which the ablation controllers were trained and evaluated"
+    },
+    {
+      "path": "ablations/weights/A0_full_agent_retrained/controller.pt",
+      "bytes": 279733,
+      "sha256": "e8ca07d9f8eb45c8a60fde053f8ccf3be81f7b331c6b7bf9f68b0653047bdcfa",
+      "description": "Ablation controller A0: full APR agent, 10 epochs (trained with L=4, 10 epochs)"
+    },
+    {
+      "path": "ablations/weights/A1_fixed_solver_unrolled_raf/controller.pt",
+      "bytes": 274805,
+      "sha256": "29e8dea95fcb0eadfb191ee156e11c13e230d934888624186d593e35db7963ba",
+      "description": "Ablation controller A1: solver fixed to Unrolled RAF (trained with L=4, 10 epochs)"
+    },
+    {
+      "path": "ablations/weights/A2_fixed_likelihood_amplitude/controller.pt",
+      "bytes": 278069,
+      "sha256": "5eaf716b09e3d4f58406a6e9f18e3d02534f3d1d0a13102e2179d71da114a108",
+      "description": "Ablation controller A2: fidelity fixed to amplitude (trained with L=4, 10 epochs)"
+    },
+    {
+      "path": "ablations/weights/A3_fixed_prior_drunet/controller.pt",
+      "bytes": 276597,
+      "sha256": "09ff47228f3385c1fc4ffd84fc5d457c3bf572c1cfadef8184296dd54348fde7",
+      "description": "Ablation controller A3: prior fixed to DRUNet (trained with L=4, 10 epochs)"
+    },
+    {
+      "path": "ablations/weights/A4_fixed_hyperparameters/controller.pt",
+      "bytes": 264949,
+      "sha256": "1a6004cd0586d02a3d6eafadada40db0655e5037d6e17fefc620ad3b0335ad69",
+      "description": "Ablation controller A4: continuous controls fixed (trained with L=4, 10 epochs)"
+    },
+    {
+      "path": "ablations/weights/A5_nonlearned_library_only/controller.pt",
+      "bytes": 276533,
+      "sha256": "5e77c4622752e4d01a6f604887ff8dea4c7bc6440ff2d8581acd8592ef64478d",
+      "description": "Ablation controller A5: no learned components (trained with L=4, 10 epochs)"
+    },
+    {
+      "path": "ablations/weights/A6_hyperparameters_only/controller.pt",
+      "bytes": 270069,
+      "sha256": "c28fc41b5942a282b19d5005dcc9d334a718723c05524af25dea6852fff05f78",
+      "description": "Ablation controller A6: discrete action fixed, controls learned (trained with L=4, 10 epochs)"
+    }
+  ],
+  "archive_bytes": 46555241,
+  "archive_sha256": "d0fea57d651d07c49fe7160fcd28877f0b7fb214b6c387b0500b3ff6c4113cff"
+}

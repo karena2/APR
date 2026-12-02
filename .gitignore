@@ -1,0 +1,15 @@
+# Datasets, run outputs and caches
+data/
+runs/
+ablations/runs/
+theory/runs/
+__pycache__/
+.pytest_cache/
+
+# Model weights and checkpoints (see README, "Pretrained weights")
+pretrained_weights/
+ablations/weights/
+*.pt
+*.pth
+*.ckpt
+apr_weights_*.zip

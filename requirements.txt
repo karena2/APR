@@ -1,0 +1,7 @@
+# Versions used for the experiments of the paper (Python 3.9, CUDA 12.6 build of PyTorch).
+torch==2.7.0
+torchvision==0.22.0
+numpy==2.0.2
+pillow==11.2.1
+matplotlib==3.9.4
+deepinv==0.3
