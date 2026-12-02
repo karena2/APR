@@ -85,6 +85,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--learned-action-drunet-sigma", type=float, default=0.02)
     parser.add_argument("--learned-action-drunet-domain", type=str, default="phase", choices=["phase", "cossin"])
     parser.add_argument("--learned-action-drunet-max-batch", type=int, default=96)
+    parser.add_argument(
+        "--learned-action-use-agent-step",
+        action="store_true",
+        help="Unrolled RAF action: take the step size chosen by the agent instead of the learned step of the layer.",
+    )
     parser.add_argument("--robust-loss", type=str, default="huber", choices=["huber", "lad"])
     parser.add_argument("--robust-delta", type=float, default=0.02)
     parser.add_argument("--gaussian-noise-var", type=float, default=1.0)
@@ -184,6 +189,7 @@ def build_config(args: argparse.Namespace, device: torch.device) -> CDPConfig:
         learned_action_drunet_sigma=args.learned_action_drunet_sigma,
         learned_action_drunet_domain=args.learned_action_drunet_domain,
         learned_action_drunet_max_batch=args.learned_action_drunet_max_batch,
+        learned_action_use_agent_step=bool(args.learned_action_use_agent_step),
         robust_loss=args.robust_loss,
         robust_delta=args.robust_delta,
         gaussian_noise_var=args.gaussian_noise_var,

@@ -26,7 +26,7 @@ Everything is run from the repository root. Outputs go to `ablations/runs/`.
 | `A3_fixed_prior_drunet` | A3 | Prior fixed to DRUNet. |
 | `A4_fixed_hyperparameters` | A4 | Continuous controls fixed (step 0.01, ADMM penalty 3.5, RAAR relaxation 0.55, prior strength 0). |
 | `A5_nonlearned_library_only` | A5 | No learned components: classical solvers, priors none and TV. |
-| `A6_hyperparameters_only` | A6 | Discrete action fixed (Unrolled RAF, amplitude, DRUNet); only the controls are learned. |
+| `A6_hyperparameters_only` | A6 | Discrete action fixed (Unrolled RAF, amplitude, DRUNet); only the controls are learned, and the Unrolled RAF update takes the step chosen by the agent (`--learned-action-use-agent-step`) instead of its learned layer step. |
 | `A7_random_library` | A7 | Solver, fidelity and prior drawn uniformly at random, fixed controls; no training. |
 | `A0E_solver_*`, `A0E_likelihood_*`, `A0E_prior_*` | Library restriction without retraining | One component of the frozen A0 policy is forced at every iteration (`--force-solver`, `--force-likelihood`, `--force-prior` of `Agent/runner.py`). |
 

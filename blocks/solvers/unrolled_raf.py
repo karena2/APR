@@ -78,7 +78,10 @@ class UnrolledRAFSolver(Solver):
             weight = (state.y / (state.y + tau * y_mean + eps)).clamp(0.05, 1.0)
             grad = operator.field_adjoint((weight * (amp - sqrt_y)).to(operator.cdtype) * direction)
             grad_norm = torch.linalg.norm(grad, dim=1, keepdim=True).clamp_min(eps)
-            step = F.softplus(model.raw_steps[layer]).to(grad.real.dtype)
+            if getattr(cfg, "learned_action_use_agent_step", False):
+                step = torch.as_tensor(float(cfg.step_size), dtype=grad.real.dtype, device=grad.device)
+            else:
+                step = F.softplus(model.raw_steps[layer]).to(grad.real.dtype)
             x = stable_unit_projection(x - step * grad / grad_norm, eps, detach_magnitude=model.detach_projection_grad)
             if model.denoiser is not None:
                 lam = 0.25 * torch.sigmoid(model.raw_prior[layer]).to(grad.real.dtype)

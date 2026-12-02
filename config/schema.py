@@ -50,6 +50,8 @@ class CDPConfig:
     learned_action_drunet_sigma: float = 0.02
     learned_action_drunet_domain: str = "phase"
     learned_action_drunet_max_batch: int = 96
+    # Unrolled RAF action: use the step size chosen by the agent instead of the learned step of the layer.
+    learned_action_use_agent_step: bool = False
     robust_loss: str = "huber"
     robust_delta: float = 0.05
     gaussian_noise_var: float = 1.0

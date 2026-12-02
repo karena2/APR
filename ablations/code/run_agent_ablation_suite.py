@@ -78,6 +78,8 @@ ABLATIONS = (
             "--solver-portfolio", "unrolled_raf",
             "--likelihood-portfolio", "amplitude",
             "--prior-portfolio", "drunet_legacy",
+            # the learned controls act on the operator: the Unrolled RAF update takes the step chosen by the agent
+            "--learned-action-use-agent-step",
         ),
     ),
     # random switching uses the fixed controls of A4 with a prior strength of 0.01, so that the priors act
