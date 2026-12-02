@@ -21,6 +21,7 @@ at every iteration, the update rule (solver), the data-fidelity term, the prior 
 | `tools/` | BSDS500 preparation, single-image runs and the cost profiler. |
 | `scripts/download_weights.py` | Downloads, verifies and installs the trained weights. |
 | `tests/` | Unit tests: `python -m unittest discover -s tests` from the repository root. |
+| `webpage/` | Project page with the explainer video (static HTML; see `webpage/README.md`). |
 
 Every command below is run from the repository root.
 

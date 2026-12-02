@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Primary Meta Tags -->
+  <meta name="title" content="Agent Phase Retrieval: Adaptive Optimization via Reinforcement Learning">
+  <meta name="description" content="Agent Phase Retrieval (APR): a learned policy that selects the update rule, data fidelity, prior and step sizes at every iteration of phase retrieval.">
+  <meta name="keywords" content="phase retrieval, reinforcement learning, algorithm selection, coded diffraction patterns, computational imaging, plug-and-play, inverse problems">
+  <meta name="author" content="Karen Fonseca, Emmanuel Martinez, Roman Jacome, Henry Arguello">
+  <meta name="robots" content="index, follow">
+  <meta name="language" content="English">
+
+  <!-- Open Graph / Facebook -->
+  <!-- The address below is the GitHub Pages address of the project repository. Change it here, in the Twitter tags,
+       in the structured data and in the BibTeX entry if the page is hosted elsewhere. -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Universidad Industrial de Santander">
+  <meta property="og:title" content="Agent Phase Retrieval: Adaptive Optimization via Reinforcement Learning">
+  <meta property="og:description" content="A learned policy that selects the update rule, data fidelity, prior and step sizes at every iteration of phase retrieval.">
+  <meta property="og:url" content="https://karena2.github.io/APR/">
+  <meta property="og:image" content="https://karena2.github.io/APR/static/images/social_preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Overview of Agent Phase Retrieval">
+  <meta property="article:author" content="Karen Fonseca">
+  <meta property="article:section" content="Research">
+  <meta property="article:tag" content="phase retrieval">
+  <meta property="article:tag" content="reinforcement learning">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Agent Phase Retrieval: Adaptive Optimization via Reinforcement Learning">
+  <meta name="twitter:description" content="A learned policy that selects the update rule, data fidelity, prior and step sizes at every iteration of phase retrieval.">
+  <meta name="twitter:image" content="https://karena2.github.io/APR/static/images/social_preview.png">
+  <meta name="twitter:image:alt" content="Overview of Agent Phase Retrieval">
+
+  <!-- Academic/Research Specific -->
+  <meta name="citation_title" content="Agent Phase Retrieval: Adaptive Optimization via Reinforcement Learning">
+  <meta name="citation_author" content="Fonseca, Karen">
+  <meta name="citation_author" content="Martinez, Emmanuel">
+  <meta name="citation_author" content="Jacome, Roman">
+  <meta name="citation_author" content="Arguello, Henry">
+  <meta name="citation_publication_date" content="2026">
+  <!-- TODO: when the paper is public, add
+       <meta name="citation_pdf_url" content="..."> and, once accepted, <meta name="citation_journal_title" content="..."> -->
+
+  <!-- Additional SEO -->
+  <meta name="theme-color" content="#2563eb">
+  <meta name="msapplication-TileColor" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <!-- Preconnect for performance -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://ajax.googleapis.com">
+
+  <title>Agent Phase Retrieval: Adaptive Optimization via Reinforcement Learning</title>
+
+  <!-- Favicon and App Icons -->
+  <link rel="icon" type="image/x-icon" href="static/images/favicon.ico">
+  <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png">
+
+  <!-- Critical CSS - Load synchronously -->
+  <link rel="stylesheet" href="static/css/bulma.min.css">
+  <link rel="stylesheet" href="static/css/index.css">
+  <!-- Additions of this page (tables, figures, cards); index.css is the unchanged file of the template -->
+  <link rel="stylesheet" href="static/css/apr.css">
+
+  <!-- Non-critical CSS - Load asynchronously -->
+  <link rel="preload" href="static/css/bulma-carousel.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <link rel="preload" href="static/css/bulma-slider.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <link rel="preload" href="static/css/fontawesome.all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+
+  <!-- Fallback for browsers that don't support preload -->
+  <noscript>
+    <link rel="stylesheet" href="static/css/bulma-carousel.min.css">
+    <link rel="stylesheet" href="static/css/bulma-slider.min.css">
+    <link rel="stylesheet" href="static/css/fontawesome.all.min.css">
+  </noscript>
+
+  <!-- Fonts - Optimized loading -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Defer non-critical JavaScript -->
+  <script defer src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <script defer src="static/js/fontawesome.all.min.js"></script>
+  <script defer src="static/js/bulma-carousel.min.js"></script>
+  <script defer src="static/js/bulma-slider.min.js"></script>
+  <script defer src="static/js/index.js"></script>
+
+  <!-- Structured Data for Academic Papers -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ScholarlyArticle",
+    "headline": "Agent Phase Retrieval: Adaptive Optimization via Reinforcement Learning",
+    "description": "A learned policy that selects the update rule, data fidelity, prior and step sizes at every iteration of phase retrieval.",
+    "author": [
+      {"@type": "Person", "name": "Karen Fonseca", "affiliation": {"@type": "Organization", "name": "Universidad Industrial de Santander"}},
+      {"@type": "Person", "name": "Emmanuel Martinez", "affiliation": {"@type": "Organization", "name": "Universidad Industrial de Santander"}},
+      {"@type": "Person", "name": "Roman Jacome", "affiliation": {"@type": "Organization", "name": "Universidad Industrial de Santander"}},
+      {"@type": "Person", "name": "Henry Arguello", "affiliation": {"@type": "Organization", "name": "Universidad Industrial de Santander"}}
+    ],
+    "datePublished": "2026",
+    "url": "https://karena2.github.io/APR/",
+    "image": "https://karena2.github.io/APR/static/images/social_preview.png",
+    "keywords": ["phase retrieval", "reinforcement learning", "algorithm selection", "coded diffraction patterns", "computational imaging"],
+    "about": [
+      {"@type": "Thing", "name": "Phase retrieval"},
+      {"@type": "Thing", "name": "Reinforcement learning"}
+    ]
+  }
+  </script>
+</head>
+<body>
+
+  <!-- Scroll to Top Button -->
+  <button class="scroll-to-top" onclick="scrollToTop()" title="Scroll to top" aria-label="Scroll to top">
+    <i class="fas fa-chevron-up"></i>
+  </button>
+
+  <!-- The "More Works" dropdown of the template is not used. To add it, copy the block
+       <div class="more-works-container"> ... </div> from the template's index.html to this place. -->
+
+  <main id="main-content">
+  <section class="hero">
+    <div class="hero-body">
+      <div class="container is-max-desktop">
+        <div class="columns is-centered">
+          <div class="column has-text-centered">
+            <h1 class="title is-1 publication-title">Agent Phase Retrieval: Adaptive Optimization via Reinforcement Learning</h1>
+            <div class="is-size-5 publication-authors">
+              <!-- TODO: to link an author, replace the name by <a href="PERSONAL PAGE" target="_blank">Name</a> -->
+              <span class="author-block">Karen Fonseca,</span>
+              <span class="author-block">Emmanuel Martinez,</span>
+              <span class="author-block">Roman Jacome,</span>
+              <span class="author-block">Henry Arguello</span>
+            </div>
+
+            <div class="is-size-5 publication-authors">
+              <!-- TODO: replace "Preprint, under review" by the journal and year once the paper is accepted -->
+              <span class="author-block">Universidad Industrial de Santander, Colombia<br>Preprint, under review</span>
+            </div>
+
+            <div class="column has-text-centered">
+              <div class="publication-links">
+                <!-- TODO: paper link. Uncomment and set the address (arXiv, journal, or a PDF placed in static/pdfs/)
+                <span class="link-block">
+                  <a href="static/pdfs/paper.pdf" target="_blank" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-file-pdf"></i></span>
+                    <span>Paper</span>
+                  </a>
+                </span>
+                -->
+
+                <span class="link-block">
+                  <a href="https://github.com/karena2/APR" target="_blank" rel="noopener"
+                     class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fab fa-github"></i></span>
+                    <span>Code</span>
+                  </a>
+                </span>
+
+                <span class="link-block">
+                  <a href="#video" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-video"></i></span>
+                    <span>Video</span>
+                  </a>
+                </span>
+
+                <span class="link-block">
+                  <a href="#BibTeX" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-quote-right"></i></span>
+                    <span>BibTeX</span>
+                  </a>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- Teaser: overview of the method (Fig. 1 of the paper) -->
+  <section class="hero teaser">
+    <div class="container is-max-desktop">
+      <div class="hero-body">
+        <img class="apr-figure" src="static/images/method.png" width="2200" height="880"
+             alt="Overview of Agent Phase Retrieval: at every iteration a policy reads the state of the solver and selects the update template, the data fidelity, the prior and the continuous controls of the next step. A reward based on the gain in PSNR is used only during training.">
+        <h2 class="subtitle has-text-centered">
+          Phase retrieval as a sequence of decisions. At every iteration, a learned policy reads 14 statistics of the
+          running reconstruction and chooses the update rule, the data-fidelity model, the prior and their parameters
+          for the next step.
+        </h2>
+      </div>
+    </div>
+  </section>
+  <!-- End teaser -->
+
+  <!-- Paper abstract -->
+  <section class="section hero is-light">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered has-text-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title is-3">Abstract</h2>
+          <div class="content has-text-justified">
+            <p>
+              Phase retrieval (PR) recovers a complex-valued signal from intensity-only measurements, which arises in
+              many applications such as crystallography and optical imaging. Because the inverse problem is nonlinear
+              and non-convex, practical PR solvers rely on coupled choices of initialization, data fidelity, update
+              mechanism, image prior, and numerical hyperparameters, usually fixed before reconstruction and hand-tuned
+              by the user's expertise. Additionally, the local geometry of the optimization landscape changes across
+              iterations and acquisition scenarios; thus, a single decision may be suboptimal. To address this issue,
+              we propose Agent Phase Retrieval (APR), a learned policy that casts reconstruction as a sequential
+              decision problem and, based on the acquisition setting, data distribution, and local optimization
+              diagnostics, adapts the reconstruction pipeline based on a predefined reconstruction operators library
+              along with their corresponding hyperparameters. The policy is an actor-critic scheme that observes
+              compact solver statistics (current fidelity values, fidelity gradient norm, convergence rate, and
+              previous actions) and selects an update rule, a data-fidelity model, a prior operator, and continuous
+              solver controls from a structured library of PR operators; the policy is trained to maximize the
+              per-iteration reconstruction quality improvement. We provide a theoretical analysis that relates the
+              per-step phase-aligned PSNR gain to a phase-invariant Lyapunov error. The policy inherits the
+              convergence certificate of any contracting rule over the library, up to its advantage gap: the final
+              PSNR that the best single change of decision would add. This is the quantity that training reduces, and
+              the trained policy attains 97&ndash;98% of the gain of the best one-decision override; the local
+              convergence of a fixed method is recovered as the singleton-library case. On coded diffraction PR, APR
+              yields its largest gains in the ill-conditioned single-snapshot regime, reaching 37.4&nbsp;dB on FFHQ-256
+              against 33.6&nbsp;dB for a diffusion-prior baseline, 33.2&nbsp;dB for a tuning-free plug-and-play policy
+              trained under the same protocol, and 28.3&nbsp;dB for the strongest classical or unrolled solver, at a
+              higher computational cost. Ablations show that, within the APR library, this gain is not reproduced by a
+              learned hyperparameter schedule alone, by random or greedy switching, or by adding a learned denoiser to
+              fixed loops. Without retraining, the policy transfers to unseen noise levels, masks, image datasets,
+              grid sizes, and a near-field propagation model. On real optical measurements from a single-shot
+              randomized probe imaging experiment, a policy retrained on simulated objects with the calibrated physics
+              is the best method at every iteration budget, reaching the 600-iteration quality of the strongest tuned
+              solver in half the iterations.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- End paper abstract -->
+
+
+  <!-- Video overview. The file and its poster are made by tools/make_video.py from the rendered video.
+       The video has no sound track. -->
+  <section class="section" id="video">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Video overview</h2>
+      <figure class="apr-fig apr-video-fig">
+        <video class="apr-video" controls playsinline preload="metadata" width="1920" height="1080"
+               poster="static/images/video_poster.jpg"
+               aria-label="Five-minute video overview of Agent Phase Retrieval, without sound">
+          <source src="static/videos/agent_phase_retrieval.mp4" type="video/mp4">
+          <p>Your browser cannot play this video.
+            <a href="static/videos/agent_phase_retrieval.mp4">Download it</a> (MP4, 19&nbsp;MB).</p>
+        </video>
+        <figcaption>
+          <strong>The paper in five minutes</strong> (no audio): the phase retrieval problem and its landscape, the
+          library of operators, the policy and its training reward, the convergence result, the policy at work on one
+          image, and the experiments on simulated and real data.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <!-- End video overview -->
+
+
+  <!-- How it works -->
+  <section class="section">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">How APR works</h2>
+      <div class="columns apr-cards">
+        <div class="column">
+          <div class="apr-card">
+            <h3>A library, not one solver</h3>
+            <p>
+              Phase retrieval methods differ in four choices: the update rule, the data-fidelity model, the image
+              prior, and their numerical parameters. APR keeps all of them available.
+            </p>
+            <ul>
+              <li><strong>Update rules:</strong> RAAR, ADMM, amplitude flow, and a pretrained unrolled RAF network</li>
+              <li><strong>Fidelities:</strong> amplitude and robust</li>
+              <li><strong>Priors:</strong> none, total variation, and a pretrained DRUNet denoiser</li>
+              <li><strong>Controls:</strong> step size, penalty, relaxation, and prior strength</li>
+            </ul>
+          </div>
+        </div>
+        <div class="column">
+          <div class="apr-card">
+            <h3>A policy that reads the solver</h3>
+            <p>
+              At every iteration, an actor-critic policy observes 14 statistics of the running reconstruction: the
+              fidelity values, the gradient norm, the measurement residual, the convergence rate, the iteration index,
+              and the previous action.
+            </p>
+            <p>
+              From them it selects one update rule, one fidelity, one prior, and the values of the controls for the
+              next step.
+            </p>
+          </div>
+        </div>
+        <div class="column">
+          <div class="apr-card">
+            <h3>Trained once, frozen at test time</h3>
+            <p>
+              The policy is trained with PPO. Its reward is the gain in phase-aligned PSNR produced by each iteration.
+            </p>
+            <p>
+              It is trained once, on FFHQ-256 with four coded-diffraction snapshots at 30&nbsp;dB. At test time it uses
+              no ground truth and no reward, and it runs for 600 iterations.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- End how it works -->
+
+
+  <!-- Results on coded diffraction patterns -->
+  <section class="section hero is-light">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Results on coded diffraction patterns</h2>
+      <div class="content">
+        <p>
+          Phase-only objects measured with coded diffraction patterns. Every trainable method, APR included, is trained
+          once (FFHQ-256, four uniform-phase snapshots, 30&nbsp;dB) and evaluated without retraining in the other
+          conditions. The table gives the mean phase-aligned PSNR in dB over 500 test images; the best value of each
+          column is in bold.
+        </p>
+      </div>
+
+      <div class="table-container">
+        <table class="table is-fullwidth is-hoverable apr-table">
+          <thead>
+            <tr>
+              <th rowspan="2">Method</th>
+              <th colspan="3">FFHQ-256, one snapshot</th>
+              <th colspan="2">FFHQ-256, 30&nbsp;dB</th>
+              <th>BSDS500</th>
+            </tr>
+            <tr>
+              <th>30&nbsp;dB</th>
+              <th>25&nbsp;dB</th>
+              <th>Binary mask</th>
+              <th>2 snapshots</th>
+              <th>4 snapshots</th>
+              <th>One snapshot</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="apr-ours">
+              <td>APR (ours)</td>
+              <td><strong>37.38</strong></td><td><strong>33.42</strong></td><td><strong>37.45</strong></td>
+              <td>40.88</td><td>43.78</td><td><strong>32.25</strong></td>
+            </tr>
+            <tr>
+              <td>DiffFPR (diffusion prior)</td>
+              <td>33.58</td><td>29.54</td><td>33.08</td><td>37.48</td><td>40.52</td><td>31.49</td>
+            </tr>
+            <tr>
+              <td>TFPnP (learned parameter tuning)</td>
+              <td>33.21</td><td>27.05</td><td>33.30</td><td>37.75</td><td>41.66</td><td>27.39</td>
+            </tr>
+            <tr>
+              <td>HIONet-style AP (unrolled, Bregman initialization)</td>
+              <td>28.32</td><td>26.22</td><td>28.32</td><td>37.59</td><td>41.22</td><td>24.05</td>
+            </tr>
+            <tr>
+              <td>Unrolled RAF</td>
+              <td>27.62</td><td>24.05</td><td>27.59</td><td><strong>41.04</strong></td><td><strong>45.20</strong></td><td>23.66</td>
+            </tr>
+            <tr>
+              <td>TWF (classical)</td>
+              <td>26.57</td><td>23.58</td><td>26.54</td><td>35.03</td><td>39.20</td><td>23.12</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="content">
+        <ul>
+          <li>
+            The largest gains are in the ill-conditioned single-snapshot regime: +3.8&nbsp;dB over the diffusion-prior
+            method and +4.2&nbsp;dB over a policy that tunes the parameters of one plug-and-play solver.
+          </li>
+          <li>
+            With two or four snapshots the problem is better conditioned and a 12-layer unrolled network is the best
+            method; APR is second.
+          </li>
+          <li>With Gaussian-phase masks every method fails (below 9&nbsp;dB), APR included.</li>
+          <li>
+            APR is slower: its 600 iterations take about 9.8&nbsp;s per image, against 0.1&ndash;0.5&nbsp;s for the
+            fixed solvers.
+          </li>
+        </ul>
+      </div>
+
+      <figure class="apr-fig">
+        <img class="apr-figure" src="static/images/convergence_actions.png" width="2200" height="1324" loading="lazy"
+             alt="Left: PSNR over 600 iterations for APR and the baselines on two samples. Right: the solver, fidelity, prior and controls chosen by APR at each iteration, next to those of the TFPnP actor.">
+        <figcaption>
+          <strong>PSNR and policy choices over 600 iterations.</strong> Left: PSNR of every method for an
+          out-of-distribution photograph (A) and a test image (B). Right: the update rule, fidelity, prior, and
+          controls that APR chooses at each iteration. The narrow panels show the same for TFPnP, whose solver,
+          fidelity, and prior are fixed.
+        </figcaption>
+      </figure>
+
+      <figure class="apr-fig">
+        <img class="apr-figure" src="static/images/reconstructions.webp" width="2200" height="1297" loading="lazy"
+             alt="Reconstructions of two images by every method with one coded-diffraction snapshot at 30 dB, with the PSNR of each and a magnified region.">
+        <figcaption>
+          <strong>Reconstructions</strong> with one coded-diffraction snapshot at 30&nbsp;dB. Each tile gives the PSNR
+          in dB and a magnified region.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <!-- End results -->
+
+
+  <!-- Real optical measurements -->
+  <section class="section">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Real optical measurements</h2>
+      <div class="columns is-vcentered">
+        <div class="column is-three-fifths">
+          <div class="content">
+            <p>
+              We also tested the formulation on real data whose physics differs from the simulations in every
+              component: a measured probe instead of a mask, an operator far from an isometry, a detector background,
+              an amplitude object, and experimental noise (single-shot randomized probe imaging, CXIDB entry 175).
+            </p>
+            <p>
+              A policy retrained on simulated objects with the calibrated physics is the best method at every
+              iteration budget on ten held-out frames, and it reaches the 600-iteration quality of the strongest
+              tuned solver in 300 iterations.
+            </p>
+          </div>
+          <div class="table-container">
+            <table class="table is-fullwidth is-hoverable apr-table">
+              <thead>
+                <tr><th rowspan="2">Method</th><th colspan="3">Magnitude PSNR (dB) after</th></tr>
+                <tr><th>200 it.</th><th>300 it.</th><th>600 it.</th></tr>
+              </thead>
+              <tbody>
+                <tr class="apr-ours"><td>Retrained APR (ours)</td><td><strong>21.72</strong></td><td><strong>21.82</strong></td><td><strong>22.09</strong></td></tr>
+                <tr><td>Amplitude flow + TV</td><td>17.15</td><td>20.20</td><td>21.82</td></tr>
+                <tr><td>Unrolled RAF</td><td>20.02</td><td>19.90</td><td>19.33</td></tr>
+                <tr><td>Random switching, same library</td><td>17.61</td><td>19.91</td><td>20.85</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="column">
+          <figure class="apr-fig">
+            <img class="apr-figure" src="static/images/real_policy.png" width="1300" height="1478" loading="lazy"
+                 alt="PSNR over 600 iterations on the ten real test frames for retrained APR, random switching and the fixed baselines, and the update rule and prior chosen by the policy at each iteration.">
+            <figcaption>PSNR over 600 iterations and the choices of the retrained policy on the ten test frames.</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <figure class="apr-fig">
+        <img class="apr-figure" src="static/images/real_reconstructions.webp" width="2200" height="904" loading="lazy"
+             alt="Best reconstructed magnitude of every method on two real test frames of a Siemens star, with a magnified region.">
+        <figcaption>
+          <strong>Real data.</strong> Best reconstructed magnitude of every method on two test frames; the bottom row
+          magnifies the region marked in yellow.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <!-- End real optical measurements -->
+
+
+  <!-- Theory -->
+  <section class="section hero is-light">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered has-text-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title is-3">Why switching does not break convergence</h2>
+          <div class="content has-text-justified">
+            <p>
+              The analysis relates the PSNR gain of each iteration to a phase-invariant error, and shows that the
+              policy inherits the convergence certificate of any contracting rule over the library, up to its
+              <em>advantage gap</em>: the final PSNR that the best single change of decision would add. Training
+              reduces this gap, and the trained policy attains 97&ndash;98% of the gain of the best one-decision
+              override. The local convergence of a fixed method is the special case of a library with one element.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- End theory -->
+
+
+  <!--BibTex citation -->
+  <section class="section" id="BibTeX">
+    <div class="container is-max-desktop content">
+      <div class="bibtex-header">
+        <h2 class="title">BibTeX</h2>
+        <button class="copy-bibtex-btn" onclick="copyBibTeX()" title="Copy BibTeX to clipboard">
+          <i class="fas fa-copy"></i>
+          <span class="copy-text">Copy</span>
+        </button>
+      </div>
+      <!-- TODO: replace by the journal entry once the paper is accepted -->
+      <pre id="bibtex-code"><code>@misc{fonseca2026apr,
+  title  = {Agent Phase Retrieval: Adaptive Optimization via Reinforcement Learning},
+  author = {Fonseca, Karen and Martinez, Emmanuel and Jacome, Roman and Arguello, Henry},
+  year   = {2026},
+  note   = {Under review},
+  url    = {https://karena2.github.io/APR/}
+}</code></pre>
+    </div>
+  </section>
+  <!--End BibTex citation -->
+  </main>
+
+
+  <footer class="footer">
+    <div class="container">
+      <div class="columns is-centered">
+        <div class="column is-8">
+          <div class="content">
+            <p>
+              This page was built using the <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank">Academic Project Page Template</a> which was adopted from the <a href="https://nerfies.github.io" target="_blank">Nerfies</a> project page.
+              You are free to borrow the source code of this website, we just ask that you link back to this page in the footer. <br> This website is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/" target="_blank">Creative
+              Commons Attribution-ShareAlike 4.0 International License</a>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
